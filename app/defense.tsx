@@ -1,201 +1,97 @@
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
-  Zap,
-  Coins,
-  Heart,
-  Plus,
-  Flag,
-  FastForward,
-  ArrowUp,
   Cloud,
-  Shield,
+  Volume2,
+  VolumeX,
+  Trophy,
   Swords,
-  Anchor,
+  Castle,
+  ScrollText,
+  BookOpen,
   Pause,
   Play,
+  FastForward,
+  X,
+  Shield,
+  Coins,
+  HelpCircle,
+  Crown,
+  Skull,
+  Flame,
+  ChevronRight,
+  Undo2,
 } from "lucide-react";
 import {
   names,
-  han,
+  bonds,
+  stats,
+  draft,
+  construct,
+  power,
   camp,
   hue,
-  bonds,
-  construct,
-  slots,
-  pos,
-  types,
-  stats,
-  battle,
-  tick,
-  power,
-  type Fight,
   type Fort,
 } from "./siege";
-import type { Command } from "./engine";
-const colors = ["#ffbd52", "#70edff", "#ff8050", "#fff38b"];
-const crab = [
-  ".....kkk.....",
-  "....krkrk....",
-  "...kkkkkkk...",
-  "..kccwwwcck..",
-  "..kkkkkkkkk..",
-  "..kwskkswwk..",
-  "k..kkkkkkk..k",
-  "k.kccwwwcck.k",
-  "kkkdddddddkkk",
-  "..kdk...kdk..",
-  "..kkk...kkk..",
+import {
+  arms,
+  skills,
+  begin,
+  advance,
+  kind,
+  chapter,
+  type Match,
+} from "./march";
+import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
+import { type Command } from "./engine";
+import { cue } from "./sound";
+import { Season, type Duel, postLeague } from "./season";
+import { scenario } from "./contest";
+import Field from "./field";
+import { HQ, Roll } from "./hq";
+import { Portrait } from "./portrait";
+const labels = [
+  "명예의 전당",
+  "국가전",
+  "월드 보스",
+  "일일 도전",
+  "출정 지도",
+  "장수 도감",
+  "군주와 보상",
+  "전투 안내",
 ];
-function sprite(
-  ctx: CanvasRenderingContext2D,
-  rows: string[],
-  x: number,
-  y: number,
-  scale: number,
-  col: string,
-  flash = false,
-) {
-  const pal: Record<string, string> = {
-    k: "#251d31",
-    d: "#79414a",
-    w: "#fff6d6",
-    r: "#e43937",
-    s: "#ffc879",
-    c: col,
+const icons = [
+  Trophy,
+  Swords,
+  Skull,
+  Flame,
+  ScrollText,
+  BookOpen,
+  Crown,
+  HelpCircle,
+];
+type Play = { f: Fort; g: Match; duel?: Duel };
+type Result = { won: boolean; summary: string; run?: Duel; normal: boolean };
+function readout(g: Match) {
+  return {
+    tick: g.tick,
+    life: g.life,
+    combo: g.combo,
+    kills: g.kills,
+    best: g.best,
+    damage: g.damage,
   };
-  rows.forEach((line, j) =>
-    [...line.replaceAll(" ", "d")].forEach((c, i) => {
-      if (pal[c]) {
-        ctx.fillStyle = flash && c !== "k" ? "white" : pal[c];
-        ctx.fillRect(
-          Math.round(x + (i - 6.5) * scale),
-          Math.round(y + (j - rows.length / 2) * scale),
-          scale,
-          scale,
-        );
-      }
-    }),
-  );
 }
-function paint(c: HTMLCanvasElement, f: Fort, g: Fight | null, slot: number) {
-  const ctx = c.getContext("2d")!;
-  ctx.clearRect(0, 0, 600, 600);
-  slots.forEach(([u, v], i) => {
-    const value = f.towers[i],
-      x = u * 6,
-      y = v * 6;
-    if (!value) return;
-    const a = stats(value, f);
-    if (i === slot && !g) {
-      ctx.beginPath();
-      ctx.arc(x, y, 6 * a.range, 0, Math.PI * 2);
-      ctx.fillStyle = "#8cedff44";
-      ctx.fill();
-      ctx.strokeStyle = "white";
-      ctx.setLineDash([7, 6]);
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-  });
-  if (!g) return;
-  for (const e of g.enemies) {
-    if (e.p < -3) continue;
-    const [u, v] = pos(e.p),
-      x = u * 6,
-      y = v * 6 + Math.round(2 * Math.sin(g.tick * 0.7 + e.i)),
-      size = e.boss ? 6 : e.fast ? 2 : e.armor ? 4 : 3;
-    ctx.fillStyle = "#4f292a66";
-    ctx.fillRect(x - size * 5, y + size * 3, size * 10, 7);
-    sprite(
-      ctx,
-      crab,
-      x,
-      y,
-      size,
-      e.ice
-        ? "#70edff"
-        : e.boss
-          ? "#d688ff"
-          : e.fast
-            ? "#ffab28"
-            : e.armor
-              ? "#a1a8c7"
-              : "#ff453c",
-      !!e.flash,
-    );
-    ctx.fillStyle = "#251d31";
-    ctx.fillRect(x - size * 6, y - size * 6 - 7, size * 12, 7);
-    ctx.fillStyle = e.boss ? "#f868df" : "#73ec89";
-    ctx.fillRect(
-      x - size * 6 + 1,
-      y - size * 6 - 6,
-      ((size * 12 - 2) * e.hp) / e.max,
-      5,
-    );
-  }
-  for (const [x, y, u, v, k, t] of g.shots) {
-    ctx.beginPath();
-    ctx.moveTo(x * 6, y * 6);
-    if (k === 3) ctx.lineTo(u * 6 + 10, v * 3);
-    ctx.lineTo(u * 6, v * 6);
-    ctx.strokeStyle = colors[k];
-    ctx.lineWidth = t;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(u * 6, v * 6, k === 2 ? 16 : t + 2, 0, 7);
-    ctx.fillStyle = colors[k] + "bb";
-    ctx.fill();
-  }
-}
-function Portrait({ id }: { id: number }) {
-  return (
-    <span
-      className="portrait"
-      style={{
-        backgroundPosition:
-          ((id % 4) * 100) / 3 + "% " + Math.floor(id / 4) * 50 + "%",
-        borderColor: hue[Math.floor(id / 4)],
-      }}
-    />
-  );
-}
-const story = [
-  [
-    "적벽의 안개",
-    "적벽에 불길이 치솟던 밤, 세 나라의 장수들이 낯선 항구에 떠밀려 왔다. 밀려오는 망령군을 막아 피란선을 지켜라.",
-  ],
-  [
-    "사라진 군기",
-    "거센 파도가 조조의 군기를 해안으로 밀어 올렸다. 어제의 적과 손을 잡고 잃어버린 병사들을 찾아라.",
-  ],
-  [
-    "동남풍",
-    "주유가 바람을 읽고 황개가 화선을 띄운다. 망령들이 길목에 모일 때 천둥을 내려 포위를 뚫어라.",
-  ],
-  [
-    "돌아갈 강",
-    "관우가 청룡도를 거두고 마지막 아이를 배에 태웠다. 해가 뜨기 전까지 등대의 불을 지켜라.",
-  ],
-  [
-    "세 나라의 맹세",
-    "끝내 살아남은 세 군대가 별물항에 깃발을 꽂았다. 이제 이곳을 찾아오는 모든 배를 지키기로 했다.",
-  ],
-];
-const grade = ["일반", "희귀", "영웅", "전설"];
 export default function Defense({
   f,
   change,
   village,
   account,
   member,
-  ping,
   status,
   loaded,
   online,
+  now,
 }: {
-  loaded: boolean;
-  online: number;
   f: Fort;
   change: (c: Command) => void;
   village: () => void;
@@ -203,407 +99,599 @@ export default function Defense({
   member: boolean;
   ping: () => void;
   status: string;
+  loaded: boolean;
+  online: number;
+  now: number;
 }) {
-  const [slot, select] = useState(2),
+  const [tab, show] = useState(-1),
+    [slot, select] = useState(1),
+    [rolled, reveal] = useState<number[]>([]),
+    [audio, sound] = useState(true),
     [speed, rate] = useState(1),
-    [paused, pause] = useState(false),
-    [active, run] = useState(false),
-    [result, finish] = useState(""),
-    [hud, update] = useState({ left: 0, life: 5, kills: 0, cd: 0 }),
-    [book, library] = useState(false),
-    [show, summon] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null),
-    game = useRef<Fight | null>(null),
-    bolt = useRef(false);
-  const v = f.towers[slot],
-    a = stats(v, f),
-    boss = f.wave % 3 === 0,
-    group = bonds(f),
-    arc = story[Math.min(4, Math.floor((f.wave - 1) / 3))];
-  const chosen = v - 1;
-  const fight = useRef(f);
-  function launch() {
-    if (!loaded || active || f.choice) return;
-    fight.current = f;
-    finish("");
-    summon(false);
-    game.current = battle(f);
-    bolt.current = false;
-    run(true);
-    pause(false);
-    ping();
-  }
-  const callback = useRef(change);
+    [paused, pause] = useState(false);
+  const [play, setPlay] = useState<Play | null>(null),
+    [result, end] = useState<Result | null>(null),
+    [commit, posted] = useState(""),
+    [hint, say] = useState("");
+  const idle = useMemo(() => {
+    const m = begin(f);
+    m.foes = [...m.foes.slice(0, 5), m.foes[m.foes.length - 1]];
+    const places = [
+      [730, 240],
+      [856, 261],
+      [616, 320],
+      [875, 390],
+      [685, 428],
+      [774, 348],
+    ];
+    m.foes.forEach((u, i) => {
+      u.delay = 0;
+      [u.x, u.y] = places[i];
+    });
+    return m;
+  }, [f]);
+  const [hud, update] = useState(() => readout(idle));
+  const current = play?.f || f,
+    g = play?.g || idle,
+    stage = chapter(f.stage),
+    group = bonds(current),
+    id = f.towers[slot] - 1,
+    stat = stats(id + 1, f);
+  const skill = useRef(-1),
+    callback = useRef(change),
+    pending = useRef(0);
+  const cost = Math.max(25, 40 - f.tree[1] * 2);
+  const day = today(now);
+  const canDraw = f.free + Math.floor(f.coins / cost);
+  const mode = play?.duel?.run.mode;
+  const mission =
+    mode === undefined
+      ? stage.name
+      : mode === 0
+        ? "일일 도전"
+        : mode === 1
+          ? bossOf(play!.duel!.run.day) + " 토벌"
+          : cities[mode - 2] + " 공방전";
   useEffect(() => {
     callback.current = change;
   }, [change]);
   useEffect(() => {
-    if (!active) {
-      if (canvas.current) paint(canvas.current, f, null, slot);
-      return;
-    }
-    if (paused) return;
-    const g = game.current!,
-      initial = fight.current;
-    const id = setInterval(() => {
-      if (f.wave !== initial.wave) {
-        clearInterval(id);
-        run(false);
-        finish("다른 기기의 전투 기록을 불러왔어요.");
-        return;
-      }
-      tick(initial, g, bolt.current);
-      bolt.current = false;
-      if (canvas.current) paint(canvas.current, initial, g, slot);
-      update({
-        left: g.enemies.length,
-        life: g.life,
-        kills: g.kills,
-        cd: g.cd,
-      });
-      if (g.end) {
-        clearInterval(id);
-        run(false);
-        game.current = null;
-        if (g.life) {
-          finish("제" + initial.wave + "전 승리 · +" + g.earned + " 군량");
-          callback.current(["clear", initial.wave, g.bolts.join(",")]);
-        } else {
-          callback.current(["clear", initial.wave, g.bolts.join(",")]);
-          finish("지원군 도착! 이번 전투 공격력 +25%");
-        }
-      }
-    }, 50 / speed);
-    return () => clearInterval(id);
-  }, [active, paused, speed, f, slot]);
-  useEffect(() => {
-    function visibility() {
+    function stop() {
       if (document.hidden) pause(true);
     }
-    document.addEventListener("visibilitychange", visibility);
-    return () => document.removeEventListener("visibilitychange", visibility);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      clearTimeout(pending.current);
+      document.removeEventListener("visibilitychange", stop);
+    };
   }, []);
-  function build(code: string) {
-    finish("");
-    summon(code === "draw");
-    if (code === "draw") {
-      const next = structuredClone(f);
-      construct(next, slot, code);
-      const ix = next.towers.indexOf(next.last + 1);
-      if (ix >= 0) select(ix);
-    }
-    if (code === "up" && v)
-      finish(
-        names[v - 1] +
-          " 강화! 공격 " +
-          a.damage +
-          " → " +
-          stats(v, {
-            ...f,
-            levels: f.levels.map((l, j) => (j === v - 1 ? l + 1 : l)),
-          }).damage,
-      );
-    change(["build", slot, code]);
+  function hintFor(t: string) {
+    say(t);
+    clearTimeout(pending.current);
+    pending.current = window.setTimeout(() => say(""), 2300);
   }
+  function accountOpen() {
+    show(-1);
+    end(null);
+    account();
+  }
+  function roll(ids: number[]) {
+    if (!ids.length) return;
+    show(-1);
+    reveal(ids);
+    if (audio) cue(ids.some((x) => tier(x) >= 3) ? "rare" : "summon");
+  }
+  function draw(n: number) {
+    const copy = structuredClone(f),
+      out: number[] = [];
+    for (let j = 0; j < n; j++)
+      if (construct(copy, slot, "draw")) {
+        out.push(copy.last);
+        change(["build", slot, "draw"]);
+      }
+    roll(out);
+  }
+  function launch(duel?: Duel) {
+    if (!loaded || play) return;
+    const team = duel ? scenario(duel.run) : structuredClone(f);
+    const match = begin(team);
+    skill.current = -1;
+    show(-1);
+    end(null);
+    posted("");
+    say("");
+    pause(false);
+    update(readout(match));
+    setPlay({ f: team, g: match, duel });
+    if (audio) cue("tap");
+  }
+  async function publish(d: Duel) {
+    posted("전투 검증 중…");
+    try {
+      await postLeague({ action: "score", run: d.run });
+      posted("서버 검증 완료 · 최고 기록 반영");
+    } catch (e) {
+      posted("등록 실패 · " + (e as Error).message);
+    }
+  }
+  useEffect(() => {
+    if (!play || paused) return;
+    const { g, f: initial, duel } = play;
+    const moves = new Map(
+      duel?.replay
+        ? duel.run.bolts
+            .split(",")
+            .map(Number)
+            .map((n) => [Math.floor(n / 10), n % 10])
+        : [],
+    );
+    let frames = 0;
+    const timer = setInterval(() => {
+      if (g.freeze > 0) {
+        g.freeze--;
+        return;
+      }
+      const before = g.hits;
+      advance(initial, g, duel?.replay ? moves.get(g.tick + 1) : skill.current);
+      skill.current = -1;
+      if (audio) {
+        if (g.banner === 22) cue("skill");
+        else if (g.hits !== before && frames++ % 2 === 0) cue("hit", 0.38);
+      }
+      update(readout(g));
+      if (!g.end) return;
+      clearInterval(timer);
+      if (audio) cue(g.won ? "win" : "hit");
+      const run = duel
+        ? { ...duel, run: { ...duel.run, bolts: g.events.join(",") } }
+        : undefined;
+      if (run?.send && g.won) void publish(run);
+      if (!duel) callback.current(["march", initial.stage, g.events.join(",")]);
+      const text = g.raid
+        ? "누적 피해 " + g.damage.toLocaleString()
+        : g.won
+          ? duel
+            ? "성문 " + g.life + "%"
+            : "군량 +" + g.score + " · 마을 +20 G"
+          : "지원군과 다시 도전하세요";
+      end({ won: g.won, summary: text, normal: !duel, run });
+      setPlay(null);
+    }, 50 / speed);
+    return () => clearInterval(timer);
+  }, [play, paused, speed, audio]);
+  function cast(i: number) {
+    if (!play || paused || play.duel?.replay || g.cool) return;
+    skill.current = i;
+  }
+  const gates =
+    group.linked[1] &&
+    [24, 2, 3].every((n) =>
+      g.heroes.some((u) => u.id === n && u.hp > 0 && u.energy >= 100),
+    );
+  const isReplay = play?.duel?.replay;
+  const enemyBoss =
+    play && g.foes.find((u) => u.k === 5 && u.delay <= 0 && u.hp > 0);
+  const purchased = rolled.length > 0;
   return (
-    <div className="siege">
-      <div className="arena">
-        <div className="board">
-          <canvas ref={canvas} width="600" height="600" />
-          <div className="maptag">
-            <Shield size={17} />
-            적벽의 맹세 · 제{f.wave}전
+    <div className={"campaign " + (f.skin ? "regal" : "")}>
+      <div className="warapp">
+        <div className="mast">
+          <strong>
+            <span>戰</span> STAN<i>_</i>DOM
+          </strong>
+          <button disabled={!!play} onClick={village}>
+            <Castle />
+            본성 <small>{online}명</small>
+          </button>
+          <button disabled={!!play} onClick={() => show(6)}>
+            <Crown />
+            군주
+          </button>
+          <button disabled={!!play} onClick={accountOpen}>
+            <Cloud />
+            {status}
+          </button>
+          <button
+            aria-label="전투 효과음"
+            onClick={() => {
+              if (!audio) cue("tap");
+              sound(!audio);
+            }}
+          >
+            {audio ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button
+            aria-label="전투 안내"
+            disabled={!!play}
+            onClick={() => show(7)}
+          >
+            <HelpCircle />
+          </button>
+        </div>
+        <div className="playgrid">
+          <div className="mainfield">
+            <div
+              className="land"
+              style={
+                {
+                  "--sky": ((stage.c * 17) % 70) - 5 + "deg",
+                } as React.CSSProperties
+              }
+            >
+              <Field match={g} preview={!play} />
+              <div className="stagepill">
+                <span>
+                  {play?.duel
+                    ? isReplay
+                      ? "다시 보기"
+                      : "쟁패전"
+                    : "제 " + (stage.c + 1) + "장　" + (stage.j + 1) + " / 10"}
+                </span>
+                {mission}
+              </div>
+              <div className="gate">
+                <Shield size={18} /> {play ? hud.life : 100}%
+                <progress value={play ? hud.life : 100} max={100} />
+              </div>
+              {play && (
+                <div className="timer">
+                  {(g.raid ? 400 : 1200) - hud.tick > 0
+                    ? Math.ceil(((g.raid ? 400 : 1200) - hud.tick) / 20)
+                    : 0}
+                  초
+                </div>
+              )}
+              {enemyBoss && (
+                <div className="enemy">
+                  {g.raid ? mission : g.boss}
+                  <progress value={enemyBoss.hp} max={enemyBoss.max} />
+                </div>
+              )}
+              {play && hud.combo > 1 && g.tick - g.lastHit < 30 && (
+                <div className="combo" key={hud.combo}>
+                  {hud.combo} <i>HIT</i>
+                </div>
+              )}
+              {paused && play && (
+                <button className="resume" onClick={() => pause(false)}>
+                  ▶ 이어하기
+                </button>
+              )}
+              {hint && !play && <div className="callout">{hint}</div>}
+            </div>
+            <div className="squadtitle">
+              <b>{play ? "궁극기" : "출전 장수"}</b>{" "}
+              <span>
+                {play ? "빛나는 장수를 눌러 발동" : "장수를 눌러 강화 · 교체"}
+              </span>
+              {!play && (
+                <button onClick={() => show(5)}>
+                  장수록 {f.seen.filter(Boolean).length}/60{" "}
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </div>
+            <div className="squad">
+              {current.towers.map((v, i) => {
+                const n = v - 1,
+                  u = g.heroes[i];
+                return v ? (
+                  <button
+                    key={i}
+                    aria-label={names[n] + " " + (play ? skills[u.k] : "선택")}
+                    style={{ "--camp": hue[side(n)] } as React.CSSProperties}
+                    className={
+                      play
+                        ? u.energy >= 100 && u.hp > 0 && !g.cool
+                          ? "charged"
+                          : ""
+                        : slot === i
+                          ? "picked"
+                          : ""
+                    }
+                    disabled={
+                      !!play &&
+                      (u.energy < 100 ||
+                        !u.hp ||
+                        !!g.cool ||
+                        paused ||
+                        isReplay)
+                    }
+                    onClick={() => {
+                      if (play) cast(i);
+                      else {
+                        select(i);
+                        if (audio) cue("tap");
+                      }
+                    }}
+                  >
+                    <Portrait id={n} />
+                    <strong>{names[n]}</strong>
+                    <small>
+                      {play
+                        ? u.hp
+                          ? skills[u.k]
+                          : "복귀 " + Math.ceil(u.dead / 20) + "초"
+                        : "Lv." + current.levels[n] + " · " + grade[tier(n)]}
+                    </small>
+                    {play && <progress value={u.energy} max={100} />}
+                  </button>
+                ) : (
+                  <div key={i} />
+                );
+              })}
+            </div>
+            {!play && (
+              <div className="links">
+                {group.count.map((n, i) => (
+                  <span key={i} style={{ color: hue[i] }}>
+                    {camp[i]} {n}명 {n >= 3 ? "×2" : n >= 2 ? "×1.4" : ""}
+                  </span>
+                ))}
+                {group.linked.map(
+                  (on, i) => on && <span key={i}>✦ {links[i][0]}</span>,
+                )}
+              </div>
+            )}
           </div>
-          <div className="lives">
-            <Heart fill="#ff5b68" size={18} />
-            {active ? hud.life : 5} / 5
-          </div>
-          {slots.map(([x, y], i) => {
-            const n = f.towers[i] - 1;
-            return (
-              <button
-                key={i}
-                disabled={active}
-                className={
-                  "pad " +
-                  (slot === i && !active ? "selected " : "") +
-                  (n >= 0 ? "built" : "")
-                }
-                aria-label={"진지 " + (i + 1)}
-                style={{ left: x + "%", top: y + "%" }}
-                onClick={() => {
-                  select(i);
-                  summon(false);
-                  ping();
-                }}
-              >
-                {n < 0 ? (
-                  <Plus />
+          <div className="orders">
+            <div className="eyebrow">
+              <span>
+                {play ? "전투 중" : stage.year + "년 · " + stage.chapter}
+              </span>
+              <b>
+                <Coins size={18} /> {f.coins}
+              </b>
+            </div>
+            <h2>{mission}</h2>
+            {play ? (
+              <>
+                <p>
+                  {g.raid
+                    ? "20초 동안 최대한 많은 피해를 입히세요."
+                    : "적의 진격을 막아 성문을 지키세요. 유비는 회복, 장비와 제갈량은 시전 방해를 맡습니다."}
+                </p>
+                <div className="numbers">
+                  <b>{hud.kills} 처치</b>
+                  <b>피해 {hud.damage.toLocaleString()}</b>
+                </div>
+                <button
+                  className="goldbtn"
+                  disabled={!gates || !!g.cool || paused || isReplay}
+                  onClick={() => cast(6)}
+                >
+                  도원결의 · 합동기
+                </button>
+                <div className="duo">
+                  <button onClick={() => pause(!paused)}>
+                    {paused ? <Play /> : <Pause />}
+                    {paused ? "계속" : "정지"}
+                  </button>
+                  <button onClick={() => rate(speed === 1 ? 2 : 1)}>
+                    <FastForward />
+                    {speed}배속
+                  </button>
+                </div>
+                <button
+                  onClick={() => {
+                    setPlay(null);
+                    end(null);
+                  }}
+                >
+                  <Undo2 size={15} />{" "}
+                  {isReplay ? "다시 보기 종료" : "퇴각 · 보상 포기"}
+                </button>
+              </>
+            ) : (
+              <>
+                <p>{stage.story}</p>
+                {f.choice ? (
+                  <>
+                    <h3>병법 하나를 선택하세요</h3>
+                    {draft(f).map((i) => (
+                      <button
+                        key={i}
+                        className="row"
+                        onClick={() => change(["perk", i])}
+                      >
+                        {power[i]}
+                      </button>
+                    ))}
+                  </>
                 ) : (
                   <>
-                    <Portrait id={n} />
-                    <b>
-                      {names[n]} {f.levels[n]}
-                    </b>
+                    <button
+                      className="goldbtn"
+                      disabled={!loaded}
+                      onClick={() => launch()}
+                    >
+                      <Swords />
+                      {loaded ? "전투 시작" : "기록 확인 중…"}
+                      <ChevronRight />
+                    </button>
+                    <div className="officer">
+                      <b>
+                        {names[id]} <small>Lv.{stat.lv}</small>
+                      </b>
+                      <span>
+                        {arms[kind(id)]} · 공격{" "}
+                        {Math.round(stat.damage * (1 + f.gear[id] * 0.16))}
+                      </span>
+                    </div>
+                    <div className="duo">
+                      <button
+                        disabled={stat.lv >= 15 || f.coins < stat.cost}
+                        onClick={() => {
+                          change(["build", slot, "up"]);
+                          hintFor(
+                            names[id] +
+                              " Lv." +
+                              (stat.lv + 1) +
+                              " · 공격력 상승",
+                          );
+                          if (audio) cue("win");
+                        }}
+                      >
+                        강화 {stat.lv >= 15 ? "최대" : stat.cost}
+                      </button>
+                      <button
+                        disabled={
+                          f.gear[id] >= 5 || f.coins < 50 + 25 * f.gear[id]
+                        }
+                        onClick={() => {
+                          change(["gear", id]);
+                          hintFor(
+                            "무기 +" + (f.gear[id] + 1) + " · 피해와 체력 상승",
+                          );
+                        }}
+                      >
+                        무기 +{f.gear[id]} ·{" "}
+                        {f.gear[id] === 5 ? "최대" : 50 + 25 * f.gear[id]}
+                      </button>
+                    </div>
+                    <div className="duo">
+                      <button
+                        className="redbtn"
+                        disabled={!loaded || !canDraw}
+                        onClick={() => draw(1)}
+                      >
+                        장수 모집 · {f.free ? "무료" : cost}
+                      </button>
+                      <button disabled={canDraw < 10} onClick={() => draw(10)}>
+                        10회 모집
+                      </button>
+                    </div>
+                    <small>
+                      전설 이상 확정까지 {10 - f.pity}회 · 모집권 {f.free}장
+                    </small>
+                    {f.wave % 4 === 0 && f.merchant !== f.wave && (
+                      <button
+                        disabled={f.coins < 25}
+                        onClick={() => {
+                          change(["trade", f.wave]);
+                          hintFor(
+                            "상인이 영웅을 영입했어요. 장수록을 확인하세요.",
+                          );
+                        }}
+                      >
+                        행운 상인 · 영웅 25
+                      </button>
+                    )}
+                    {f.reinforce > 0 && (
+                      <small>지원군 공격 +{25 * f.reinforce}%</small>
+                    )}
                   </>
                 )}
+              </>
+            )}
+          </div>
+        </div>
+        <div className="portals">
+          {[4, 0, 1, 2, 3, 5].map((i) => {
+            const I = icons[i];
+            return (
+              <button key={i} onClick={() => show(i)} disabled={!!play}>
+                <I />
+                {labels[i]}
               </button>
             );
           })}
-          <div className="bottomtag">
-            {active
-              ? paused
-                ? "일시 정지"
-                : hud.kills + " 처치 · " + hud.left + " 남음"
-              : f.choice
-                ? "보스 격파! 영구 병법을 선택하세요"
-                : result || "망령군 → 등대까지 오기 전에 막으세요"}
-          </div>
-          {show && f.last >= 0 && (
-            <button
-              className={"pull grade" + (f.last % 4)}
-              key={f.draws}
-              onClick={() => summon(false)}
-            >
-              <Portrait id={f.last} />
-              <div>
-                <small>
-                  {grade[f.last % 4]} · {han[f.last]}
-                </small>
-                {names[f.last]}{" "}
-                {f.owned[f.last] > 1
-                  ? "합성 ×" + f.owned[f.last]
-                  : f.towers.includes(f.last + 1)
-                    ? "출전!"
-                    : "합류!"}
-              </div>
-            </button>
-          )}
-        </div>
-        <div className="console hud">
-          {!active && (
-            <div className="scene">
-              {f.reinforce
-                ? "지원군 · 승리할 때까지 공격력 +" + f.reinforce * 25 + "%"
-                : arc[1]}
-            </div>
-          )}
-          <div className="bar">
-            <b>
-              STAN<span>_</span>DOM
-            </b>
-            <button disabled={active} onClick={village}>
-              <Anchor size={16} />
-              마을 {online}
-            </button>
-            <button disabled={active} onClick={account}>
-              <Cloud size={16} />
-              {status}
-            </button>
-          </div>
-          <div className="round">
-            <div>
-              <small>
-                {boss
-                  ? "BOSS · 망령 대장"
-                  : arc[0] + " · 보스까지 " + (3 - (f.wave % 3)) + "전"}
-              </small>
-              WAVE {String(f.wave).padStart(2, "0")}
-            </div>
-            <b>
-              <Coins />
-              {f.coins} 군량
-            </b>
-          </div>
-          <div className="bonds">
-            {camp.map((c, i) => (
-              <button
-                key={c}
-                disabled={active}
-                onClick={() => library(true)}
-                style={{ color: hue[i] }}
-              >
-                {c} {group.count[i]} ·{" "}
-                {group.count[i] >= 3
-                  ? "×2"
-                  : group.count[i] === 2
-                    ? "×1.4"
-                    : types[i]}
-              </button>
-            ))}
-          </div>
-          {group.common === 3 && (
-            <small>삼국 선봉 · 일반 장수 공격력 3배</small>
-          )}
-          {group.brothers && <small>도원결의 · 관우와 장비 피해 +50%</small>}
-          {group.fire && <small>적벽대화재 · 오나라 폭발 범위 확대</small>}
-          {active ? (
-            <>
-              <div className="info">
-                <Swords />
-                적이 몰리면 천둥으로 한 번에 공격!
-              </div>
-              <button
-                className="primary"
-                disabled={paused || hud.cd > 0}
-                onClick={() => {
-                  bolt.current = true;
-                  ping();
-                }}
-              >
-                <Zap />
-                {hud.cd
-                  ? "충전 중 " + (hud.cd / 20).toFixed(1) + "초"
-                  : "천둥 · 적 전체 체력 −21%"}
-              </button>
-              <div className="pair">
-                <button onClick={() => pause(!paused)}>
-                  {paused ? <Play /> : <Pause />}
-                  {paused ? "계속" : "정지"}
-                </button>
-                <button onClick={() => rate(speed === 1 ? 2 : 1)}>
-                  <FastForward />
-                  {speed}배속
-                </button>
-              </div>
-            </>
-          ) : f.choice ? (
-            <>
-              <h3>영구 병법 선택</h3>
-              {power.map((t, i) => (
-                <button
-                  key={i}
-                  className="row"
-                  disabled={i === 2 && f.buff[2] >= 3}
-                  onClick={() => change(["perk", i])}
-                >
-                  {t}
-                  <b>Lv.{f.buff[i]}</b>
-                </button>
-              ))}
-            </>
-          ) : (
-            <>
-              <div className="pair">
-                <button
-                  className="recruit"
-                  disabled={!loaded || f.coins < 40}
-                  onClick={() => build("draw")}
-                >
-                  장수 모집 · 40
-                </button>
-                <button onClick={() => library(true)}>
-                  도감 {f.owned.filter(Boolean).length}/12
-                </button>
-              </div>
-              <div className="lineup">
-                {f.owned.map(
-                  (n, i) =>
-                    !!n && (
-                      <button
-                        key={i}
-                        className={f.towers.includes(i + 1) ? "on" : ""}
-                        onClick={() => build(String(i))}
-                      >
-                        <Portrait id={i} />
-                        <b>
-                          {names[i]}
-                          {n > 1 ? " ×" + n : ""}
-                        </b>
-                      </button>
-                    ),
-                )}
-              </div>
-              <div className="info">
-                {chosen >= 0 ? (
-                  <>
-                    <b style={{ color: hue[Math.floor(chosen / 4)] }}>
-                      {names[chosen]} Lv.{f.levels[chosen]}
-                    </b>
-                    공격 {stats(chosen + 1, f).damage} ·{" "}
-                    {types[Math.floor(chosen / 4)]}
-                  </>
-                ) : (
-                  "진지 선택 완료 · 위 장수를 눌러 배치"
-                )}
-              </div>
-              <div className="pair">
-                <button
-                  disabled={!v || a.lv >= 15 || f.coins < a.cost}
-                  onClick={() => build("up")}
-                >
-                  <ArrowUp size={16} />
-                  {v ? names[v - 1] + " 강화 " + a.cost : "강화"}
-                </button>
-                <button className="primary" disabled={!loaded} onClick={launch}>
-                  <Flag size={16} />
-                  {f.wave === 1 ? "전투 시작" : "출전 · " + f.wave + "전"}
-                </button>
-              </div>
-            </>
-          )}
-          {!member && f.wave === 4 && (
-            <button className="cloudtip" disabled={active} onClick={account}>
-              첫 보스 격파! Google로 기록 간직하기 →
-            </button>
-          )}
-          {!active && (
-            <div className="tip">
-              {f.draws === 0
-                ? "모집하면 자동 배치! 같은 장수는 합성돼요."
-                : f.draws < 3
-                  ? "일반 장수 관평·조홍·감녕을 모으면 공격력 3배!"
-                  : "진지 → 장수 순으로 눌러 이동 · 교체"}
-              <br />
-              전설 확정까지 최대 {10 - f.pity}회 ·{" "}
-              {member ? "계정 자동 저장" : "이 기기에 자동 저장"}
-            </div>
-          )}
         </div>
       </div>
-      {book && (
-        <div className="shade" onClick={() => library(false)}>
-          <section onClick={(e) => e.stopPropagation()}>
+      {tab >= 0 && (
+        <div className="shade" onClick={() => show(-1)}>
+          <section
+            role="dialog"
+            aria-label={labels[tab]}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="title">
-              삼국 장수록<b>赤壁</b>
-              <button onClick={() => library(false)}>닫기</button>
+              {labels[tab]}
+              <b>STAN_DOM</b>
+              <button aria-label="닫기" onClick={() => show(-1)}>
+                <X />
+              </button>
             </div>
             <article>
-              <h2>{arc[0]}</h2>
-              <p>{arc[1]}</p>
-              <div className="codex">
-                {names.map((name, i) => (
-                  <div key={i} style={{ color: hue[Math.floor(i / 4)] }}>
-                    <Portrait id={i} />
-                    {name} {f.owned[i] ? "×" + f.owned[i] : ""}
-                    <small>{han[i]}</small>
-                  </div>
-                ))}
-              </div>
-              <h3>함께 출전하면</h3>
-              <p>
-                같은 나라 2명은 공격력 1.4배, 3명 이상은 2배. 촉은 연사, 위는
-                감속, 오는 범위 공격을 합니다.
-              </p>
-              <p>
-                삼국 선봉 · 관평 + 조홍 + 감녕 → 세 장수 공격력 3배
-                <br />
-                도원결의 · 관우 + 장비 → 둘의 공격력 +50%
-                <br />
-                적벽대화재 · 주유 + 황개 → 오나라 폭발 범위 확대
-              </p>
-              <h3>모집 확률 · 유료 결제 없음</h3>
-              <p>
-                각 줄 왼쪽부터 일반 50% · 희귀 29% · 영웅 15% · 전설 6%. 등급별
-                세 나라는 같은 확률입니다. 9회 연속 전설이 없으면 다음은
-                전설입니다. 같은 장수는 자동 합성되어 장당 기본 공격력이 45%
-                늘어납니다.
-              </p>
-              <p>전투 승리마다 마을에 철광석 2개와 20 G가 쌓입니다.</p>
+              {tab < 4 ? (
+                <Season
+                  initial={tab}
+                  member={member}
+                  auth={accountOpen}
+                  play={launch}
+                  f={f}
+                  change={change}
+                />
+              ) : (
+                <HQ
+                  tab={tab}
+                  f={f}
+                  slot={slot}
+                  change={change}
+                  close={() => show(-1)}
+                  reveal={roll}
+                  day={day}
+                  member={member}
+                  account={accountOpen}
+                />
+              )}
             </article>
           </section>
         </div>
       )}
+      {result && (
+        <div className="shade">
+          <section role="dialog" className="victory">
+            <article>
+              <small>
+                {result.run?.replay
+                  ? "다시 보기 종료"
+                  : result.normal
+                    ? "황건 전기"
+                    : "천하 쟁패"}
+              </small>
+              <h1>{result.won ? "전투 승리" : "전열 재정비"}</h1>
+              <h3>{result.summary}</h3>
+              <p>
+                최대 {hud.best}연타 · {hud.kills}명 처치 ·{" "}
+                {(hud.tick / 20).toFixed(1)}초
+              </p>
+              {commit && <p>{commit}</p>}
+              {result.run && commit.startsWith("등록 실패") && (
+                <button className="row" onClick={() => publish(result.run!)}>
+                  기록 등록 재시도
+                </button>
+              )}
+              {result.normal && result.won && !member && f.peak >= 3 && (
+                <button className="row" onClick={accountOpen}>
+                  Google로 이어하기 · 영웅 선택권 받기
+                </button>
+              )}
+              {result.run && (
+                <button
+                  className="row"
+                  onClick={() => {
+                    show(
+                      result.run!.run.mode > 1
+                        ? 1
+                        : result.run!.run.mode === 1
+                          ? 2
+                          : 0,
+                    );
+                    end(null);
+                  }}
+                >
+                  전황과 순위 확인
+                </button>
+              )}
+              <button className="primary" onClick={() => end(null)}>
+                진영으로
+              </button>
+            </article>
+          </section>
+        </div>
+      )}
+      {purchased && <Roll ids={rolled} f={f} exit={() => reveal([])} />}
     </div>
   );
 }

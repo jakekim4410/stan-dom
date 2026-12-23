@@ -1,4 +1,8 @@
-import { defend, defense } from "../siege";
+import { enlist } from "../march";
+import { normalize } from "../siege";
+import { restoreFort, benefit } from "../progress";
+import { prize } from "../league/store";
+import { today, weekOf } from "../heroes";
 import { createClient } from "@supabase/supabase-js";
 import { apply, type Command } from "../engine";
 import { fresh, type Save } from "../world";
@@ -44,18 +48,7 @@ function migrate(input: Partial<Save> | null, now: number) {
     input.fort.origin > 0 &&
     input.fort.origin < 2147483647
   ) {
-    s.fort = defense(input.fort.origin);
-    for (const entry of input.fort.history.slice(0, 600)) {
-      if (typeof entry !== "string" || entry.length > 160) break;
-      const [name, id, arg] = entry.split(":");
-      if (
-        !Number.isInteger(+id) ||
-        (!arg && arg !== "") ||
-        !defend(s.fort, name, +id, arg)
-      )
-        break;
-    }
-    s.fort.history = [];
+    s.fort = restoreFort(input.fort, now);
     s.fort.seed =
       (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646) + 1;
   }
@@ -82,7 +75,7 @@ export async function POST(req: Request) {
     } = await db.auth.getUser(token);
     if (error || !user) return respond({}, 401);
     const raw = await req.text();
-    if (raw.length > 20000) return respond({}, 413);
+    if (raw.length > 59000) return respond({}, 413);
     const { version, actions, guest } = JSON.parse(raw) as {
       version: number;
       actions: Command[];
@@ -105,6 +98,9 @@ export async function POST(req: Request) {
       const data = await b.download(dir + "/" + files[0].name);
       if (data.error) throw data.error;
       save = JSON.parse(await data.data.text());
+      save.fort = normalize(save.fort);
+      enlist(save.fort);
+      benefit(save.fort, now);
       if (version !== rev || !actions.length)
         return respond({
           save,
@@ -115,6 +111,8 @@ export async function POST(req: Request) {
     } else {
       if (version !== 0 || actions.length) return respond({}, 409);
       save = migrate(guest, now);
+      enlist(save.fort);
+      benefit(save.fort, now);
     }
     let bonus = false;
     if (actions.some((a) => a?.[0] === "start")) {
@@ -124,7 +122,29 @@ export async function POST(req: Request) {
       });
       bonus = Date.parse(data?.[0]?.created_at || "") > now - 3600000;
     }
-    for (const a of actions) apply(save, a, now, bonus);
+    for (const a of actions) {
+      if (!Array.isArray(a)) return respond({}, 400);
+      if (a[0] === "reward") {
+        const d = today(now),
+          w = weekOf(d),
+          raid = a[1] === 1,
+          f = save.fort;
+        if ((raid ? f.raids : f.warWeek) !== w) {
+          const amount = await prize(db, d, user.id, raid);
+          if (amount) {
+            if (raid) {
+              f.raids = w;
+              f.raidMedal = true;
+              f.champion ||= amount === 2;
+            } else {
+              f.warWeek = w;
+              f.warMedal = true;
+            }
+            f.free += amount * 3;
+          }
+        }
+      } else apply(save, a, now, bonus);
+    }
     // Immutable revision names make simultaneous writes mutually exclusive.
     save.fort.history = [];
     const next = rev + 1;

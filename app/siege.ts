@@ -1,3 +1,13 @@
+import {
+  side,
+  tier,
+  extra,
+  glyphs,
+  pools,
+  links,
+  tactics,
+  starOf,
+} from "./heroes";
 export const slots = [
   [17, 33],
   [41, 33],
@@ -19,6 +29,7 @@ export const names = [
   "손상향",
   "황개",
   "주유",
+  ...extra,
 ];
 export const han = [
   "關平",
@@ -33,63 +44,129 @@ export const han = [
   "孫尚香",
   "黃蓋",
   "周瑜",
+  ...glyphs,
 ];
 export const camp = ["촉", "위", "오"],
   hue = ["#73f3ae", "#7ac6ff", "#ff927c"];
 export const types = ["연사", "빙결", "화공"];
-export const power = [
+export const power = tactics;
+export const legacyPower = [
   "병법 · 공격력 +25%",
   "매의 눈 · 사거리 +3",
   "천둥 · 충전 1초 단축",
 ];
 export function defense(seed = 12345) {
   return {
+    stage: 1,
+    cleared: 0,
+    army: false,
+    gear: Array<number>(60).fill(0),
+    stars: Array<number>(160).fill(0),
+    ticket: false,
+    day: 0,
+    legacy: false,
+    spent: 0,
+    peak: 0,
+    gems: 0,
+    cycles: 0,
+    tree: [0, 0, 0],
+    signup: false,
+    loginDay: 0,
+    signupAt: 0,
+    choiceTicket: false,
+    skin: false,
+    title: 0,
+    raidMedal: false,
+    warMedal: false,
+    champion: false,
+    raids: 0,
+    warWeek: 0,
+    merchant: 0,
+    treasure: false,
+    mode: "normal",
+    found: [] as number[],
+    seen: Array<number>(60).fill(0),
+    free: 0,
+    bonusGold: 0,
     wave: 1,
     reinforce: 0,
     coins: 150,
     towers: [0, 0, 1, 0, 0, 0],
-    buff: [0, 0, 0],
+    buff: Array<number>(10).fill(0),
     choice: false,
     history: [] as string[],
     origin: seed,
     seed,
-    owned: [1, ...Array<number>(11).fill(0)],
-    levels: Array<number>(12).fill(1),
+    owned: [1, ...Array<number>(59).fill(0)],
+    levels: Array<number>(60).fill(1),
     last: -1,
     pity: 0,
     draws: 0,
   };
 }
 export type Fort = ReturnType<typeof defense>;
+export function normalize(old: Fort) {
+  const f = { ...defense(), ...old };
+  for (const k of ["owned", "seen", "levels", "buff"] as const) {
+    const arr = f[k];
+    while (arr.length < (k === "buff" ? 10 : 60))
+      arr.push(k === "levels" ? 1 : 0);
+  }
+  f.seen = f.seen.map((v, i) => Math.max(v, f.owned[i]));
+  return f;
+}
+export function draft(f: Fort) {
+  const ids = power.map((_, i) => i).filter((i) => i !== 2 || f.buff[2] < 3);
+  const result: number[] = [];
+  for (let j = 0; j < 3; j++)
+    result.push(
+      ids.splice((f.wave * 17 + f.origin + j * 31) % ids.length, 1)[0],
+    );
+  return result;
+}
 export function bonds(f: Fort) {
   const count = [0, 0, 0];
   let common = 0;
   for (const v of f.towers)
     if (v) {
-      count[Math.floor((v - 1) / 4)]++;
-      if ((v - 1) % 4 === 0) common++;
+      count[side(v - 1)]++;
+      if (tier(v - 1) === 0) common++;
     }
   return {
     count,
     common,
+    linked: links.map(
+      ([, ids], i) =>
+        !f.legacy &&
+        (i === 8 ? common === 6 : ids.every((n) => f.towers.includes(n + 1))),
+    ),
     brothers: f.towers.includes(3) && f.towers.includes(4),
     fire: f.towers.includes(11) && f.towers.includes(12),
   };
 }
 export function stats(v: number, f: Fort) {
   const id = Math.max(0, v - 1),
-    kind = Math.floor(id / 4),
+    kind = side(id),
     lv = f.levels[id],
     b = f.buff,
     group = bonds(f),
     num = group.count[kind];
   const mult =
     (num >= 3 ? 2 : num >= 2 ? 1.4 : 1) *
-    (id % 4 === 0 && group.common === 3 ? 3 : 1) *
+    (tier(id) === 0 &&
+    ((f.legacy && group.common === 3) ||
+      (group.linked[0] && [0, 4, 8].includes(id)))
+      ? 3
+      : 1) *
+    (group.linked[8] ? 3 : 1) *
+    (kind === 2 && group.linked[5] ? 2 : 1) *
+    (tier(id) === 0 ? 1 + b[7] * 0.65 : 1) *
+    (1 + f.tree[0] * 0.1) *
+    (f.day && starOf(f.day) === id ? 1.5 : 1) *
     (group.brothers && (id === 2 || id === 3) ? 1.5 : 1);
   const damage = Math.round(
     [8, 10, 17][kind] *
-      [1, 1.25, 1.65, 2.15][id % 4] *
+      [1, 1.25, 1.65, 2.15, 3.2][tier(id)] *
       Math.pow(1.36, lv - 1) *
       (1 + 0.25 * b[0]) *
       mult *
@@ -101,35 +178,67 @@ export function stats(v: number, f: Fort) {
     lv,
     range: [25, 25, 28][kind] + b[1] * 3 + Math.min(6, lv - 1),
     damage,
-    delay: [4, 7, 12][kind],
+    delay: Math.max(
+      1,
+      Math.round(
+        ([4, 7, 12][kind] * (kind === 1 && group.linked[4] ? 0.6 : 1)) /
+          (1 + b[4] * 0.18),
+      ),
+    ),
     cost: lv * 25 + 10,
-    splash: group.fire ? 25 : 15,
+    splash: (group.fire ? 25 : 15) + 8 * b[3],
+    chain: kind === 0 ? Math.min(5, (group.linked[1] ? 2 : 0) + b[9]) : 0,
+    execute: group.linked[7],
   };
 }
 export function construct(f: Fort, i: number, action: string) {
   if (i < 0 || i > 5 || !Number.isInteger(i)) return false;
   const v = f.towers[i],
     a = stats(v, f);
-  if (action === "draw" && f.coins >= 40) {
+  const cost = Math.max(25, 40 - f.tree[1] * 2);
+  if (action === "draw" && (f.coins >= cost || f.free > 0)) {
     const rand = (n: number) => {
       f.seed = (f.seed * 16807) % 2147483647;
       return f.seed % n;
     };
     const roll = rand(100),
-      rarity = f.pity >= 9 || roll < 6 ? 3 : roll < 21 ? 2 : roll < 50 ? 1 : 0;
-    const id = rand(3) * 4 + rarity;
-    f.coins -= 40;
-    f.pity = rarity === 3 ? 0 : f.pity + 1;
+      rarity = f.legacy
+        ? f.pity >= 9 || roll < 6
+          ? 3
+          : roll < 21
+            ? 2
+            : roll < 50
+              ? 1
+              : 0
+        : roll < 1
+          ? 4
+          : f.pity >= 9 || roll < 7
+            ? 3
+            : roll < 25
+              ? 2
+              : roll < 55
+                ? 1
+                : 0;
+    const pool = pools[rarity],
+      id = f.legacy ? rand(3) * 4 + rarity : pool[rand(pool.length)];
+    if (f.free > 0) f.free--;
+    else {
+      f.coins -= cost;
+      f.spent += cost;
+    }
+    f.pity = rarity >= 3 ? 0 : f.pity + 1;
     f.last = id;
     f.draws++;
     f.owned[id]++;
+    f.seen[id]++;
     const spot = [2, 3, 1, 5, 0, 4].find((k) => !f.towers[k]);
     if (spot !== undefined && !f.towers.includes(id + 1))
       f.towers[spot] = id + 1;
   } else if (action === "up" && v && a.lv < 15 && f.coins >= a.cost) {
     f.coins -= a.cost;
+    f.spent += a.cost;
     f.levels[v - 1]++;
-  } else if (/^([0-9]|1[01])$/.test(action) && f.owned[+action]) {
+  } else if (/^([0-9]|[1-5][0-9])$/.test(action) && f.owned[+action]) {
     const other = f.towers.indexOf(+action + 1);
     if (other === i) return false;
     if (other >= 0) f.towers[other] = v;
@@ -162,6 +271,7 @@ export function battle(f: Fort) {
         (boss ? 10 : armor ? 1.7 : fast ? 0.7 : 1),
     );
     return {
+      thief: !f.legacy && i === 4 && w % 4 === 2,
       i,
       boss,
       fast,
@@ -173,8 +283,23 @@ export function battle(f: Fort) {
       flash: 0,
     };
   });
+  if (f.mode === "raid") {
+    enemies.splice(0, enemies.length - 1);
+    Object.assign(enemies[0], {
+      p: 1,
+      hp: 100000,
+      max: 100000,
+      boss: true,
+      armor: false,
+      fast: false,
+    });
+  }
   return {
     enemies,
+    damage: 0,
+    loot: 0,
+    fx: [] as number[][],
+    bonuses: bonds(f).linked,
     tick: 0,
     life: 5,
     kills: 0,
@@ -189,13 +314,26 @@ export function battle(f: Fort) {
 export type Fight = ReturnType<typeof battle>;
 export function tick(f: Fort, g: Fight, bolt = false) {
   if (g.end) return;
+  g.fx = g.fx.filter((a) => --a[4] > 0);
   g.shots = g.shots.filter((a) => --a[5] > 0);
   if (bolt && g.cd <= 0 && g.enemies.some((e) => e.p >= 0)) {
     g.bolts.push(g.tick);
     g.cd = cooldown(f);
     for (const e of g.enemies)
       if (e.p >= 0) {
-        e.hp -= Math.ceil(e.max * 0.21);
+        const impact = Math.ceil(
+          (f.mode === "raid" ? 2500 : e.max) *
+            Math.min(
+              0.7,
+              0.21 +
+                0.05 * f.buff[8] +
+                0.02 * f.tree[2] +
+                (g.bonuses[3] ? 0.12 : 0),
+            ),
+        );
+        g.damage += Math.min(e.hp, impact);
+        e.hp -= impact;
+        g.fx.push([...pos(e.p), impact, 3, 12]);
         e.flash = 4;
         g.shots.push([pos(e.p)[0], 0, ...pos(e.p), 3, 5]);
       }
@@ -204,11 +342,13 @@ export function tick(f: Fort, g: Fight, bolt = false) {
   g.tick++;
   for (const e of g.enemies) {
     e.flash = Math.max(0, e.flash - 1);
-    e.p +=
-      e.p < 0
-        ? 1.12
-        : (e.fast ? 1.65 : e.armor || e.boss ? 0.82 : 1.12) *
-          (e.ice > 0 ? 0.48 : 1);
+    if (f.mode === "raid") e.p = 40 + g.tick * 0.48;
+    else
+      e.p +=
+        e.p < 0
+          ? 1.12
+          : (e.thief ? 1.95 : e.fast ? 1.65 : e.armor || e.boss ? 0.82 : 1.12) *
+            (e.ice > 0 ? 0.48 : 1);
     if (e.ice > 0) e.ice--;
   }
   g.enemies.sort((a, b) => b.p - a.p);
@@ -225,19 +365,31 @@ export function tick(f: Fort, g: Fight, bolt = false) {
     g.delay[i] = a.delay;
     const [u, z] = pos(target.p);
     g.shots.push([x, y - 3, u, z, a.kind, 4]);
+    let chain = a.chain;
     for (const e of g.enemies)
       if (
-        e === target ||
-        (a.kind === 2 && e.p >= 0 && Math.abs(e.p - target.p) < a.splash)
+        e.hp > 0 &&
+        (e === target ||
+          (chain > 0 && e.p >= 0 && chain-- > 0) ||
+          (a.kind === 2 && e.p >= 0 && Math.abs(e.p - target.p) < a.splash))
       ) {
-        e.hp -= a.damage;
+        const hit =
+          a.execute && e.armor && e.hp / e.max < 0.35 ? e.hp : a.damage;
+        g.damage += Math.min(e.hp, hit);
+        e.hp -= hit;
+        if (e !== target && a.kind === 0)
+          g.shots.push([u, z, ...pos(e.p), 0, 4]);
+        if (g.bonuses[2] && v === 44) e.p = Math.max(0, e.p - 4);
+        g.fx.push([...pos(e.p), hit, a.kind, 11]);
         e.flash = 2;
-        if (a.kind === 1) e.ice = 52;
+        if (a.kind === 1) e.ice = 52 + 40 * f.buff[5];
       }
   });
   g.enemies = g.enemies.filter((e) => {
     if (e.hp <= 0) {
       g.kills++;
+      g.fx.push([...pos(e.p), 0, 4, 9]);
+      if (e.thief) g.loot += 35;
       return false;
     }
     if (e.p >= 285) {
@@ -246,9 +398,17 @@ export function tick(f: Fort, g: Fight, bolt = false) {
     }
     return true;
   });
-  g.end = !g.life || !g.enemies.length;
+  if (f.mode === "raid" && g.tick >= 400) g.end = true;
+  g.end = g.end || !g.life || !g.enemies.length;
   if (g.end && g.life)
-    g.earned = 45 + g.kills * 2 + (f.wave % 3 === 0 ? 60 : 0);
+    g.earned = Math.round(
+      (45 +
+        g.kills * 2 +
+        (f.wave % 3 === 0 ? 60 : 0) +
+        g.loot +
+        (g.bonuses[6] ? (f.wave % 2 ? 60 : -20) : 0)) *
+        (1 + 0.35 * f.buff[6]),
+    );
 }
 export function settle(f: Fort, w: number, bolts: string) {
   if (
@@ -268,6 +428,9 @@ export function settle(f: Fort, w: number, bolts: string) {
   }
   f.reinforce = 0;
   f.coins += g.earned;
+  f.peak = Math.max(f.peak, f.wave);
+  f.bonusGold += g.loot;
+  f.treasure ||= g.loot > 0;
   f.wave++;
   f.choice = w % 3 === 0;
 
@@ -280,7 +443,7 @@ export function defend(f: Fort, name: string, i: number, arg: string) {
     name === "perk" &&
     f.choice &&
     i >= 0 &&
-    i <= 2 &&
+    (f.legacy ? i <= 2 : draft(f).includes(i)) &&
     (i !== 2 || f.buff[2] < 3) &&
     Number.isInteger(i)
   ) {
@@ -289,6 +452,10 @@ export function defend(f: Fort, name: string, i: number, arg: string) {
     reward = 1;
   }
   if (name === "clear") reward = settle(f, i, arg);
+  if (reward)
+    bonds(f).linked.forEach((ok, j) => {
+      if (ok && !f.found.includes(j)) f.found.push(j);
+    });
   if (reward) f.history.push([name, i, arg].join(":"));
   return reward;
 }

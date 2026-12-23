@@ -1,3 +1,4 @@
+import { upgrade } from "./progress";
 import { createClient } from "@supabase/supabase-js";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { fresh, type Save } from "./world";
@@ -11,7 +12,7 @@ function create() {
   );
 }
 let instance: ReturnType<typeof create>;
-function client() {
+export function client() {
   return (instance ??= create());
 }
 type Peer = {
@@ -170,6 +171,7 @@ export function useCloud(
     } catch {
       label("저장 실패");
     }
+    saved.fort = upgrade(saved.fort);
     local.current = saved;
     set(saved);
     persist();

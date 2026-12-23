@@ -1,0 +1,888 @@
+.campaign {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at top, #302342ab, #100e1bf2 70%),
+    url(/yellow.png) center/cover;
+  color: #f8edd5;
+  overflow: auto;
+  display: flex;
+  align-items: safe center;
+  --gold: #ffd375;
+  --edge: #574152;
+  --night: #171625;
+  --paper: #faf1dd;
+}
+.warapp {
+  width: min(1430px, 96%, calc(159dvh + 20px));
+  margin: auto;
+  padding: 12px 0 19px;
+}
+.mast,
+.mast button,
+.eyebrow,
+.eyebrow b,
+.squadtitle,
+.links,
+.officer,
+.numbers,
+.duo,
+.portals,
+.tabs,
+.bio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mast {
+  margin-bottom: 14px;
+  gap: 15px;
+}
+.mast strong {
+  margin-right: auto;
+  font-size: 24px;
+  letter-spacing: 1px;
+  text-shadow: 0 3px #140f20;
+}
+.mast strong span {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #ac3929;
+  border: 2px solid #ffb964;
+  transform: rotate(-6deg);
+  border-radius: 5px;
+  color: #ffe8b1;
+  font: bold 25px serif;
+}
+.mast i,
+.eyebrow,
+.officer small,
+.squadtitle button,
+.links span,
+.campaign small,
+.portals svg,
+.tabs b {
+  color: var(--gold);
+  font-style: normal;
+}
+.mast button {
+  font-size: 14px;
+  padding: 8px;
+  gap: 6px;
+}
+.mast svg {
+  width: 20px;
+}
+.mast small,
+.officer small {
+  display: inline;
+  margin: 0;
+}
+.playgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(290px, 25%, 354px);
+  gap: 14px;
+}
+.mainfield,
+.orders,
+.portals,
+.campaign section {
+  background: linear-gradient(150deg, #29243a, #151423 80%);
+  border: 2px solid #0d0d17;
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 5px #09091683,
+    0 10px 36px #0c091833;
+  border-radius: 14px;
+  min-width: 0;
+}
+.land {
+  position: relative;
+  aspect-ratio: 2;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  border-bottom: 2px solid #c38344;
+  isolation: isolate;
+}
+.land:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(/yellow.png) center/cover;
+  filter: hue-rotate(var(--sky));
+}
+.theatre,
+.theatre canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+}
+.stagepill,
+.gate,
+.timer,
+.enemy,
+.callout,
+.combo {
+  position: absolute;
+  background: #161224de;
+  border: 1px solid #ffd58175;
+  border-radius: 7px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: clamp(11px, 1.05vw, 16px);
+  padding: 8px 12px;
+  top: 14px;
+  white-space: nowrap;
+  left: 14px;
+  text-shadow: 1px 2px #12101b;
+}
+.stagepill span,
+.combo {
+  color: var(--gold);
+}
+.gate {
+  right: 14px;
+  left: auto;
+}
+.gate svg {
+  color: #68d5dc;
+}
+.gate progress {
+  width: 84px;
+  accent-color: #66e6bf;
+  margin: 0;
+}
+.timer,
+.enemy,
+.callout,
+.resume {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.enemy {
+  top: 15%;
+  background: #3c1931;
+}
+.enemy progress {
+  accent-color: #f1614c;
+  width: 130px;
+  margin: 0;
+}
+.combo {
+  background: none;
+  left: auto;
+  right: 5%;
+  top: 24%;
+  border: 0;
+  font-size: clamp(17px, 3vw, 46px);
+  color: #ffe581;
+  transform: skew(-9deg);
+  text-shadow:
+    3px 3px #a33323,
+    -2px -2px #30162f;
+  animation: thump 0.19s ease-out;
+}
+.combo i {
+  font-size: 0.58em;
+}
+@keyframes thump {
+  from {
+    scale: 1.4;
+    filter: brightness(1.8);
+  }
+  to {
+    scale: 1;
+  }
+}
+.resume,
+.callout {
+  position: absolute;
+  top: 47%;
+  background: #151322ec;
+  color: var(--gold);
+  padding: 15px;
+  border-radius: 10px;
+}
+.squadtitle {
+  padding: 11px 17px 8px;
+}
+.squadtitle span,
+.campaign .tip {
+  font-size: 12px;
+  color: #c3b7be;
+}
+.squadtitle button {
+  margin-left: auto;
+  font-size: 13px;
+}
+.squad {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 9px;
+  padding: 0 15px 10px;
+}
+.squad button {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 2px 7px;
+  background: #110f20;
+  border: 1px solid #53435a;
+  padding: 7px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: clamp(11px, 1vw, 15px);
+  min-width: 0;
+}
+.squad .portrait {
+  grid-row: 1/3;
+}
+.squad small {
+  font-size: clamp(9px, 0.78vw, 12px);
+  margin: 0;
+  color: var(--camp);
+}
+.squad progress {
+  height: 6px;
+  grid-column: 1/-1;
+  accent-color: #ffc85a;
+  margin: 2px auto;
+}
+.campaign .portrait {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border-width: 2px;
+  image-rendering: pixelated;
+}
+.squad button.picked,
+.marked,
+.regal .squad button {
+  border-color: #ffd380 !important;
+  box-shadow:
+    inset 0 0 0 1px #ffd380,
+    0 0 11px #ffad372b;
+}
+.squad .charged {
+  border-color: #ffdc76;
+  animation: lit 1.25s infinite alternate;
+}
+@keyframes lit {
+  to {
+    box-shadow:
+      inset 0 0 19px #f6932140,
+      0 0 7px #ffbc46;
+  }
+}
+.links {
+  padding: 2px 17px 13px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.links span {
+  border-radius: 5px;
+  background: #0e0f1c;
+  padding: 4px 7px;
+}
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px;
+  justify-content: center;
+}
+.eyebrow,
+.officer,
+.numbers {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.eyebrow b {
+  gap: 5px;
+}
+.orders h2 {
+  margin: 0;
+  font-size: clamp(22px, 2vw, 32px);
+  letter-spacing: -0.5px;
+}
+.orders p {
+  color: #dfd4d7;
+  margin: 0;
+  line-height: 1.65;
+}
+.campaign button.goldbtn,
+.orders .duo button,
+.orders > button:not(.goldbtn),
+.tabs button,
+.rolls button,
+.portals button {
+  border-radius: 8px;
+  min-height: 43px;
+  background: #373247;
+  border: 1px solid #635267;
+  box-shadow:
+    0 3px #100e19,
+    inset 0 1px #ffffff20;
+  padding: 8px 10px;
+}
+.campaign button.goldbtn {
+  background: linear-gradient(#ffdc87, #edab44);
+  border-color: #ffe194;
+  color: #341e1c;
+  font-size: 18px;
+  min-height: 55px;
+  text-shadow: 0 1px #ffe6a0;
+}
+.orders .duo button {
+  flex: 1;
+  font-size: 14px;
+  padding: 8px 3px;
+}
+.orders .duo .redbtn {
+  background: linear-gradient(#c25037, #9c322b);
+  border-color: #f5804d;
+}
+.officer {
+  padding-top: 16px;
+  border-top: 1px solid #5d4e5f;
+}
+.officer span,
+.orders > small {
+  font-size: 12px;
+}
+.orders > small {
+  margin: 0;
+  text-align: center;
+}
+.portals {
+  margin-top: 15px;
+  padding: 6px;
+  gap: 0;
+}
+.portals button {
+  flex: 1;
+  background: none;
+  border: none;
+  box-shadow: none;
+  min-height: 51px;
+  font-size: 15px;
+}
+.portals button + button {
+  border-left: 1px solid #524358;
+  border-radius: 0;
+}
+.campaign section {
+  width: min(600px, 94vw);
+  background: #201e30;
+  max-height: 92dvh;
+}
+.campaign .title {
+  border-color: var(--edge);
+  padding: 15px 20px;
+}
+.campaign article {
+  padding: 18px;
+}
+.campaign article p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 12px 0;
+  color: #ddd6da;
+}
+.campaign article .row {
+  background: #312c43;
+  border-color: #141320;
+}
+.campaign article .primary {
+  margin-bottom: 14px;
+}
+.tabs {
+  justify-content: space-between;
+  margin: 12px 0;
+  gap: 5px;
+}
+.tabs button {
+  flex: 1;
+  font-size: 13px;
+}
+.tabs b {
+  font-size: 14px;
+}
+.campaign input,
+.campaign select {
+  display: block;
+  background: #100f1c;
+  color: white;
+  padding: 12px;
+  font: inherit;
+  width: 100%;
+  border: 1px solid #554a60;
+  border-radius: 7px;
+  margin: 9px 0;
+}
+.campaign progress {
+  width: 100%;
+}
+.campaign .gate progress {
+  width: 75px;
+}
+.campaign .enemy progress {
+  width: 100px;
+}
+.territory,
+.ranks,
+.pool,
+.rolls {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0;
+}
+.territory button,
+.pool button {
+  flex-direction: column;
+  min-width: 0;
+  background: #2f2a41;
+  border-color: #151020;
+}
+.territory button {
+  min-height: 68px;
+}
+.territory small {
+  margin: 0;
+  color: inherit;
+}
+.ranks,
+.pool {
+  grid-template-columns: repeat(6, 1fr);
+}
+.ranks button,
+.pool button {
+  padding: 5px;
+  font-size: 12px;
+}
+.pool .unknown {
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+.bio .portrait {
+  width: 84px;
+}
+.bio h2 {
+  margin: 0;
+}
+.bio {
+  gap: 15px;
+}
+.victory {
+  text-align: center;
+}
+.victory h1 {
+  color: #ffdd83;
+  font-size: 36px;
+}
+.ceremony {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #49253b 0%, #0f0d1b 72%);
+}
+.ritual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 1000px;
+}
+button.ritual:hover:enabled {
+  filter: none;
+  color: inherit;
+}
+.ritual:active:enabled {
+  scale: 1;
+}
+.rays {
+  position: absolute;
+  width: 160vmax;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    transparent 0deg 7deg,
+    var(--aura) 7.3deg 9deg,
+    transparent 13deg 18deg
+  );
+  mask-image: radial-gradient(#000 1%, transparent 41%);
+  animation:
+    orbit 19s linear infinite,
+    burst 1.5s both;
+  opacity: 0.42;
+}
+.sigil,
+.seal {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px double var(--aura);
+  color: var(--aura);
+  box-shadow:
+    0 0 60px var(--aura),
+    inset 0 0 48px var(--aura);
+}
+.sigil {
+  width: min(75vh, 110vw);
+  font-size: 280px;
+  opacity: 0.16;
+  animation: orbit 32s linear infinite reverse;
+}
+.seal {
+  background: #8b2d23;
+  font: 80px serif;
+  width: 150px;
+  animation: unseal 0.79s both;
+}
+.ritual > i {
+  position: absolute;
+  background: var(--aura);
+  width: 4px;
+  height: 12px;
+  box-shadow: 0 0 12px var(--aura);
+  animation: spark 1.6s ease-out infinite;
+}
+.writ {
+  position: relative;
+  padding: 24px 30px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #34283a, #11121f 65%, #362038);
+  border: 5px double var(--aura);
+  box-shadow:
+    0 0 50px var(--aura),
+    inset 0 0 28px #0d0c16;
+  color: var(--aura);
+  width: min(74vw, 330px, 47dvh);
+  animation: turn 1.23s both;
+}
+.writ:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 26%,
+    #fff8 47%,
+    transparent 58%
+  );
+  background-size: 300% 100%;
+  animation: sheen 0.88s 1s both;
+}
+.writ h1,
+.writ p {
+  margin: 0;
+}
+.writ h1 {
+  font-size: 30px;
+  color: #fff6d4;
+}
+.writ p {
+  font-size: 13px;
+}
+.ritual .tap,
+.ceremony .skip {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  color: #fff;
+}
+.ceremony .skip {
+  top: 5%;
+  bottom: auto;
+  left: auto;
+  right: 4%;
+  transform: none;
+}
+.rolls {
+  grid-template-columns: repeat(5, 1fr);
+  text-align: center;
+  font-size: 12px;
+}
+.summary {
+  width: min(90vw, 600px);
+  text-align: center;
+}
+.rolls .portrait {
+  margin-bottom: 7px;
+}
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes turn {
+  0%,
+  55% {
+    opacity: 0;
+    transform: rotateY(100deg) scale(0.45);
+  }
+  77% {
+    opacity: 1;
+    filter: brightness(2);
+    transform: rotateY(-13deg) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes burst {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  48% {
+    opacity: 0.98;
+    scale: 0.6;
+  }
+  100% {
+    opacity: 0.38;
+    scale: 1.1;
+  }
+}
+@keyframes unseal {
+  0% {
+    scale: 0;
+    rotate: -90deg;
+  }
+  72% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  100% {
+    scale: 2;
+    opacity: 0;
+    filter: brightness(4);
+  }
+}
+@keyframes spark {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform-origin: 0 56vh;
+    scale: 0.5;
+  }
+}
+@keyframes sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (min-width: 981px) and (max-width: 1250px) {
+  .squad button {
+    display: flex;
+    flex-direction: column;
+  }
+  .squad .portrait {
+    width: 54px;
+  }
+}
+@media (max-width: 980px) {
+  .warapp {
+    width: min(100%, 780px);
+    padding: 9px;
+  }
+  .playgrid {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .orders {
+    padding: 14px;
+    gap: 10px;
+  }
+  .orders h2 {
+    font-size: 19px;
+  }
+  .orders p,
+  .eyebrow {
+    font-size: 12px;
+  }
+  .orders .officer {
+    padding-top: 8px;
+  }
+  .campaign button.goldbtn {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .mast {
+    gap: 7px;
+    margin: 0 0 9px;
+  }
+  .mast button {
+    font-size: 12px;
+    padding: 5px 1px;
+  }
+  .mast strong {
+    font-size: 16px;
+  }
+  .mast strong span {
+    width: 25px;
+    height: 25px;
+    font-size: 16px;
+  }
+  .mast svg {
+    width: 15px;
+  }
+  .mast small {
+    display: none;
+  }
+  .squad {
+    gap: 4px;
+    padding: 0 7px 8px;
+  }
+  .squad button {
+    display: flex;
+    flex-direction: column;
+    padding: 3px;
+  }
+  .squad .portrait {
+    width: min(100%, 60px);
+  }
+  .squadtitle {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .squadtitle span {
+    font-size: 10px;
+  }
+  .squadtitle button {
+    font-size: 11px;
+  }
+  .links {
+    padding: 0 6px 8px;
+    gap: 5px;
+    font-size: 10px;
+  }
+  .links span {
+    padding: 2px 4px;
+  }
+  .portals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 10px;
+  }
+  .portals button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .portals svg {
+    width: 17px;
+  }
+  .stagepill,
+  .gate,
+  .timer,
+  .enemy {
+    padding: 4px 6px;
+    gap: 4px;
+    top: 5px;
+    left: 5px;
+    font-size: 10px;
+  }
+  .gate {
+    left: auto;
+    right: 5px;
+  }
+  .timer,
+  .enemy {
+    left: 50%;
+  }
+  .enemy {
+    top: 20%;
+  }
+  .gate svg {
+    height: 13px;
+  }
+  .campaign .gate progress {
+    width: 40px;
+  }
+}
+@media (max-width: 530px) {
+  .tabs button {
+    padding: 5px;
+    font-size: 11px;
+  }
+  .pool {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .mast button:nth-child(3) svg,
+  .mast button:nth-child(4) svg {
+    display: none;
+  }
+  .stagepill span {
+    display: none;
+  }
+  .squad small {
+    font-size: 8px;
+  }
+  .squad .portrait {
+    border-width: 1px;
+  }
+  .squad button {
+    font-size: 10px;
+  }
+  .squadtitle span {
+    display: none;
+  }
+  .orders {
+    gap: 7px;
+  }
+  .mast strong {
+    font-size: 14px;
+  }
+  .mast strong span {
+    display: none;
+  }
+  .campaign article .row {
+    font-size: 12px;
+  }
+  .ranks {
+    gap: 3px;
+  }
+  .ranks button {
+    padding: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign * {
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+  .seal,
+  .ritual i {
+    display: none;
+  }
+}

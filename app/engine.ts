@@ -1,3 +1,4 @@
+import { perkAction } from "./progress";
 import { defend } from "./siege";
 
 import {
@@ -29,16 +30,62 @@ export function act(d: Save, cmd: Command, now: number, bonus = false) {
     return d.seedRoll % n;
   }
   if (typeof path !== "string") return "";
+  if (perkAction(d.fort, name, i, path, now)) {
+    if (name === "march" && d.fort.stage === i + 1) {
+      d.gold += 20;
+      d.xp += 30;
+      give(d, 0, 2);
+      if (i % 3 === 0) give(d, 1, 2);
+    }
+    return "";
+  }
   switch (name) {
     case "build":
     case "perk":
     case "clear": {
+      if (name === "clear" && d.fort.army) return "";
       const n = defend(d.fort, name, i, path);
       if (n > 0 && name === "clear") {
         d.gold += 20;
         d.xp += 30;
         give(d, 0, 2);
         if (i % 3 === 0) give(d, 1, 2);
+      }
+      return "";
+    }
+    case "supply": {
+      if (
+        i === 0 &&
+        pay(d, [
+          [3, 4],
+          [6, 2],
+        ])
+      ) {
+        d.fort.coins += 25;
+        d.fort.history.push("supply:0:");
+        return "군량 +25";
+      }
+      if (
+        i === 1 &&
+        pay(d, [
+          [0, 8],
+          [1, 2],
+        ])
+      ) {
+        d.fort.free++;
+        d.fort.history.push("supply:1:");
+        return "모집권 +1";
+      }
+      if (
+        i === 2 &&
+        pay(d, [
+          [9, 1],
+          [10, 1],
+        ])
+      ) {
+        d.fort.coins += 50;
+        d.fort.history.push("supply:2:");
+        return "교역 · 군량 +50";
       }
       return "";
     }

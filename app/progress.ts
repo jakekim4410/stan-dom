@@ -1,0 +1,156 @@
+import { complete, enlist } from "./march";
+import { defense, defend, normalize, type Fort } from "./siege";
+import { pools, tier, today } from "./heroes";
+export function upgrade(old: Fort) {
+  const f = normalize(old);
+  f.peak = Math.max(f.peak, f.wave - 1);
+  enlist(f);
+  if (!f.history.some((a) => a.startsWith("update:")))
+    f.history.push("update:0:");
+  return f;
+}
+export function benefit(f: Fort, now: number) {
+  if (f.signup) return;
+  f.signup = true;
+  f.signupAt = now;
+  f.free++;
+  f.ticket = true;
+}
+export function perkAction(
+  f: Fort,
+  name: string,
+  i: number,
+  path: string,
+  now: number,
+) {
+  const day = today(now);
+  if (name === "march") {
+    if (!complete(f, i, path)) return false;
+  } else if (
+    name === "gear" &&
+    i < 60 &&
+    f.owned[i] &&
+    f.gear[i] < 5 &&
+    f.coins >= 50 + 25 * f.gear[i]
+  ) {
+    f.coins -= 50 + 25 * f.gear[i];
+    f.gear[i]++;
+  } else if (name === "stage" && i > 0 && i <= f.cleared + 1 && !f.choice) {
+    f.stage = i;
+    f.reinforce = 0;
+  } else if (name === "daily" && f.loginDay < day && i === day) {
+    f.loginDay = day;
+    f.day = day;
+    f.free++;
+  } else if (
+    name === "gift" &&
+    f.ticket &&
+    f.signup &&
+    tier(i) === 2 &&
+    i < 60
+  ) {
+    f.ticket = false;
+    invite(f, i);
+  } else if (
+    name === "legend" &&
+    f.peak >= 30 &&
+    !f.choiceTicket &&
+    tier(i) === 3 &&
+    i < 60
+  ) {
+    f.choiceTicket = true;
+    invite(f, i);
+  } else if (
+    name === "title" &&
+    [true, f.peak >= 3, f.peak >= 30, f.peak >= 100, f.raidMedal, f.warMedal][i]
+  )
+    f.title = i;
+  else if (name === "skin" && f.peak >= 10) f.skin = !f.skin;
+  else if (
+    name === "trait" &&
+    i < 3 &&
+    f.tree[i] < 7 &&
+    f.gems >= 1 + f.tree[i]
+  ) {
+    f.gems -= 1 + f.tree[i];
+    f.tree[i]++;
+  } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
+    const keep = {
+      gems: f.gems + Math.floor((f.wave - 1) / 3),
+      cycles: f.cycles + 1,
+      tree: f.tree,
+      peak: f.peak,
+      seen: f.seen,
+      found: f.found,
+      ticket: f.ticket,
+      signup: f.signup,
+      signupAt: f.signupAt,
+      title: f.title,
+      skin: f.skin,
+      choiceTicket: f.choiceTicket,
+      history: f.history,
+      origin: f.origin,
+      loginDay: f.loginDay,
+      day: f.day,
+      raidMedal: f.raidMedal,
+      warMedal: f.warMedal,
+      raids: f.raids,
+      warWeek: f.warWeek,
+      treasure: f.treasure,
+    };
+    Object.assign(f, defense(f.seed), keep);
+    enlist(f);
+  } else if (
+    name === "trade" &&
+    f.wave % 4 === 0 &&
+    f.merchant !== f.wave &&
+    i === f.wave &&
+    f.coins >= 25
+  ) {
+    f.coins -= 25;
+    f.spent += 25;
+    f.merchant = f.wave;
+    invite(f, pools[2][(f.seed + i) % pools[2].length]);
+  } else return false;
+  f.history.push([name, i, path].join(":"));
+  return true;
+}
+function invite(f: Fort, i: number) {
+  f.last = i;
+  f.owned[i]++;
+  f.seen[i]++;
+  f.draws++;
+  const k = f.towers.indexOf(0);
+  if (k >= 0 && !f.towers.includes(i + 1)) f.towers[k] = i + 1;
+}
+export function restoreFort(input: Fort, now: number) {
+  let f = defense(input.origin);
+  f.legacy = true;
+  const login = new Set<number>();
+  for (const entry of input.history.slice(0, 1800)) {
+    if (typeof entry !== "string" || entry.length > 360) break;
+    const [name, id, arg] = entry.split(":");
+    if (!Number.isInteger(+id) || +id < 0 || arg === undefined) break;
+    if (name === "update") {
+      f.legacy = false;
+      f = upgrade(f);
+      continue;
+    }
+    if (name === "daily") {
+      if (+id > today(now) || +id < today(now) - 365 || login.has(+id))
+        continue;
+      login.add(+id);
+    }
+    if (name === "supply") {
+      if (id === "1") f.free++;
+      else if (id === "0" || id === "2") f.coins += id === "0" ? 25 : 50;
+      continue;
+    }
+    if (!defend(f, name, +id, arg))
+      perkAction(f, name, +id, arg, name === "daily" ? +id * 86400000 : now);
+  }
+  f.legacy = false;
+  enlist(f);
+  f.history = [];
+  return normalize(f);
+}

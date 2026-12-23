@@ -818,6 +818,7 @@ export default function Game() {
       </div>
       {defending && (
         <Defense
+          now={now}
           f={s.fort}
           change={change}
           village={() => battle(false)}
