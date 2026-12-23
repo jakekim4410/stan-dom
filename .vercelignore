@@ -1,0 +1,12 @@
+scratch
+scripts
+app-webview
+.git
+.env*
+*.tmp
+*.md
+fix_arts*
+*.tsbuildinfo
+app.json
+eas.json
+Telemetry*
