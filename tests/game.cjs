@@ -235,7 +235,32 @@ async function send(body, token = "alice", route = POST) {
   advance(front, injured);
   assert.ok(h1.dead > 0 && !h1.hp);
   for (let i = 0; i < 120; i++) advance(front, injured);
-  assert.ok(h1.hp > 0 && h1.x === h1.home);
+  assert.equal(h1.hp, 0);
+  const lastStand = { ...front, stage: 10, towers: [28, 4, 0, 0, 0, 0] };
+  const fight = begin(lastStand),
+    [sage, fallen] = fight.heroes;
+  fallen.hp = 0;
+  fallen.dead = 1;
+  fight.fallen.push(1);
+  advance(lastStand, fight, 7);
+  assert.equal(fallen.hp, 0);
+  fight.foes.at(-1).delay = 0;
+  advance(lastStand, fight);
+  assert.equal(fallen.hp, 0);
+  advance(lastStand, fight, 7);
+  assert.equal(fallen.hp, Math.ceil(fallen.max * 0.3));
+  assert.ok(sage.energy < 1);
+  assert.deepEqual(fight.events, [37]);
+  fallen.hp = 0;
+  fallen.dead = 1;
+  sage.energy = 100;
+  fight.cool = 0;
+  advance(lastStand, fight, 7);
+  assert.equal(fallen.hp, 0);
+  sage.hp = 0;
+  advance(lastStand, fight, 7);
+  assert.ok(fight.end && !fight.won && fight.life > 0);
+  console.log("PASS: permanent death, manual boss rescue once, wipe defeat");
   for (let i = 0; i < 60; i++) {
     const reward = upgrade(defense());
     assert.ok(!perkAction(reward, "gift", i, "", now));
@@ -289,7 +314,7 @@ async function send(body, token = "alice", route = POST) {
   assert.equal((await send(pay, "alice", shop.POST)).owned, true);
   global.fetch = originalFetch;
   console.log(
-    "PASS: melee vs archer, recovery, 60 gift selections, Google account binding and Toss mock checkout",
+    "PASS: melee vs archer, casualties, 60 gift selections, Google account binding and Toss mock checkout",
   );
   const league = require("../app/league/route.ts"),
     { today } = require("../app/heroes.ts"),

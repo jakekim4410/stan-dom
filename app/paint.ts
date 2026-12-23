@@ -119,17 +119,16 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
   if (!live && !e) {
     c.save();
-    c.globalAlpha = 0.68;
+    c.globalAlpha = 0.38;
     c.filter = "grayscale(.8)";
     actor(c, u.id, 5, scale);
     c.restore();
     c.fillStyle = ink;
     c.fillRect(-35, -24, 70, 32);
-    c.fillStyle = "#97ffd8";
-    c.fillRect(-32, -1, 64 * (1 - u.dead / 120), 5);
+    c.fillStyle = "#ffb6a1";
     c.font = "bold 14px Galmuri11,sans-serif";
     c.textAlign = "center";
-    c.fillText("회복 " + Math.ceil(u.dead / 20) + "초", 0, -7);
+    c.fillText("전사", 0, -7);
     c.restore();
     return;
   }
@@ -366,14 +365,22 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
       c.fillText(msg, 0, 0);
       c.restore();
     }
-  if (g.banner) {
+  if (g.banner || g.lantern) {
     c.font = "bold 36px Galmuri11,sans-serif";
     c.textAlign = "center";
     c.strokeStyle = ink;
     c.lineWidth = 7;
-    const title = g.caster === 6 ? "도원결의" : styles[g.casterId].name;
+    const title = g.lantern
+      ? "칠성등 · 소생"
+      : g.caster === 6
+        ? "도원결의"
+        : styles[g.casterId].name;
     c.strokeText(title, 480, 134);
-    c.fillStyle = g.caster === 6 ? tints[6] : styles[g.casterId].color;
+    c.fillStyle = g.lantern
+      ? "#ffdc85"
+      : g.caster === 6
+        ? tints[6]
+        : styles[g.casterId].color;
     c.fillText(title, 480, 134);
   }
   c.restore();

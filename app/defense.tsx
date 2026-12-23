@@ -32,7 +32,7 @@ import {
   hue,
   type Fort,
 } from "./siege";
-import { begin, advance, chapter, type Match } from "./march";
+import { begin, advance, lanternTarget, chapter, type Match } from "./march";
 import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
 import { type Command } from "./engine";
 import { cue } from "./sound";
@@ -255,7 +255,7 @@ export default function Defense({
         );
       skill.current = -1;
       if (audio && !linger) {
-        if (g.banner === 12) cue("skill");
+        if (g.lantern === 24 || g.banner === 12) cue("skill");
         else if (g.banner === 22) cue("wind");
         else if (g.hits !== before && frames++ % 2 === 0) cue("hit", 0.38);
       }
@@ -273,13 +273,15 @@ export default function Defense({
         : undefined;
       if (run?.send && g.won) void publish(run);
       if (!duel) callback.current(["march", initial.stage, g.events.join(",")]);
-      const text = g.raid
-        ? "누적 피해 " + g.damage.toLocaleString()
-        : g.won
-          ? duel
-            ? "성문 " + g.life + "%"
-            : "군량 +" + g.score + " · 마을 +20 G"
-          : "지원군과 다시 도전하세요";
+      const text = !g.heroes.some((u) => u.hp > 0)
+        ? "아군 전멸 · 전투 패배"
+        : g.raid
+          ? "누적 피해 " + g.damage.toLocaleString()
+          : g.won
+            ? duel
+              ? "성문 " + g.life + "%"
+              : "군량 +" + g.score + " · 마을 +20 G"
+            : "지원군과 다시 도전하세요";
       end({ won: g.won, summary: text, normal: !duel, run });
       setPlay(null);
     }, 50 / speed);
@@ -289,6 +291,7 @@ export default function Defense({
     if (!play || paused || play.duel?.replay || g.cool || g.end) return;
     skill.current = i;
   }
+  const rescue = lanternTarget(g);
   const gates =
     group.linked[1] &&
     [24, 2, 3].every((n) =>
@@ -417,7 +420,9 @@ export default function Defense({
                   <button
                     key={i}
                     aria-label={
-                      names[n] + " " + (play ? styles[n]?.name : "선택")
+                      names[n] +
+                      " " +
+                      (play ? (u.hp ? styles[n]?.name : "전사") : "선택")
                     }
                     style={{ "--camp": hue[side(n)] } as React.CSSProperties}
                     className={
@@ -451,15 +456,10 @@ export default function Defense({
                       {play
                         ? u.hp
                           ? styles[n]?.name
-                          : "회복 " + Math.ceil(u.dead / 20) + "초"
+                          : "전사"
                         : "Lv." + current.levels[n] + " · " + grade[tier(n)]}
                     </small>
-                    {play && (
-                      <progress
-                        value={u.hp ? u.energy : 100 * (1 - u.dead / 120)}
-                        max={100}
-                      />
-                    )}
+                    {play && <progress value={u.hp ? u.energy : 0} max={100} />}
                   </button>
                 ) : (
                   <div key={i} />
@@ -506,10 +506,14 @@ export default function Defense({
                 </div>
                 <button
                   className="goldbtn"
-                  disabled={!gates || !!g.cool || paused || isReplay}
-                  onClick={() => cast(6)}
+                  disabled={
+                    (!rescue && !gates) || !!g.cool || paused || isReplay
+                  }
+                  onClick={() => cast(rescue ? 7 : 6)}
                 >
-                  도원결의 · 합동기
+                  {rescue
+                    ? `칠성등 · ${names[rescue.id]} 소생 (기력 100)`
+                    : "도원결의 · 합동기"}
                 </button>
                 <div className="duo">
                   <button onClick={() => pause(!paused)}>

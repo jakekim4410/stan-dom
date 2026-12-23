@@ -259,6 +259,9 @@ export function begin(f: Fort) {
     damage: 0,
     kills: 0,
     loot: 0,
+    fallen: [] as number[],
+    lanternUsed: false,
+    lantern: 0,
     events: [] as number[],
     effects: [] as FX[],
     end: false,
@@ -340,7 +343,11 @@ function hit(
   }
   if (crit || force) g.shake = Math.max(g.shake, force ? 6 : 3);
   if (!b.hp) {
-    b.dead = b.enemy ? 16 : 120;
+    b.dead = b.enemy ? 16 : 1;
+    if (!b.enemy) {
+      g.fallen.push(b.i);
+      b.energy = 0;
+    }
     b.shot = 0;
     b.wind = 0;
     b.stun = 0;
@@ -355,18 +362,40 @@ function hit(
   }
 }
 const alive = (u: Unit) => u.hp > 0 && (!u.enemy || u.delay <= 0);
+export function lanternTarget(g: Match) {
+  if (
+    !g.campaign ||
+    g.w % 10 !== 0 ||
+    g.end ||
+    g.cool ||
+    g.lanternUsed ||
+    !g.foes.some((e) => e.k === 5 && alive(e))
+  )
+    return;
+  const survivors = g.heroes.filter(alive),
+    last = g.heroes[g.fallen.at(-1) ?? -1];
+  if (
+    survivors.length === 1 &&
+    survivors[0].id === 27 &&
+    survivors[0].energy >= 100 &&
+    last?.dead &&
+    !last.hp
+  )
+    return last;
+}
 const distance = (a: Unit, b: Unit) =>
   Math.hypot(a.x - b.x, (a.y - b.y) * 1.35);
 export function advance(f: Fort, g: Match, skill = -1) {
   if (g.end) return;
+  const rescue = skill === 7 ? lanternTarget(g) : undefined;
   g.tick++;
+  g.lantern = Math.max(0, g.lantern - 1);
   g.shake *= 0.69;
   g.cool = Math.max(0, g.cool - 1);
   g.banner = Math.max(0, g.banner - 1);
   g.effects = g.effects.filter((e) => --e.life > 0);
   for (const e of g.foes) if (e.delay > 0) e.delay--;
-  const enemies = g.foes.filter(alive),
-    team = g.heroes.filter(alive);
+  const enemies = g.foes.filter(alive);
   const has = (i: number) => f.mode === "normal" && f.learned.includes(i);
   function queue(
     a: Unit,
@@ -403,6 +432,16 @@ export function advance(f: Fort, g: Match, skill = -1) {
       queue(tower, b, 2, 100, 1);
   }
 
+  if (rescue && lanternTarget(g) === rescue) {
+    const sage = g.heroes.find(alive)!;
+    sage.energy = 0;
+    g.lanternUsed = true;
+    g.lantern = g.cool = 24;
+    rescue.hp = Math.ceil(rescue.max * 0.3);
+    rescue.dead = rescue.ice = rescue.flash = rescue.slow = 0;
+    g.events.push(g.tick * 10 + 7);
+  }
+  const team = g.heroes.filter(alive);
   const actor = g.heroes[skill],
     combo =
       skill === 6 &&
@@ -491,11 +530,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     u.skill = Math.max(0, u.skill - 1);
     u.shot = Math.max(0, u.shot - 1);
     if (u.hp <= 0) {
-      if (u.dead > 0 && !--u.dead && !u.enemy) {
-        u.hp = u.max;
-        u.x = u.home;
-        u.y = u.base;
-      }
+      if (u.enemy && u.dead > 0) u.dead--;
       continue;
     }
     if (!u.enemy)
@@ -653,11 +688,15 @@ export function advance(f: Fort, g: Match, skill = -1) {
       100,
       g.life + 10 * (Math.floor(g.kills / 5) - Math.floor(beforeKills / 5)),
     );
-  g.end = g.raid
-    ? g.tick >= 400
-    : !g.life || g.foes.every((e) => e.hp <= 0) || g.tick >= 1200;
+  const routed = !g.heroes.some(alive);
+  g.end =
+    routed ||
+    (g.raid
+      ? g.tick >= 400
+      : !g.life || g.foes.every((e) => e.hp <= 0) || g.tick >= 1200);
   if (g.end) {
-    g.won = g.raid || (g.life > 0 && g.foes.every((e) => e.hp <= 0));
+    g.won =
+      !routed && (g.raid || (g.life > 0 && g.foes.every((e) => e.hp <= 0)));
     g.score = g.won
       ? Math.floor(
           (45 +
