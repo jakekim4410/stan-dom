@@ -138,6 +138,82 @@ export function Roll({
     </div>
   );
 }
+function Recruit({
+  f,
+  change,
+  reveal,
+}: {
+  f: Fort;
+  change: (c: Command) => void;
+  reveal: (ids: number[]) => void;
+}) {
+  const [picked, pick] = useState(-1);
+  const [faction, setFaction] = useState(0);
+  return (
+    <div className="recruit">
+      <h3>가입 선물 · 60명 중 한 명을 선택하세요</h3>
+      <p>신화 포함 · 계정당 1회. 보유 장수를 선택하면 자동 합성됩니다.</p>
+      <div className="tabs">
+        {camp.map((v, i) => (
+          <button
+            key={v}
+            className={faction === i ? "active" : ""}
+            onClick={() => {
+              setFaction(i);
+              pick(-1);
+            }}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      {picked >= 0 && (
+        <div className="bio">
+          <Exhibition id={picked} />
+          <div>
+            <small>
+              {grade[tier(picked)]} · {styles[picked].weapon}
+            </small>
+            <h2>{names[picked]}</h2>
+            <p>
+              {styles[picked].name} ·{" "}
+              {f.owned[picked] ? "합성 ×" + (f.owned[picked] + 1) : "신규"}
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="pool gallery">
+        {names
+          .map((_, i) => i)
+          .filter((i) => side(i) === faction)
+          .sort((a, b) => tier(b) - tier(a))
+          .map((i) => (
+            <button
+              className={picked === i ? "marked" : ""}
+              key={i}
+              onClick={() => pick(i)}
+            >
+              <Portrait id={i} />
+              {names[i]}
+              <small>{grade[tier(i)]}</small>
+            </button>
+          ))}
+      </div>
+      <button
+        className="primary"
+        disabled={picked < 0}
+        onClick={() => {
+          change(["gift", picked]);
+          reveal([picked]);
+        }}
+      >
+        {picked < 0
+          ? "장수를 눌러 미리보기"
+          : names[picked] + " 선택 확정 · 변경 불가"}
+      </button>
+    </div>
+  );
+}
 export function HQ({
   tab,
   f,
@@ -302,7 +378,7 @@ export function HQ({
         </p>
         {!member && (
           <button className="primary" onClick={account}>
-            Google로 이어하기 · 영웅 선택권 받기
+            Google로 저장 · 신화 포함 1명 선택
           </button>
         )}
         <button
@@ -313,29 +389,26 @@ export function HQ({
           오늘의 장수 · {names[starOf(day)]}
           <b>{f.loginDay >= day ? "공격 +50%" : "출석 · 모집권 +1"}</b>
         </button>
-        {[
-          [f.ticket, 2],
-          [f.peak >= 30 && !f.choiceTicket, 3],
-        ].map(
-          ([ok, n]) =>
-            !!ok && (
-              <div key={+n}>
-                <h3>{grade[+n]} 선택권 · 1명 선택</h3>
-                <div className="pool">
-                  {pools[+n].map((id) => (
-                    <button
-                      key={id}
-                      onClick={() => {
-                        change([n === 2 ? "gift" : "legend", id]);
-                        reveal([id]);
-                      }}
-                    >
-                      {names[id]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ),
+        {member && f.ticket && (
+          <Recruit f={f} change={change} reveal={reveal} />
+        )}
+        {f.peak >= 30 && !f.choiceTicket && (
+          <div>
+            <h3>전설 선택권 · 1명 선택</h3>
+            <div className="pool">
+              {pools[3].map((id) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    change(["legend", id]);
+                    reveal([id]);
+                  }}
+                >
+                  {names[id]}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <h3>칭호 · 최고 전투 기록으로 해금</h3>
         <div className="pool">
@@ -430,8 +503,13 @@ export function HQ({
         제갈량은 낙뢰 시전을 끊고, 유비는 아군 체력을 회복합니다.
       </p>
       <p>
-        성문 체력이 0이 되거나 60초가 지나면 패배합니다. 쓰러진 아군은 약 6초 뒤
-        복귀합니다. 패배할 때마다 해당 전투의 지원군 보너스가 생깁니다.
+        성문 체력이 0이 되거나 60초가 지나면 패배합니다. 부상 장수는 자리를
+        지키며 6초간 회복한 뒤 복귀합니다. 패배할 때마다 해당 전투의 지원군
+        보너스가 생깁니다.
+      </p>
+      <p>
+        적 궁병은 두 번 쏜 뒤 전진합니다. 근접 장수는 화살 피해를 65% 막고 다음
+        기본 공격이 60% 강해집니다. 원거리 보스는 첫 시전 후 접근합니다.
       </p>
       <p>
         장수 모집은 군량과 무료 모집권만 사용합니다. 계정에 연결하기 전까지는

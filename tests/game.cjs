@@ -206,6 +206,91 @@ async function send(body, token = "alice", route = POST) {
   console.log(
     "PASS: 600 cells, 60 unique skills, fixed formation, delayed impacts, miss, skill tree, v1 save",
   );
+  // Forced ranged encounter with no friendly archers or casters.
+  const front = upgrade(defense());
+  front.towers = [25, 4, 3, 26, 13, 14];
+  front.towers.forEach((n) => (front.owned[n - 1] = 1));
+  front.stage = 3;
+  const duel = begin(front),
+    archer = duel.foes.find((u) => u.k === 2);
+  archer.x = 650;
+  archer.y = duel.heroes[1].y;
+  archer.delay = 0;
+  duel.foes = [archer];
+  let defended = false,
+    met = false;
+  while (!duel.end) {
+    advance(front, duel);
+    defended ||= duel.heroes.some((h) => h.parry);
+    met ||= archer.volleys === 2 && Math.abs(archer.x - duel.heroes[1].x) < 98;
+  }
+  assert.ok(defended && met && duel.won);
+  const injured = begin(front),
+    h1 = injured.heroes[1];
+  h1.hp = 1;
+  injured.foes[0].x = h1.x + 67;
+  injured.foes[0].y = h1.y;
+  injured.foes[0].wind = 1;
+  injured.foes[0].target = 1;
+  advance(front, injured);
+  assert.ok(h1.dead > 0 && !h1.hp);
+  for (let i = 0; i < 120; i++) advance(front, injured);
+  assert.ok(h1.hp > 0 && h1.x === h1.home);
+  for (let i = 0; i < 60; i++) {
+    const reward = upgrade(defense());
+    assert.ok(!perkAction(reward, "gift", i, "", now));
+    require("../app/progress.ts").benefit(reward, now);
+    const n = reward.owned[i];
+    assert.ok(perkAction(reward, "gift", i, "", now));
+    assert.equal(reward.owned[i], n + 1);
+    assert.ok(!perkAction(reward, "gift", i, "", now));
+  }
+  const { accountFor, matches } = require("../app/shop/play.ts");
+  const proof = {
+    purchaseState: 0,
+    obfuscatedExternalAccountId: accountFor("alice"),
+    productId: "palace_festival",
+  };
+  assert.ok(matches(proof, "alice"));
+  assert.ok(!matches(proof, "bob"));
+  assert.ok(!matches({ ...proof, purchaseState: 2 }, "alice"));
+  assert.ok(!matches({ ...proof, productId: "other" }, "alice"));
+  const shop = require("../app/shop/route.ts");
+  process.env.TOSS_MODE = "test";
+  process.env.TOSS_CLIENT_KEY = "test_ck_fixture";
+  process.env.TOSS_SECRET_KEY = "test_sk_fixture";
+  process.env.VERCEL_ENV = "production";
+  assert.equal((await shop.GET().json()).mode, "off");
+  process.env.VERCEL_ENV = "development";
+  const order = await send({ action: "prepare" }, "alice", shop.POST);
+  assert.equal(order.price, 3900);
+  const pay = {
+    action: "confirm",
+    orderId: order.orderId,
+    amount: 3900,
+    paymentKey: "fixture",
+  };
+  assert.equal(
+    (await send({ ...pay, amount: 100 }, "alice", shop.POST)).status,
+    400,
+  );
+  assert.equal((await send(pay, "bob", shop.POST)).status, 409);
+  const originalFetch = global.fetch;
+  global.fetch = async (url) =>
+    url.endsWith("confirm")
+      ? Response.json({
+          ...pay,
+          status: "DONE",
+          totalAmount: 3900,
+          balanceAmount: 3900,
+          currency: "KRW",
+        })
+      : Response.json({ code: "NOT_FOUND_PAYMENT" }, { status: 404 });
+  assert.equal((await send(pay, "alice", shop.POST)).owned, true);
+  global.fetch = originalFetch;
+  console.log(
+    "PASS: melee vs archer, recovery, 60 gift selections, Google account binding and Toss mock checkout",
+  );
   const league = require("../app/league/route.ts"),
     { today } = require("../app/heroes.ts"),
     { war } = require("../app/contest.ts");

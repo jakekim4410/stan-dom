@@ -1,3 +1,4 @@
+import {useBilling} from './billing';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, BackHandler, Platform, Alert, Linking, Share } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -17,6 +18,7 @@ const rewarded = RewardedAd.createForAdRequest(adUnitId, {
 
 export default function App() {
   const webviewRef = useRef<WebView>(null);
+  const billing=useBilling(webviewRef);
   const [canGoBack, setCanGoBack] = useState(false);
   const [adLoaded, setAdLoaded] = useState(false);
   
@@ -226,6 +228,7 @@ export default function App() {
             setCanGoBack(navState.canGoBack);
           }}
           // 웹(Next.js)에서 보내는 메시지 수신 (브릿지 역할)
+          onLoadEnd={()=>webviewRef.current?.injectJavaScript(`window.STAN_PLAY_BILLING=${Platform.OS==="android"};window.dispatchEvent(new Event("playReady"));true;`)}
           onMessage={(event) => {
             const message = event.nativeEvent.data;
             
@@ -239,6 +242,7 @@ export default function App() {
             // JSON 기반 상태 메세지 파싱
             try {
               const data = JSON.parse(message);
+              if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,data.account);return;}
               if (data.type === 'APP_STATE') {
                 setIsRoot(data.isRoot);
                 setIsAnyModalOpen(data.isAnyModalOpen);
@@ -287,21 +291,20 @@ export default function App() {
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback={true}
           // ── 음악 재생 및 혼합 콘텐츠 허용 (YouTube iframe 등) ──
-          mixedContentMode="always"
+          mixedContentMode="never"
           allowFileAccess={true}
           allowsFullscreenVideo={true}
           // ── 흰색 깜빡임 방지를 위한 배경색 고정 ──
-          backgroundColor="#000000"
+
           // 안드로이드에서 하드웨어 가속 활성화 (영상/음악 재생 안정화)
           androidLayerType="hardware"
-          onConsoleMessage={(event) => {
-            console.log('[Web Console]', event.nativeEvent.message);
-          }}
+
           // 깨끗한 기본 User-Agent를 사용하고, window 전역에 앱 환경 플래그를 사전에 주입하여 YouTube 임베드 재생 및 구글 로그인 오류를 원천 방지합니다.
           injectedJavaScriptBeforeContentLoaded={`
             window.isAppEnv = true;
             window.STAN_DOM_APP = true;
-            window.STAN_DOM_APP_VERSION = "v1.0.5 (v13)";
+            window.STAN_DOM_APP_VERSION = "v1.0.6";
+            window.STAN_PLAY_BILLING = ${Platform.OS==="android"};
             
             // 이미지 저장을 위한 기본 터치 동작 허용 (long-press 저장 활성화)
             document.addEventListener('DOMContentLoaded', function() {

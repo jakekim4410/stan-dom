@@ -118,9 +118,18 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   c.translate(u.x, u.y);
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
   if (!live && !e) {
-    c.fillStyle = "#ffe39a";
-    c.font = "bold 16px monospace";
-    c.fillText("↻ " + Math.ceil(u.dead / 20), -16, -12);
+    c.save();
+    c.globalAlpha = 0.68;
+    c.filter = "grayscale(.8)";
+    actor(c, u.id, 5, scale);
+    c.restore();
+    c.fillStyle = ink;
+    c.fillRect(-35, -24, 70, 32);
+    c.fillStyle = "#97ffd8";
+    c.fillRect(-32, -1, 64 * (1 - u.dead / 120), 5);
+    c.font = "bold 14px Galmuri11,sans-serif";
+    c.textAlign = "center";
+    c.fillText("회복 " + Math.ceil(u.dead / 20) + "초", 0, -7);
     c.restore();
     return;
   }
@@ -179,6 +188,16 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   c.fillRect(-23, 0, 46, 6);
   c.fillStyle = e ? "#ff5154" : "#5df5a6";
   c.fillRect(-22, 1, (44 * u.hp) / u.max, 4);
+  if (!e && u.block) {
+    c.font = "bold 15px Galmuri11,sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 4;
+    c.strokeStyle = ink;
+    c.fillStyle = "#aaf8ff";
+    const msg = u.parry ? "방어!" : "반격 준비";
+    c.strokeText(msg, 0, 23);
+    c.fillText(msg, 0, 23);
+  }
   if (!e && preview) {
     c.font = "bold 15px Galmuri11, sans-serif";
     c.textAlign = "center";

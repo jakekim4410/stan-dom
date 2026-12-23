@@ -2,7 +2,7 @@
   "expo": {
     "name": "STAN.DOM",
     "slug": "stan-dom",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -34,6 +34,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-iap",
       [
         "react-native-google-mobile-ads",
         {

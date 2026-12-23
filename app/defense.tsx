@@ -40,6 +40,7 @@ import { Season, type Duel, postLeague } from "./season";
 import { scenario } from "./contest";
 import { styles } from "./moves";
 import { points } from "./doctrine";
+import { Boutique, useBoutique } from "./boutique";
 import { Manual } from "./manual";
 import { loadedArt } from "./paint";
 import Field from "./field";
@@ -55,6 +56,7 @@ const labels = [
   "군주와 보상",
   "전투 안내",
   "병법 트리",
+  "상점",
 ];
 const icons = [
   Trophy,
@@ -110,6 +112,12 @@ export default function Defense({
     [result, end] = useState<Result | null>(null),
     [commit, posted] = useState(""),
     [hint, say] = useState("");
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("palace")) {
+      const frame = requestAnimationFrame(() => show(9));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
   const idle = useMemo(() => {
     const m = begin(f);
     m.foes = [...m.foes.slice(0, 5), m.foes[m.foes.length - 1]];
@@ -289,9 +297,14 @@ export default function Defense({
   const isReplay = play?.duel?.replay;
   const enemyBoss =
     play && g.foes.find((u) => u.k === 5 && u.delay <= 0 && u.hp > 0);
+  const shop = useBoutique(member, loaded);
   const purchased = rolled.length > 0;
   return (
-    <div className={"campaign " + (f.skin ? "regal" : "")}>
+    <div
+      className={
+        "campaign " + (shop.active ? "palace " : "") + (f.skin ? "regal" : "")
+      }
+    >
       <div className="warapp">
         <div className="mast">
           <strong>
@@ -301,9 +314,16 @@ export default function Defense({
             <Castle />
             본성 <small>{online}명</small>
           </button>
+          <button
+            className="shopLink"
+            disabled={!!play}
+            onClick={() => show(9)}
+          >
+            상점
+          </button>
           <button disabled={!!play} onClick={() => show(6)}>
             <Crown />
-            군주
+            군주{member && f.ticket ? " ✦" : ""}
           </button>
           <button disabled={!!play} onClick={accountOpen}>
             <Cloud />
@@ -431,10 +451,15 @@ export default function Defense({
                       {play
                         ? u.hp
                           ? styles[n]?.name
-                          : "복귀 " + Math.ceil(u.dead / 20) + "초"
+                          : "회복 " + Math.ceil(u.dead / 20) + "초"
                         : "Lv." + current.levels[n] + " · " + grade[tier(n)]}
                     </small>
-                    {play && <progress value={u.energy} max={100} />}
+                    {play && (
+                      <progress
+                        value={u.hp ? u.energy : 100 * (1 - u.dead / 120)}
+                        max={100}
+                      />
+                    )}
                   </button>
                 ) : (
                   <div key={i} />
@@ -509,6 +534,11 @@ export default function Defense({
             ) : (
               <>
                 <p>{stage.story}</p>
+                {loaded && member && f.ticket && (
+                  <button className="study" onClick={() => show(6)}>
+                    가입 선물 · 원하는 장수 선택
+                  </button>
+                )}
                 <button className="study" onClick={() => show(8)}>
                   병법 트리　✦ {points(f)}점　›
                 </button>
@@ -640,7 +670,14 @@ export default function Defense({
               </button>
             </div>
             <article>
-              {tab === 8 ? (
+              {tab === 9 ? (
+                <Boutique
+                  shop={shop}
+                  member={member}
+                  account={accountOpen}
+                  allow={status === "동기화됨"}
+                />
+              ) : tab === 8 ? (
                 <Manual f={f} change={change} />
               ) : tab < 4 ? (
                 <Season
@@ -702,9 +739,9 @@ export default function Defense({
                   기록 등록 재시도
                 </button>
               )}
-              {result.normal && result.won && !member && f.peak >= 3 && (
+              {result.normal && result.won && !member && f.peak >= 1 && (
                 <button className="row" onClick={accountOpen}>
-                  Google로 이어하기 · 영웅 선택권 받기
+                  Google로 저장 · 신화 포함 1명 선택
                 </button>
               )}
               {result.run && (

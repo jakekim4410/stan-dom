@@ -264,6 +264,12 @@ export default function Game() {
                 귀환하고 작업 보상은 먼저 받으세요.
               </p>
             )}
+            {!member && (
+              <p>
+                첫 가입 보상 · 신화 포함 60명 중 원하는 장수 1명과 무료 모집권
+                1장을 드립니다. 로그인 후 군주 메뉴에서 선택하세요.
+              </p>
+            )}
             <button className="primary" onClick={auth}>
               {member ? "로그아웃" : "Google로 이어하기"}
             </button>

@@ -50,7 +50,8 @@ export function perkAction(
     name === "gift" &&
     f.ticket &&
     f.signup &&
-    tier(i) === 2 &&
+    Number.isInteger(i) &&
+    i >= 0 &&
     i < 60
   ) {
     f.ticket = false;

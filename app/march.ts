@@ -150,6 +150,8 @@ export function unit(
     target: -1,
     slow: 0,
     block: 0,
+    volleys: 0,
+    parry: 0,
     shot: 0,
     energy: 100,
   };
@@ -338,8 +340,14 @@ function hit(
   }
   if (crit || force) g.shake = Math.max(g.shake, force ? 6 : 3);
   if (!b.hp) {
-    b.dead = b.enemy ? 16 : 116;
-    fx(g, 3, a, b, 14, style);
+    b.dead = b.enemy ? 16 : 120;
+    b.shot = 0;
+    b.wind = 0;
+    b.stun = 0;
+    b.skill = 0;
+    b.block = 0;
+    b.parry = 0;
+    if (b.enemy) fx(g, 3, a, b, 14, style);
     if (b.enemy) {
       g.kills++;
       if (b.k === 6) g.loot += 35;
@@ -377,7 +385,12 @@ export function advance(f: Fort, g: Match, skill = -1) {
     if (--s.left > 0) return true;
     fx(g, s.type, s.a, s.b, 6, s.style);
     if (s.ice) s.b.ice = 45 + f.buff[5] * 40;
-    hit(g, s.a, s.b, s.damage, s.style);
+    const defend = s.a.enemy && s.style === 4 && s.b.k < 4;
+    if (defend) {
+      s.b.parry = 12;
+      s.b.block = 1;
+    }
+    hit(g, s.a, s.b, s.damage * (defend ? 0.35 : 1), s.style);
     if (s.type === 2) g.shake = 6;
     return false;
   });
@@ -473,6 +486,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
   for (const u of [...g.foes, ...g.heroes]) {
     if (u.id < 0 || (u.enemy && u.delay > 0)) continue;
     u.walk = 0;
+    u.parry = Math.max(0, u.parry - 1);
     u.flash = Math.max(0, u.flash - 1);
     u.skill = Math.max(0, u.skill - 1);
     u.shot = Math.max(0, u.shot - 1);
@@ -501,6 +515,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
       all = u.enemy ? team : enemies;
     const boss = u.enemy && k === 5;
     const ranged = u.enemy ? k === 2 || boss : k >= 4;
+    const press = u.enemy && ranged && u.volleys >= (boss ? 1 : 2);
     const range = u.enemy
       ? boss
         ? 285
@@ -512,9 +527,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
         : 96 + f.buff[1] * 3;
     const inReach = (v: Unit) =>
       alive(v) &&
-      (ranged
+      (ranged && !press
         ? distance(u, v) <= range
-        : Math.abs(u.y - v.y) <= 49 && Math.abs(u.x - v.x) <= range);
+        : Math.abs(u.y - v.y) <= 49 &&
+          Math.abs(u.x - v.x) <= (press ? 80 : range));
     const targets = all
       .filter(inReach)
       .sort((a, b) => (u.enemy ? distance(u, a) - distance(u, b) : a.x - b.x));
@@ -532,6 +548,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
         const value =
           (9 + Math.min(70, g.w * 2)) *
           (boss ? (g.w === 10 ? 4.1 : 2.6) : k === 3 ? 1.4 : 1);
+        if (ranged) u.volleys++;
         for (const h of boss ? team : [v]) {
           if (!alive(h)) continue;
           if (ranged) queue(u, h, boss ? 5 : 4, value, boss ? 2 : 1);
@@ -550,6 +567,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
         const attr = g.attrs[u.i];
         const impact =
           attr.damage *
+          (u.block ? 1.6 : 1) *
           (1 + f.gear[u.id] * 0.16) *
           (tier(u.id) === 4 ? 1.16 : 1) *
           (k < 4 && has(1)
@@ -559,6 +577,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
               : k === 5 && has(9)
                 ? 1.5
                 : 1);
+        u.block = 0;
         const extra = attr.kind === 2 ? 5 : attr.chain + (k === 1 ? 1 : 0);
         const others = all
           .filter(
@@ -609,6 +628,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     if (!u.enemy) continue;
     const speed =
       (k === 1 || k === 6 ? 5.6 : k === 3 ? 2 : 3.1) * (u.ice ? 0.45 : 1);
+    if (press && u.shot > 0) continue;
     u.x -= speed;
     u.walk = speed;
     u.facing = -1;
@@ -627,7 +647,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
         Math.abs(a.y - b.y) < 49 &&
         Math.abs(a.x - b.x) < 45
       )
-        b.x = Math.min(935, Math.max(a.x, b.x) + 3);
+        b.x = Math.min(935, Math.max(a.x + 43, b.x));
   if (has(14) && g.life > 0)
     g.life = Math.min(
       100,
