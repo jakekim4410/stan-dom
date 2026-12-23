@@ -2,7 +2,7 @@
   "expo": {
     "name": "STAN.DOM",
     "slug": "stan-dom",
-    "version": "1.0.7",
+    "version": "1.0.8", "scheme":"standom",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -49,7 +49,8 @@
           "savePhotosPermission": "Allow STAN.DOM to save vote cards to your gallery.",
           "isAccessMediaLocationEnabled": true
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

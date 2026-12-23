@@ -1,3 +1,4 @@
+import { depth } from "./rewards";
 import { stats, type Fort } from "./siege";
 import { styles } from "./moves";
 export const branches = ["공격", "방어", "체력", "지력"];
@@ -23,17 +24,23 @@ export function attributes(f: Fort, id: number) {
   const [a, d, h, w] = ranks(f),
     base = stats(id + 1, f),
     role = styles[id]?.role ?? 0;
+  const bonus = (route: number, amount: number[]) =>
+    f.mode === "normal" && f.route === route ? amount[depth(f)] : 0;
   const defense = Math.round(100 * (1 - 1 / (1 + d * 0.055)) * 10) / 10;
   const hp = Math.round(
     (240 + base.lv * 15) *
       (1 + 0.12 * f.gear[id]) *
       (1 + h * 0.1) *
+      (1 + bonus(1, [0, 0.1, 0.2, 0.32])) *
       (role === 2 ? 1.18 : 1),
   );
   const attack = Math.round(
-    base.damage * (1 + f.gear[id] * 0.16) * (1 + a * 0.085),
+    base.damage *
+      (1 + f.gear[id] * 0.16) *
+      (1 + a * 0.085) *
+      (1 + bonus(0, [0, 0.08, 0.16, 0.25])),
   );
-  return { attack, defense, hp, mind: 100 + w * 8 };
+  return { attack, defense, hp, mind: 100 + w * 8 + bonus(2, [0, 10, 20, 35]) };
 }
 export const passive = (id: number) =>
   (

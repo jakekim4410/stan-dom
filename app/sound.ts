@@ -1,6 +1,8 @@
+import { mix } from "./mixer";
 let context: AudioContext | undefined;
 export function cue(type: string, volume = 0.7) {
-  if (!window.AudioContext) return;
+  volume *= mix.effect / 100;
+  if (!volume || document.hidden || !window.AudioContext) return;
   const a = (context ??= new AudioContext());
   if (a.state === "suspended") void a.resume();
   const now = a.currentTime;

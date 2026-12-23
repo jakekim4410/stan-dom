@@ -378,6 +378,53 @@ async function send(body, token = "alice", route = POST) {
       capMinutes,
     } = require("../app/logistics.ts"),
     { deliver } = require("../app/product.ts");
+  const longSave = upgrade(defense(55));
+  const start = now - 86400000;
+  assert.ok(perkAction(longSave, "march", 1, "", start));
+  assert.ok(perkAction(longSave, "patrol", 1, "", start));
+  for (let n = 1; n <= 2400; n++)
+    assert.ok(perkAction(longSave, "collect", 0, "", start + n * 30000));
+  assert.ok(JSON.stringify(longSave).length > 59000);
+  const longRestore = restoreFort(longSave, now);
+  assert.equal(longRestore.coins, longSave.coins);
+  assert.deepEqual(longRestore.owned, longSave.owned);
+  console.log("PASS: 2,400 patrol records restored with full food and roster");
+  const trialFort = upgrade(defense(87));
+  const trialTime = now - 8 * 86400000;
+  assert.equal(perkAction(trialFort, "path", 1, "", trialTime), false);
+  assert.ok(perkAction(trialFort, "march", 1, "", trialTime));
+  assert.ok(perkAction(trialFort, "feat", 0, "", trialTime));
+  assert.equal(perkAction(trialFort, "feat", 0, "", trialTime), false);
+  assert.ok(perkAction(trialFort, "path", 1, "", trialTime));
+  for (let d = 1; d <= 7; d++) {
+    const at = trialTime + d * 86400000,
+      day = require("../app/heroes.ts").today(at);
+    assert.ok(perkAction(trialFort, "checkin", day, "", at));
+    assert.equal(perkAction(trialFort, "checkin", day, "", at), false);
+  }
+  const revFort = restoreFort(trialFort, now);
+  for (const k of ["days", "claims", "coins", "free", "route"])
+    assert.deepEqual(revFort[k], trialFort[k]);
+  const armyTrial = structuredClone(trialFort);
+  armyTrial.cleared = 10;
+  armyTrial.towers = [25, 4, 3, 26, 23, 28];
+  armyTrial.levels.fill(15);
+  const {
+    trialTeam,
+    automatic: autoTrial,
+    replayMatch: verifyTrial,
+  } = require("../app/march.ts");
+  const trialArmy = trialTeam(armyTrial),
+    trialMatch = begin(trialArmy);
+  while (!trialMatch.end) advance(trialArmy, trialMatch, autoTrial(trialMatch));
+  const trialLog = trialMatch.events.join(",");
+  assert.ok(verifyTrial(trialArmy, trialLog)?.won);
+  assert.ok(perkAction(armyTrial, "trial", 1, trialLog, now));
+  assert.equal(perkAction(armyTrial, "trial", 1, trialLog, now), false);
+  assert.equal(perkAction(armyTrial, "trial", 2, "malformed", now), false);
+  console.log(
+    "PASS: seven check-ins, feats, specialization replay, tower reward once",
+  );
   const camp = upgrade(defense(88));
   const dayStart = Math.floor(now / 86400000) * 86400000;
   assert.equal(perkAction(camp, "patrol", 1, "", dayStart), false);

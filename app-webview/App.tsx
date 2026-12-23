@@ -1,6 +1,7 @@
 import {useBilling} from './billing';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, BackHandler, Platform, Alert, Linking, Share } from 'react-native';
+import * as Browser from 'expo-web-browser';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { useRef, useEffect, useState } from 'react';
@@ -228,7 +229,7 @@ export default function App() {
             setCanGoBack(navState.canGoBack);
           }}
           // 웹(Next.js)에서 보내는 메시지 수신 (브릿지 역할)
-          onLoadEnd={()=>webviewRef.current?.injectJavaScript(`window.STAN_PLAY_BILLING=${Platform.OS==="android"};window.dispatchEvent(new Event("playReady"));true;`)}
+          onLoadEnd={()=>webviewRef.current?.injectJavaScript(`window.STAN_AUTH_BROWSER=true;window.STAN_PLAY_BILLING=${Platform.OS==="android"};window.dispatchEvent(new Event("playReady"));true;`)}
           onMessage={(event) => {
             const message = event.nativeEvent.data;
             
@@ -242,7 +243,16 @@ export default function App() {
             // JSON 기반 상태 메세지 파싱
             try {
               const data = JSON.parse(message);
-              if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,data.account,data.product);return;}
+              if(data.type==='OAUTH_BROWSER'){
+ if(!event.nativeEvent.url.startsWith('https://standom.online/')||typeof data.url!=='string'||!data.url.startsWith('https://standom.online/auth/mobile?'))return;
+ void Browser.openAuthSessionAsync(data.url,'standom://login').then(res=>{
+ if(res.type!=='success'||!res.url.startsWith('standom://login?'))return;
+ const code=new URL(res.url).searchParams.get('code');
+ webviewRef.current?.injectJavaScript('if(location.origin==="https://standom.online") location.replace('+JSON.stringify(code?'/?code='+encodeURIComponent(code):'/?error=login')+');true;');
+ }).catch(()=>Alert.alert('로그인을 시작할 수 없습니다.'));
+ return;
+}
+if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,data.account,data.product);return;}
               if (data.type === 'APP_STATE') {
                 setIsRoot(data.isRoot);
                 setIsAnyModalOpen(data.isAnyModalOpen);
@@ -303,7 +313,7 @@ export default function App() {
           injectedJavaScriptBeforeContentLoaded={`
             window.isAppEnv = true;
             window.STAN_DOM_APP = true;
-            window.STAN_DOM_APP_VERSION = "v1.0.6";
+            window.STAN_DOM_APP_VERSION = "v1.0.8";window.STAN_AUTH_BROWSER=true;
             window.STAN_PLAY_BILLING = ${Platform.OS==="android"};
             
             // 이미지 저장을 위한 기본 터치 동작 허용 (long-press 저장 활성화)
@@ -314,15 +324,10 @@ export default function App() {
             });
             true;
           `}
-          // 유튜브의 악랄한 WebView 차단 로직(0:00 멈춤)을 우회하기 위해 순수 모바일 브라우저로 위장합니다. (구글 로그인 오류 방지를 위해 뒤에 커스텀 텍스트는 빼고 순정 텍스트만 넣습니다.)
-          userAgent={Platform.OS === 'android' 
-            ? 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.113 Mobile Safari/537.36' 
-            : 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'}
-          // 외부 링크 (트위터, 인스타 등)를 시스템 브라우저에서 열기
           onShouldStartLoadWithRequest={(request) => {
             const url = request.url;
             // standom.online 내부 링크는 WebView에서 처리
-            if (url.includes('standom.online') || url.includes('youtube.com') || url.includes('ytimg.com') || url.includes('supabase.co') || url.includes('accounts.google.com') || url.startsWith('about:blank')) {
+            if (url.startsWith('https://standom.online/') || url.startsWith('https://nid.naver.com/') || url.startsWith('about:blank')) {
               return true;
             }
             // 외부 링크는 시스템 브라우저로 열기

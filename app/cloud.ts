@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { fresh, type Save } from "./world";
 import { apply, type Command } from "./engine";
-const key = "standom.harbor.v1";
+export const key = "standom.harbor.v1";
 function create() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -88,7 +88,18 @@ export function useCloud(
           "queue:" + user.current,
           JSON.stringify({ version: rev.current, actions: pending.current }),
         );
-      else localStorage.setItem(key, JSON.stringify(local.current));
+      else {
+        const previous = localStorage.getItem(key),
+          next = JSON.stringify(local.current);
+        localStorage.setItem(key, next);
+        if (previous && previous !== next) {
+          try {
+            JSON.parse(previous);
+            localStorage.setItem(key + ".backup", previous);
+          } catch {}
+        }
+        localStorage.setItem(key + ".time", String(Date.now()));
+      }
     } catch {
       label("저장 실패");
     }
@@ -107,19 +118,20 @@ export function useCloud(
         label("재로그인");
         return;
       }
+      const payload = JSON.stringify({
+        version,
+        actions: pending.current.slice(0, 50),
+        guest: !version ? local.current : undefined,
+      });
       const r = await fetch("/save", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + session.access_token,
         },
-        body: JSON.stringify({
-          version,
-          actions: pending.current.slice(0, 50),
-          guest: !version ? local.current : undefined,
-        }),
+        body: payload,
         signal: AbortSignal.timeout(14000),
-        keepalive: true,
+        keepalive: new Blob([payload]).size < 55000,
       });
       if (r.status === 409) {
         window.setTimeout(sync, 300);
@@ -131,12 +143,28 @@ export function useCloud(
         enabled.current = false;
         return;
       }
+      if (r.status === 413 || r.status === 422) {
+        label("이전 보류");
+        toast(
+          "기기 기록을 보존했습니다. 계정에서 저장 파일을 내려받아 주세요.",
+        );
+        return;
+      }
       if (!r.ok) throw Error();
       const data = await r.json();
       offset.current = data.now - Date.now();
       if (!n && pending.current.length && !first) return;
       if (data.save) {
         if (data.conflict) {
+          localStorage.setItem(
+            "conflict:" + user.current,
+            JSON.stringify({
+              at: Date.now(),
+              actions: pending.current,
+              version,
+              save: local.current,
+            }),
+          );
           toast(
             "다른 기기의 최신 기록을 불러왔어요. 마지막 행동을 다시 확인하세요.",
           );
@@ -144,11 +172,18 @@ export function useCloud(
         } else pending.current.splice(0, Math.min(n, 50));
         rev.current = data.version;
         const next = data.save;
+        try {
+          localStorage.setItem("synced:" + user.current, String(data.now));
+        } catch {}
         for (const a of pending.current) apply(next, a, data.now, bonus);
         local.current = next;
         set(next);
         persist();
       }
+      if (first && version === 0 && data.version > 1)
+        toast(
+          "기존 군주 기록을 불러왔습니다. 게스트 기록은 이 기기에 남아 있습니다.",
+        );
       mark(true);
       enabled.current = true;
       label(pending.current.length ? "저장 중" : "동기화됨");
@@ -167,7 +202,21 @@ export function useCloud(
     saved.fort.seed = saved.fort.origin =
       (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646) + 1;
     try {
-      Object.assign(saved, JSON.parse(localStorage.getItem(key) || "{}"));
+      const raw = localStorage.getItem(key);
+      try {
+        const value = JSON.parse(raw || "null");
+        if (!value?.fort) throw Error();
+        Object.assign(saved, value);
+      } catch {
+        const backup = localStorage.getItem(key + ".backup");
+        if (backup) {
+          const value = JSON.parse(backup);
+          if (value?.fort) {
+            Object.assign(saved, value);
+            notify("이 기기의 직전 저장본을 복구했습니다.");
+          }
+        }
+      }
     } catch {
       label("저장 실패");
     }
@@ -176,38 +225,44 @@ export function useCloud(
     set(saved);
     persist();
     clock(Date.now());
-    client()
-      .auth.getSession()
-      .then(({ data, error }) => {
-        if (!live) return;
-        if (error || new URLSearchParams(location.search).has("error"))
-          notify("로그인하지 못했어요. 다시 시도하세요.");
-        const id = data.session?.user.id;
-        if (!id) {
-          mark(true);
-          enabled.current = true;
-          return;
-        }
-        user.current = id;
-        login(true);
-        label("불러오는 중");
-        try {
-          const raw = localStorage.getItem("queue:" + id);
-          if (raw) {
-            const q = JSON.parse(raw);
-            if (q.actions?.length) {
-              rev.current = q.version;
-              pending.current = q.actions;
-            }
+    const hash = new URLSearchParams(location.hash.slice(1)).get("naver");
+    const service = client();
+    const session = hash
+      ? service.auth.verifyOtp({ token_hash: hash, type: "magiclink" })
+      : service.auth.getSession();
+    session.then(({ data, error }) => {
+      if (!live) return;
+      if (hash || location.search.includes("code="))
+        history.replaceState(null, "", "/");
+      if (error || new URLSearchParams(location.search).has("error"))
+        notify("로그인하지 못했어요. 다시 시도하세요.");
+      const id = data.session?.user.id;
+      if (!id) {
+        mark(true);
+        enabled.current = true;
+        return;
+      }
+      user.current = id;
+      login(true);
+      label("불러오는 중");
+      try {
+        const raw = localStorage.getItem("queue:" + id);
+        if (raw) {
+          const q = JSON.parse(raw);
+          if (q.actions?.length) {
+            rev.current = q.version;
+            pending.current = q.actions;
           }
-        } catch {}
-        void doSync();
-      });
+        }
+      } catch {}
+      void doSync();
+    });
     const tick = setInterval(() => clock(Date.now() + offset.current), 1000);
     const pull = () => {
       if (!document.hidden || pending.current.length) void doSync();
     };
     const id = setInterval(pull, 20000);
+    window.addEventListener("pagehide", pull);
     window.addEventListener("focus", pull);
     document.addEventListener("visibilitychange", pull);
     return () => {
@@ -215,6 +270,7 @@ export function useCloud(
       clearInterval(id);
       clearInterval(tick);
       clearTimeout(schedule.current);
+      window.removeEventListener("pagehide", pull);
       window.removeEventListener("focus", pull);
       document.removeEventListener("visibilitychange", pull);
     };
@@ -238,7 +294,7 @@ export function useCloud(
     }
     persist();
   }
-  async function auth() {
+  async function auth(provider = "google") {
     if (member) {
       if (status === "재로그인") {
         location.reload();
@@ -255,11 +311,76 @@ export function useCloud(
       location.assign("/");
       return;
     }
-    const { error } = await client().auth.signInWithOAuth({
+    persist();
+    if (provider === "naver") {
+      location.assign("/auth/naver");
+      return;
+    }
+    const bridge = window as Window & {
+      STAN_AUTH_BROWSER?: boolean;
+      ReactNativeWebView?: { postMessage: (s: string) => void };
+    };
+    const mobile = !!(bridge.STAN_AUTH_BROWSER && bridge.ReactNativeWebView);
+    const { data, error } = await client().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: location.origin + "/auth/callback" },
+      options: {
+        skipBrowserRedirect: mobile,
+        redirectTo: location.origin + "/auth/callback",
+      },
     });
+    if (mobile && data.url)
+      bridge.ReactNativeWebView?.postMessage(
+        JSON.stringify({
+          type: "OAUTH_BROWSER",
+          url:
+            location.origin +
+            "/auth/mobile?url=" +
+            encodeURIComponent(data.url),
+        }),
+      );
     if (error) toast("로그인을 시작할 수 없어요.");
   }
-  return { s, now, status, member, change, auth, sync, ready: loaded };
+  function download() {
+    const a = document.createElement("a");
+    const file = new Blob(
+      [
+        JSON.stringify({
+          saved: local.current,
+          guest: JSON.parse(localStorage.getItem(key) || "null"),
+          conflict: JSON.parse(
+            localStorage.getItem("conflict:" + user.current) || "null",
+          ),
+          pending: pending.current,
+        }),
+      ],
+      { type: "application/json" },
+    );
+    a.href = URL.createObjectURL(file);
+    a.download = "standom-" + Date.now() + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function timestamp() {
+    try {
+      return Number(
+        localStorage.getItem(
+          user.current ? "synced:" + user.current : key + ".time",
+        ),
+      );
+    } catch {
+      return 0;
+    }
+  }
+  return {
+    s,
+    now,
+    status,
+    member,
+    download,
+    timestamp,
+    change,
+    auth,
+    sync,
+    ready: loaded,
+  };
 }

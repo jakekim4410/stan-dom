@@ -368,6 +368,7 @@ export function begin(f: Fort) {
     tick: 0,
     life: 100,
     hits: 0,
+    strike: 0,
     combo: 0,
     best: 0,
     lastHit: 0,
@@ -468,6 +469,7 @@ function hit(
   if (!a.enemy) {
     g.damage += Math.min(b.hp, n);
     g.hits++;
+    g.strike = styles[a.id]?.role === 4 ? 3 : crit ? 2 : a.id % 2;
     g.combo = g.tick - g.lastHit < 34 ? g.combo + 1 : 1;
     g.lastHit = g.tick;
     g.best = Math.max(g.combo, g.best);
@@ -1067,6 +1069,14 @@ export function advance(f: Fort, g: Match, skill = -1) {
         )
       : 0;
   }
+}
+export function trialTeam(f: Fort) {
+  return {
+    ...f,
+    stage: Math.min(160, 5 * (f.floor + 1)),
+    reinforce: 0,
+    choice: false,
+  };
 }
 export function replayMatch(f: Fort, log: string) {
   if (

@@ -1,0 +1,505 @@
+.campaign {
+  --gold: #ffe1a0;
+  --edge: #535063;
+  --night: #121929;
+  background:
+    linear-gradient(160deg, #142436ee, #141527f8 56%, #291a26ee),
+    url(/yellow.png) center/cover;
+}
+.campaign button:focus-visible,
+.accountCard button:focus-visible {
+  outline: 3px solid #83eedc;
+  outline-offset: 2px;
+}
+.campaign .portals {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: #131927;
+  border: 1px solid #746046;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.campaign .portals button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+}
+.campaign .portals button:nth-child(3) {
+  background: linear-gradient(#864431, #58241e);
+  color: #fff3d4;
+}
+.campaign .orders {
+  background: linear-gradient(155deg, #232739, #131824);
+  border-color: #645245;
+}
+.campaign .goldbtn,
+.campaign .storyGo {
+  background: linear-gradient(#ffe9a6, #e9aa4e);
+  color: #3f210c;
+  border: 1px solid #fff3bf;
+  box-shadow:
+    inset 0 -3px #b07035,
+    0 4px 15px #10081055;
+}
+.campaign .mast {
+  gap: 8px;
+}
+.campaign .mast button {
+  background: #171f2dcc;
+  border-color: #565464;
+}
+.campaign .mast button:disabled {
+  opacity: 0.6;
+}
+.campaign .prologue {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  background: #0d101b;
+  overflow: hidden;
+  isolation: isolate;
+}
+.vista,
+.prologue:after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: center/cover no-repeat;
+  animation: panVista 16s ease-out both;
+  image-rendering: pixelated;
+}
+.prologue:after {
+  content: "";
+  animation: none;
+  background:
+    radial-gradient(ellipse, #0d112127, #100d2199),
+    linear-gradient(transparent, #0b091888 68%, #0b0918);
+  z-index: -1;
+}
+@keyframes panVista {
+  from {
+    transform: scale(1.03);
+  }
+  to {
+    transform: scale(1.18);
+  }
+}
+.prologue .skipStory {
+  position: absolute;
+  right: 5%;
+  top: max(25px, env(safe-area-inset-top));
+  padding: 12px 18px;
+  border: 1px solid #fadd9a77;
+  background: #110f21b8;
+  color: #fff4da;
+  border-radius: 30px;
+}
+.storyText {
+  text-align: center;
+  text-shadow: 0 3px 6px #180c0b;
+  width: min(90%, 740px);
+  color: #fff5d3;
+}
+.storyText h1,
+.storyText h2 {
+  font:
+    900 clamp(62px, 11vw, 152px)/1.2 Batang,
+    serif;
+  letter-spacing: -0.08em;
+  margin: 8px auto 22px;
+  color: #ffdf96;
+  text-shadow:
+    0 4px #602818,
+    0 7px #231422,
+    0 8px 25px #000;
+}
+.storyText h2 {
+  font-size: clamp(26px, 4vw, 50px);
+  line-height: 1.55;
+  word-break: keep-all;
+  letter-spacing: -0.04em;
+}
+.storyText p {
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1.7;
+  color: white;
+}
+.storyText small {
+  display: block;
+  letter-spacing: 0.18em;
+  font-size: 14px;
+}
+.storyText .portrait {
+  display: block;
+  margin: 18px auto;
+  width: clamp(120px, 28vw, 198px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 3px solid #e7c075;
+  box-shadow: 0 0 60px #ffd67666;
+  border-radius: 16px;
+}
+.storyText .storyGo {
+  display: block;
+  width: min(90%, 296px);
+  padding: 17px;
+  margin: 52px auto 16px;
+  font-size: 19px;
+  font-weight: 900;
+  border-radius: 7px;
+}
+.scene1 .storyText {
+  align-self: end;
+  margin-bottom: 14dvh;
+}
+.storyProgress {
+  width: 80%;
+  height: 2px;
+  background: #ffdc8c;
+  margin: 24px auto;
+  animation: storyLine 13s linear;
+  transform-origin: left;
+}
+@keyframes storyLine {
+  from {
+    transform: scaleX(0);
+  }
+}
+.shout {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 8%;
+  white-space: nowrap;
+  pointer-events: none;
+  background: #0c1023da;
+  color: #ffe099;
+  border-block: 1px solid #e6ba64;
+  padding: 5px 12px;
+  font-size: clamp(12px, 1.4vw, 18px);
+}
+.accountCard .googleLogin,
+.accountCard .naverLogin {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  background: white;
+  color: #1b2433;
+  font-weight: bold;
+  padding: 16px;
+  border: 0;
+  border-radius: 9px;
+}
+.accountCard .naverLogin {
+  background: #047947;
+  color: white;
+}
+.accountCard .naverLogin:disabled {
+  opacity: 0.76;
+}
+.campaign .saveAsk {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 420px);
+  background: #151c2afa;
+  box-shadow: 0 14px 48px #000b;
+  border: 1px solid #dfb86b;
+  color: #ffdf93;
+  padding: 18px;
+  border-radius: 16px;
+  z-index: 8;
+  text-align: center;
+}
+.saveAsk p {
+  margin: 8px 0 14px;
+  color: white;
+  font-size: 14px;
+}
+.saveAsk button {
+  padding: 10px;
+  margin-inline: 5px;
+}
+.saveAsk button:first-of-type {
+  background: #ffdc90;
+  color: #261518;
+}
+.mixPanel label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 86px 1fr 34px;
+  gap: 8px;
+  padding: 14px 0;
+  font-size: 14px;
+}
+.mixPanel input {
+  width: 100%;
+  accent-color: #e6aa58;
+}
+.pathTree,
+.week,
+.historyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 14px 0;
+}
+.pathTree button,
+.week span,
+.historyGrid button {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  background: #171c2b;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 13px;
+}
+.pathTree button[aria-pressed="true"],
+.week span[data-active="true"] {
+  background: #173c40;
+  border: 1px solid #66dbbd;
+}
+.pathTree span {
+  position: relative;
+  border: 1px solid #ffffff30;
+  border-radius: 6px;
+  width: 94%;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.pathTree span:before {
+  content: "";
+  position: absolute;
+  height: 13px;
+  width: 1px;
+  background: #927c50;
+  top: -13px;
+  left: 50%;
+}
+.pathTree [data-open="false"] {
+  opacity: 0.5;
+}
+.pathTree em,
+.week b {
+  color: #ffdc96;
+  font-style: normal;
+}
+.week {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.week span {
+  font-size: 12px;
+}
+.recruitBanner {
+  padding: 24px;
+  background:
+    linear-gradient(90deg, #160f1cf0, #160f1c55),
+    url(/yellow.png) center/cover;
+  color: white;
+  border-radius: 10px;
+}
+.recruitBanner h2 {
+  color: #ffdf96;
+  font-size: 28px;
+  margin: 5px 0;
+}
+.recruitBanner progress {
+  accent-color: #ffc759;
+  width: 100%;
+}
+.historyGrid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.historyGrid .portrait {
+  width: 48px;
+  height: 48px;
+}
+.worldMenu button.row {
+  min-height: 72px;
+  gap: 12px;
+}
+.worldMenu svg {
+  color: #e9bc70;
+}
+.lowMotion .campaign * {
+  animation-duration: 0.01ms !important;
+  transition: none !important;
+}
+.bigType .campaign :is(button, p, small),
+.bigType article p {
+  font-size: 16px;
+  line-height: 1.4;
+}
+@media (max-width: 720px) {
+  .campaign .mast {
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .campaign .mast button {
+    padding: 6px 5px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .campaign .mast strong {
+    font-size: 0;
+  }
+  .campaign .mast strong span {
+    display: inline-grid;
+    font-size: 18px;
+    height: 28px;
+    width: 28px;
+  }
+  .campaign .portals button {
+    font-size: 12px;
+  }
+  .campaign .portals {
+    gap: 0;
+  }
+  .campaign .mast button svg:not(:only-child) {
+    display: none;
+  }
+  .campaign .mast button svg {
+    width: 16px;
+  }
+  .campaign .mast .shopLink {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .campaign .mast strong {
+    display: none;
+  }
+  .campaign .mast button {
+    font-size: 11px;
+  }
+  .week span {
+    font-size: 11px;
+  }
+}
+.territory.atlas {
+  position: relative;
+  height: 315px;
+  background:
+    linear-gradient(145deg, #122333ad, #172233ea),
+    url(/yellow.png) center/cover;
+  border: 1px solid #796446;
+  border-radius: 12px;
+}
+.atlas > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.territory.atlas button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 20%;
+  max-width: 82px;
+  min-height: 52px;
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 0;
+  background: #15182a;
+  border: 1px solid currentColor;
+  font-size: 13px;
+}
+.territory.atlas button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px #ffc751,
+    0 0 17px #ffd259;
+}
+.mixPanel label {
+  min-height: 40px;
+}
+.mixPanel input[type="range"] {
+  height: 22px;
+  padding: 0;
+}
+.manual .pathTree button span {
+  display: block;
+  width: 100%;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.manual .pathTree button em {
+  position: static;
+  padding: 3px 7px;
+  background: #343344;
+}
+.manual .pathTree button[aria-pressed="true"] em {
+  background: #057568;
+}
+.manual .pathTree button {
+  padding: 10px 5px;
+}
+.manual .pathTree button span[data-open="false"] {
+  opacity: 0.66;
+}
+.mixPanel label {
+  display: grid !important;
+  grid-template-columns: 78px 1fr 32px !important;
+  align-items: center;
+  margin: 0 !important;
+  gap: 8px;
+}
+.mixPanel input[type="range"] {
+  margin: 0 !important;
+  max-height: 22px;
+}
+.campaign .resumeAccount {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  bottom: 5dvh;
+  z-index: 302;
+  color: #fff4da;
+  background: #171525bf;
+  border: 1px solid #ffe0a877;
+  border-radius: 32px;
+  padding: 12px 20px;
+}
+.guide summary {
+  padding: 10px 0;
+  color: #f4d59c;
+  cursor: pointer;
+}
+.guide button[aria-pressed="true"] {
+  background: #086f6a;
+}
+@media (max-height: 520px) {
+  .storyText .storyGo {
+    margin-top: 15px;
+  }
+  .storyText h1 {
+    font-size: 50px;
+    margin: 6px;
+  }
+  .prologue .skipStory,
+  .campaign .resumeAccount {
+    font-size: 12px;
+    left: auto;
+    right: 10px;
+    transform: none;
+  }
+  .storyText .portrait {
+    width: 65px;
+    margin: 0 auto;
+  }
+  .storyText h2 {
+    margin: 3px auto;
+  }
+  .storyText p {
+    margin: 6px auto;
+    font-size: 14px;
+  }
+}

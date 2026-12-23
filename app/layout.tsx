@@ -6,9 +6,18 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body
+        data-naver={
+          process.env.NAVER_CLIENT_ID && process.env.NAVER_CLIENT_SECRET
+            ? "on"
+            : "off"
+        }
+      >
+        {children}
+      </body>
     </html>
   );
 }
 import "./battle.css";
 import "./campaign.css";
+import "./imperial.css";

@@ -1,3 +1,5 @@
+import { speak } from "./mixer";
+import { lines } from "./lines";
 import { useEffect, useRef, useState } from "react";
 import { passive, attributes, explain } from "./doctrine";
 import { previewMove } from "./paint";
@@ -335,6 +337,13 @@ export function HQ({
         >
           {owned ? slot + 1 + "번 자리에 편성 · Lv." + a.lv : "모집으로 획득"}
         </button>
+        <button
+          className="row"
+          disabled={detail === 42}
+          onClick={() => speak(detail, true)}
+        >
+          {detail === 42 ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
+        </button>
         <h3>장수록 · {f.seen.filter(Boolean).length} / 60</h3>
         <div className="pool gallery">
           {names.map((n, i) => (
@@ -388,7 +397,7 @@ export function HQ({
         </p>
         {!member && (
           <button className="primary" onClick={account}>
-            Google로 저장 · 신화 포함 1명 선택
+            간편 저장 · 신화 포함 1명 선택
           </button>
         )}
         <button

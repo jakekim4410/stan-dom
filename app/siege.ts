@@ -120,6 +120,11 @@ export function defense(seed = 12345) {
     last: -1,
     pity: 0,
     draws: 0,
+    pulls: [] as number[],
+    route: -1,
+    floor: 0,
+    claims: [] as number[],
+    days: [] as number[],
   };
 }
 export type Fort = ReturnType<typeof defense>;
@@ -263,6 +268,7 @@ export function construct(f: Fort, i: number, action: string) {
     f.pity = rarity >= 3 ? 0 : f.pity + 1;
     f.last = id;
     f.draws++;
+    f.pulls = [id, ...(f.pulls || [])].slice(0, 30);
     f.owned[id]++;
     f.seen[id]++;
     const spot = [2, 3, 1, 5, 0, 4].find((k) => !f.towers[k]);

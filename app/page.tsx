@@ -73,7 +73,7 @@ const names = [
   "안개 바다",
   "자동 작업",
   "별조각 탐험",
-  "여행자 계정",
+  "기록과 계정",
   "별똥별 레이스",
 ];
 type Light = { time: number; id: string; mood: number };
@@ -99,6 +99,8 @@ export default function Game() {
     member,
     change,
     auth,
+    download,
+    timestamp,
     sync,
     ready: loaded,
   } = useCloud(toast, ping, !!lights?.some((l) => now - l.time < 3600000));
@@ -247,44 +249,60 @@ export default function Game() {
     switch (panel) {
       case 15:
         return (
-          <>
-            <h2>{member ? "여행자 계정" : "여기까지 온 기록을 간직하세요"}</h2>
+          <div className="accountCard">
+            <small>
+              STAN_DOM　/　{member ? "군주 계정" : "이 기기의 게스트"}
+            </small>
+            <h2>{member ? "전투 기록" : "이 부대를 다른 기기에서도"}</h2>
+            <h3>
+              {s.fort.cleared}전 돌파　·　장수{" "}
+              {s.fort.owned.filter(Boolean).length}명
+            </h3>
             <p>
-              웨이브 {s.fort.wave} · Lv. {1 + Math.floor(s.xp / 100)} · {s.gold}{" "}
-              G
+              {status}　
+              {timestamp() > 0
+                ? new Date(timestamp()).toLocaleString("ko-KR")
+                : ""}
             </p>
-            <p>
-              {member
-                ? "계정에 자동 저장됩니다. 다른 기기에서 이어 하기 전 동기화됨 표시를 확인하세요. 로그아웃하면 이 브라우저의 게스트로 돌아가요."
-                : "게스트는 이 브라우저에 자동 저장돼요. Google로 처음 로그인하면 방어전 기록과 마을의 주요 성장 내역을 가져옵니다. 기존 계정은 클라우드 기록이 우선하며 게스트 기록은 따로 남아요."}
-            </p>
-            {!member && (
-              <p>
-                진행 중인 전투와 탐험, 작업 대기 시간은 이전되지 않아요. 탐험은
-                귀환하고 작업 보상은 먼저 받으세요.
-              </p>
+            {member ? (
+              <>
+                <button className="row" onClick={sync}>
+                  다시 동기화
+                </button>
+                <button className="row" onClick={() => auth()}>
+                  로그아웃 · 게스트로 돌아가기
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  첫 가입 시 지금까지 완료한 전투를 옮기고 신화 포함 원하는 장수
+                  1명과 모집권 1장을 받습니다.
+                </p>
+                <button className="googleLogin" onClick={() => auth()}>
+                  Google로 계속하기
+                </button>
+                <button
+                  className="naverLogin"
+                  disabled={document.body.dataset.naver !== "on"}
+                  onClick={() => auth("naver")}
+                >
+                  네이버로 계속하기
+                  {document.body.dataset.naver !== "on" ? " · 준비 중" : ""}
+                </button>
+                <p>
+                  기존 계정은 해당 계정의 기록으로 시작합니다. 게스트 기록은 이
+                  브라우저에 남습니다. Google과 네이버는 별개 계정입니다.
+                </p>
+                <button className="row" onClick={() => open(-1)}>
+                  지금은 게스트로 계속
+                </button>
+              </>
             )}
-            {!member && (
-              <p>
-                첫 가입 보상 · 신화 포함 60명 중 원하는 장수 1명과 무료 모집권
-                1장을 드립니다. 로그인 후 군주 메뉴에서 선택하세요.
-              </p>
-            )}
-            <button className="primary" onClick={auth}>
-              {member ? "로그아웃" : "Google로 이어하기"}
+            <button className="row" onClick={download}>
+              기기 기록 내려받기 · 복구 문의용
             </button>
-            {member && (
-              <button className="row" onClick={sync}>
-                다시 동기화<b>{status}</b>
-              </button>
-            )}
-            <h3>같은 항구 · {others.length + 1}명</h3>
-            {others.map((o) => (
-              <p key={o.id}>
-                여행자 {o.id} · {o.activity.slice(0, 12)}
-              </p>
-            ))}
-          </>
+          </div>
         );
       case 16:
         return <Regatta s={s} change={change} />;
@@ -664,7 +682,11 @@ export default function Game() {
   }
   return (
     <main>
-      <div inert={defending || panel >= 0}>
+      <div
+        hidden={defending}
+        aria-hidden={defending}
+        inert={defending || panel >= 0}
+      >
         <div className="viewport">
           <div
             className="world"
@@ -827,13 +849,13 @@ export default function Game() {
           now={now}
           f={s.fort}
           change={change}
+
           village={() => battle(false)}
           account={() => open(15)}
           member={member}
           ping={() => ping()}
           status={status}
           loaded={loaded}
-          online={others.length + 1}
         />
       )}
       {panel >= 0 && (
@@ -845,9 +867,9 @@ export default function Game() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="title">
-              <Icon />
+              {panel !== 15 && <Icon />}
               {names[panel]}
-              <b>{s.gold} G</b>
+              {panel !== 15 ? <b>{s.gold} G</b> : <b />}
               <button aria-label="닫기" onClick={() => open(-1)}>
                 <X />
               </button>

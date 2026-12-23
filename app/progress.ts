@@ -1,8 +1,9 @@
+import { attendance, feats, depth } from "./rewards";
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
 import { logistics, mission } from "./logistics";
 import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
-import { complete, enlist } from "./march";
+import { complete, enlist, replayMatch, trialTeam } from "./march";
 import { defense, defend, normalize, type Fort } from "./siege";
 import { pools, tier, today } from "./heroes";
 export function upgrade(old: Fort) {
@@ -33,7 +34,35 @@ export function perkAction(
     f.history.push([name, i, now].join(":"));
     return true;
   }
-  if (name === "learn" && ready(f, i) && points(f) > 0) f.learned.push(i);
+  if (name === "trial" && f.cleared >= 3 && i === f.floor + 1 && i <= 32) {
+    const g = replayMatch(trialTeam(f), path);
+    if (!g?.won) return false;
+    f.floor = i;
+    f.coins += 50 + i * 10;
+    if (i % 2 === 0) f.free++;
+  } else if (name === "path" && depth(f) && i >= 0 && i <= 3)
+    f.route = i === 3 ? -1 : i;
+  else if (
+    name === "feat" &&
+    feats(f)[i] &&
+    !f.claims.includes(i) &&
+    feats(f)[i][1] >= feats(f)[i][2]
+  ) {
+    f.claims.push(i);
+    f.coins += feats(f)[i][3];
+  } else if (
+    name === "checkin" &&
+    i === day &&
+    f.cleared > 0 &&
+    f.days.length < 7 &&
+    i > (f.days.at(-1) ?? 0)
+  ) {
+    const gift = attendance[f.days.length];
+    if (gift) f.coins += gift;
+    else f.free += 3;
+    f.days.push(i);
+  } else if (name === "learn" && ready(f, i) && points(f) > 0)
+    f.learned.push(i);
   else if (name === "refund" && f.learned.length) f.learned = [];
   else if (name === "march") {
     if (!complete(f, i, path)) return false;
@@ -92,6 +121,10 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      days: f.days,
+      floor: f.floor,
+      claims: f.claims,
+      pulls: f.pulls,
       paid: f.paid,
       seasonUntil: f.seasonUntil,
       seasonPaid: f.seasonPaid,
@@ -166,10 +199,12 @@ export function restoreFort(input: Fort, now: number) {
   let f = defense(input.origin);
   f.legacy = true;
   const login = new Set<number>();
-  for (const entry of input.history.slice(0, 1800)) {
-    if (typeof entry !== "string" || entry.length > 360) break;
+  for (const entry of input.history) {
+    if (typeof entry !== "string" || entry.length > 360)
+      throw Error("Invalid save entry");
     const [name, id, arg, stamp] = entry.split(":");
-    if (!Number.isInteger(+id) || +id < 0 || arg === undefined) break;
+    if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
+      throw Error("Invalid save ID");
     if (name === "update" && f.expedition) continue;
     if (name === "update") {
       f.legacy = false;
@@ -231,6 +266,7 @@ export function restoreFort(input: Fort, now: number) {
       f.learned.push(+id);
       continue;
     }
+    if (name === "checkin" && +id > today(now)) continue;
     if (name === "daily") {
       if (+id > today(now) || +id < today(now) - 365 || login.has(+id))
         continue;
@@ -247,7 +283,13 @@ export function restoreFort(input: Fort, now: number) {
       continue;
     }
     if (!defend(f, name, +id, arg))
-      perkAction(f, name, +id, arg, name === "daily" ? +id * 86400000 : now);
+      perkAction(
+        f,
+        name,
+        +id,
+        arg,
+        name === "daily" || name === "checkin" ? +id * 86400000 : now,
+      );
   }
   f.legacy = false;
   enlist(f);

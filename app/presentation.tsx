@@ -1,0 +1,364 @@
+import { useState, useEffect } from "react";
+import { Portrait } from "./portrait";
+import { names, type Fort } from "./siege";
+import {
+  configure,
+  mix,
+  defaults,
+  unlock,
+  score,
+  speak,
+  visibility,
+  hush,
+  fx,
+  type Mix,
+} from "./mixer";
+import { lines } from "./lines";
+import { attendance, feats } from "./rewards";
+import { grade, tier, today } from "./heroes";
+import type { Command } from "./engine";
+export function useStage(
+  loaded: boolean,
+  f: Fort,
+  member: boolean,
+  track: string,
+) {
+  const [intro, set] = useState(-1),
+    [options, update] = useState(defaults);
+  function save(m: Mix) {
+    configure(m);
+    update(m);
+  }
+  useEffect(() => {
+    try {
+      configure({
+        ...defaults,
+        ...JSON.parse(localStorage.getItem("stan.mix") || "{}"),
+      });
+    } catch {}
+    const id = requestAnimationFrame(() => update({ ...mix }));
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+  useEffect(() => {
+    if (!loaded || intro !== -1) return;
+    const id = requestAnimationFrame(() =>
+      set(
+        member ||
+          f.cleared ||
+          f.draws ||
+          localStorage.getItem("stan.intro") ||
+          location.search
+          ? 3
+          : 0,
+      ),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [loaded, member, f.cleared, f.draws, intro]);
+  useEffect(() => {
+    if (intro === 3) score(track);
+  }, [intro, track]);
+  function done() {
+    hush();
+    localStorage.setItem("stan.intro", "1");
+    set(3);
+  }
+  const id = (f.towers.find(Boolean) || 1) - 1;
+  const sample = id === 42 ? 0 : id;
+  return {
+    intro,
+    skip: done,
+    overlay:
+      intro >= 0 && intro < 3 ? (
+        <Prologue step={intro} id={id} set={set} done={done} />
+      ) : null,
+    settings: (
+      <div className="mixPanel">
+        <QuickStart />
+        <h3>음량 조절</h3>
+        {(["music", "effect", "voice"] as const).map((k, i) => (
+          <label key={k}>
+            {["배경 음악", "전투 효과음", "장수 음성"][i]}
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={options[k]}
+              onChange={(e) => save({ ...options, [k]: +e.target.value })}
+            />
+            {options[k]}
+          </label>
+        ))}
+        <button
+          className="row"
+          onClick={() => {
+            speak(sample, true);
+            fx("hit1", 0.35);
+          }}
+        >
+          {names[sample]} 음성 듣기　“{lines[sample]}”
+        </button>
+        {(["vibration", "quiet", "large"] as const).map((k, i) => (
+          <button
+            className="row"
+            aria-pressed={options[k]}
+            key={k}
+            onClick={() => save({ ...options, [k]: !options[k] })}
+          >
+            {["궁극기 진동 · 지원 기기", "화면 움직임 줄이기", "글자 크게"][i]}
+            <b>{options[k] ? "켜짐" : "꺼짐"}</b>
+          </button>
+        ))}
+        <button
+          className="row"
+          onClick={() => {
+            set(1);
+            unlock();
+            score("overture");
+            speak(60, true);
+          }}
+        >
+          서막 다시 보기
+        </button>
+      </div>
+    ),
+  };
+}
+function QuickStart() {
+  const [idx, choose] = useState(0);
+  return (
+    <details className="guide">
+      <summary>게임 안내 · 日本語 · 中文 · EN</summary>
+      <div className="tabs">
+        {["한국어", "日本語", "简体", "繁體", "EN"].map((name, i) => (
+          <button key={name} aria-pressed={i === idx} onClick={() => choose(i)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <p>
+        {
+          [
+            "전투 시작을 누르면 자동으로 교전합니다. 금색 기력이 가득 찬 장수를 눌러 궁극기를 사용하세요. 낙뢰 전에 사수를 누르면 반격합니다. 저장에서 계정을 연결할 수 있습니다.",
+            "「전투 시작」で自動戦闘を開始。金色のゲージが満タンになった武将をタップして奥義を発動。落雷の直前に「사수」で反撃。「저장」でアカウントを連携できます。",
+            "点击「전투 시작」自动开战。金色能量满时点击武将释放绝技。落雷前点击「사수」反击。点击「저장」绑定账号。",
+            "點擊「전투 시작」自動開戰。金色能量滿時點擊武將施放絕技。落雷前點擊「사수」反擊。點擊「저장」綁定帳號。",
+            "Tap 전투 시작 to start automatic combat. Tap a general with a full gold bar to unleash their ultimate. Use 사수 just before lightning strikes to counter. Tap 저장 to link your account.",
+          ][idx]
+        }
+      </p>
+    </details>
+  );
+}
+function Prologue({
+  step,
+  id,
+  set,
+  done,
+}: {
+  step: number;
+  id: number;
+  set: (n: number) => void;
+  done: () => void;
+}) {
+  const [line, caption] = useState(0);
+  useEffect(() => {
+    if (step !== 1) return;
+    const timers = [
+      setTimeout(() => caption(1), 3000),
+      setTimeout(() => caption(2), 7980),
+      setTimeout(() => {
+        set(2);
+        score("oath");
+      }, 13000),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [step, set]);
+  return (
+    <div className={"prologue scene" + step} role="dialog" aria-label="서막">
+      <div
+        className="vista"
+        key={line}
+        style={{
+          backgroundImage:
+            "url(/" +
+            (step === 2
+              ? "palace"
+              : line === 1
+                ? "yellow"
+                : line === 2
+                  ? "palace"
+                  : "palace") +
+            ".png)",
+        }}
+      />
+      <button className="skipStory" onClick={done}>
+        건너뛰기 ›
+      </button>
+      <div className="storyText">
+        {step === 0 ? (
+          <>
+            <small>S T A N　 D O M</small>
+            <h1>삼국전기</h1>
+            <p>제1장　·　황건적의 난</p>
+            <button
+              className="storyGo"
+              onClick={() => {
+                unlock();
+                score("overture");
+                speak(60, true);
+                set(1);
+              }}
+            >
+              이야기 시작　▷
+            </button>
+            <small>소리와 함께 재생됩니다</small>
+          </>
+        ) : step === 1 ? (
+          <>
+            <small>後漢　·　184년</small>
+            <h2 key={line}>
+              {
+                [
+                  "서기 184년.",
+                  "황건의 깃발 아래, 온 천하가 불길에 휩싸였다.",
+                  "이제, 그대의 손으로 난세를 평정하라.",
+                ][line]
+              }
+            </h2>
+            <div className="storyProgress" />
+          </>
+        ) : (
+          <>
+            <small>함께할 첫 장수</small>
+            <Portrait id={id} />
+            <h2>{names[id]}</h2>
+            <p>
+              전투는 자동으로 진행됩니다.
+              <br />
+              기력이 차면 장수를 눌러 궁극기를 쓰세요.
+            </p>
+            <button className="storyGo" onClick={done}>
+              진영으로 가기　›
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+export function Mail({
+  f,
+  now,
+  change,
+}: {
+  f: Fort;
+  now: number;
+  change: (a: Command) => void;
+}) {
+  const day = today(now);
+  return (
+    <>
+      <h3>출정 지원 · 누적 7일</h3>
+      <p>
+        첫 승리부터 하루 한 번, 놓친 날이 있어도 이어집니다. 자정 기준은 한국
+        시간입니다.
+      </p>
+      <div className="week">
+        {attendance.map((gift, i) => (
+          <span key={i} data-active={i === f.days.length}>
+            {i + 1}일<b>{i < f.days.length ? "✓" : gift || "3장"}</b>
+          </span>
+        ))}
+      </div>
+      <button
+        className="primary"
+        disabled={!f.cleared || f.days.length >= 7 || f.days.includes(day)}
+        onClick={() => change(["checkin", day])}
+      >
+        {f.days.length === 7
+          ? "지원 완료"
+          : !f.cleared
+            ? "1전 돌파 후 받기"
+            : f.days.includes(day)
+              ? "오늘 수령 완료"
+              : f.days.length === 6
+                ? "모집권 3장 받기"
+                : "군량 " + attendance[f.days.length] + " 받기"}
+      </button>
+      <h3>공적 보상</h3>
+      {feats(f).map(([title, n, goal, gift], i) => (
+        <button
+          className="row"
+          disabled={n < goal || f.claims.includes(i)}
+          key={title}
+          onClick={() => change(["feat", i])}
+        >
+          {title}　{Math.min(n, goal)}/{goal}
+          <b>{f.claims.includes(i) ? "완료" : "군량 " + gift}</b>
+        </button>
+      ))}
+    </>
+  );
+}
+export function Recruit({
+  f,
+  draw,
+  cost,
+  can,
+}: {
+  f: Fort;
+  draw: (n: number) => void;
+  cost: number;
+  can: number;
+}) {
+  return (
+    <>
+      <div className="recruitBanner">
+        <small>인재를 찾아 천하로</small>
+        <h2>군웅 모집</h2>
+        <p>전설 이상 확정까지 {10 - f.pity}회</p>
+        <progress max={10} value={f.pity} />
+      </div>
+      <p>
+        군량 {f.coins} · 모집권 {f.free}장부터 사용
+      </p>
+      <div className="duo">
+        {[1, 10].map((n) => (
+          <button
+            className="goldbtn"
+            key={n}
+            disabled={can < n}
+            onClick={() => draw(n)}
+          >
+            {n}회 ·{" "}
+            {n <= f.free ? "무료" : "군량 " + Math.max(0, n - f.free) * cost}
+          </button>
+        ))}
+      </div>
+      <p>
+        일반 45% · 희귀 30% · 영웅 18% · 전설 6% · 신화 1%
+        <br />
+        9회 연속 전설 미만이면 다음 회차 전설 99% · 신화 1%. 중복 장수는
+        자동으로 승급에 누적됩니다.
+      </p>
+      <h3>최근 모집 · 최대 30명</h3>
+      <div className="historyGrid">
+        {f.pulls.map((id, i) => (
+          <button key={i} disabled={id === 42} onClick={() => speak(id, true)}>
+            <Portrait id={id} />
+            {names[id]}
+            <small>{grade[tier(id)]}</small>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

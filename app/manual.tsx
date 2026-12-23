@@ -1,3 +1,4 @@
+import { paths, depth } from "./rewards";
 import { useState } from "react";
 import { Swords, Shield, Heart, Brain } from "lucide-react";
 import {
@@ -44,6 +45,31 @@ export function Manual({
       <p>
         {names[id]}　{passive(id)}
       </p>
+      <h3>전군 특화 · 한 계열 선택</h3>
+      <p>
+        1·5·10전 돌파 시 다음 단계가 열립니다. 교체는 무료이며 가장 높은 단계
+        하나가 적용됩니다.
+      </p>
+      <div className="pathTree">
+        {paths.map(([name, ...steps], i) => (
+          <button
+            key={name}
+            disabled={!depth(f)}
+            aria-pressed={f.route === i}
+            onClick={() => change(["path", f.route === i ? 3 : i])}
+          >
+            <b>{name}</b>
+            {steps.map((x, k) => (
+              <span key={x} data-open={k < depth(f)}>
+                {[1, 5, 10][k]}전<br />
+                {x}
+              </span>
+            ))}
+            <em>{f.route === i ? "적용 중" : depth(f) ? "선택" : "잠김"}</em>
+          </button>
+        ))}
+      </div>
+      <h3>기본 능력치 · {left}점</h3>
       <div className="training">
         {branches.map((label, i) => {
           const Icon = [Swords, Shield, Heart, Brain][i],

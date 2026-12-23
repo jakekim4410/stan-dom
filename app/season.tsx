@@ -211,7 +211,7 @@ export function Season({
         <>
           {!member ? (
             <button className="row" onClick={auth}>
-              Google로 기록 등록 · 게스트 연습 가능
+              로그인 후 기록 등록 · 게스트 연습 가능
             </button>
           ) : (
             !player && (
@@ -286,13 +286,31 @@ export function Season({
                     : "오늘 국가전 기록 등록 · 군량 300 받기"}
                 </button>
               )}
-              <div className="territory">
+              <div className="territory atlas">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d="M15 75L19 42 36 17 65 14 78 36 51 45 38 71 61 83 86 70 78 36 M15 75L38 71 19 42 51 45 36 17 M65 14L51 45 61 83 M51 45L86 70"
+                    stroke="#efc880"
+                    strokeWidth=".5"
+                    strokeDasharray="1 1"
+                    fill="none"
+                  />
+                </svg>
                 {cities.map((name, i) => (
                   <button
                     key={i}
                     onClick={() => target(i)}
                     className={city === i ? "marked" : ""}
-                    style={{ color: hue[w.owners[i]] || "#fff" }}
+                    aria-pressed={city === i}
+                    style={{
+                      left: [15, 36, 65, 19, 51, 78, 38, 61, 86][i] + "%",
+                      top: [75, 17, 14, 42, 45, 36, 71, 83, 70][i] + "%",
+                      color: hue[w.owners[i]] || "#fff",
+                    }}
                   >
                     {name}
                     <small>{camp[w.owners[i]] || "중립"}</small>

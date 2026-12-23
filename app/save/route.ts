@@ -54,7 +54,7 @@ function migrate(input: Partial<Save> | null, now: number) {
     s.fort.seed =
       (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646) + 1;
   }
-  s.log = ["여행자 계정에 정착했어요."];
+  s.log = ["군주 계정에 전투 기록을 저장했습니다."];
   return s;
 }
 export async function POST(req: Request) {
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     } = await db.auth.getUser(token);
     if (error || !user) return respond({}, 401);
     const raw = await req.text();
-    if (raw.length > 59000) return respond({}, 413);
+    if (raw.length > 3000000) return respond({}, 413);
     const { version, actions, guest } = JSON.parse(raw) as {
       version: number;
       actions: Command[];
@@ -112,7 +112,17 @@ export async function POST(req: Request) {
         });
     } else {
       if (version !== 0 || actions.length) return respond({}, 409);
-      save = migrate(guest, now);
+      try {
+        save = migrate(guest, now);
+      } catch {
+        return respond({ error: "invalid save" }, 422);
+      }
+      if (
+        guest?.fort?.reform &&
+        (save.fort.cleared < guest.fort.cleared ||
+          guest.fort.owned?.some((v, i) => v > save.fort.owned[i]))
+      )
+        return respond({ error: "incomplete save" }, 422);
       enlist(save.fort);
       benefit(save.fort, now);
     }
