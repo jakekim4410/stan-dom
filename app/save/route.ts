@@ -1,7 +1,9 @@
 import { enlist } from "../march";
 import { normalize } from "../siege";
 import { restoreFort, benefit } from "../progress";
-import { prize } from "../league/store";
+import { deliver, offerFor } from "../product";
+import { POST as checkPurchase } from "../shop/route";
+import { prize, participated } from "../league/store";
 import { today, weekOf } from "../heroes";
 import { createClient } from "@supabase/supabase-js";
 import { apply, type Command } from "../engine";
@@ -124,7 +126,32 @@ export async function POST(req: Request) {
     }
     for (const a of actions) {
       if (!Array.isArray(a)) return respond({}, 400);
-      if (a[0] === "reward") {
+      if (a[0] === "entitlement") {
+        const product = a[2] ?? "";
+        if (!offerFor(product) || save.fort.paid.includes(product)) continue;
+        const response = await checkPurchase(
+          new Request(new URL("/shop", req.url), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: new URL(req.url).origin,
+              authorization: "Bearer " + token,
+            },
+            body: JSON.stringify({
+              action: a[1] === 1 ? "google" : "status",
+              product,
+            }),
+          }),
+        );
+        if (!response.ok) return respond({}, 503);
+        if ((await response.json()).owned) deliver(save.fort, product, now);
+      } else if (a[0] === "warFood") {
+        const d = today(now);
+        if (save.fort.warPaid !== d && (await participated(db, d, user.id))) {
+          save.fort.coins += 300;
+          save.fort.warPaid = d;
+        }
+      } else if (a[0] === "reward") {
         const d = today(now),
           w = weekOf(d),
           raid = a[1] === 1,

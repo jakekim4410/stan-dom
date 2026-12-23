@@ -1,6 +1,6 @@
 import { googlePlay } from "./play";
 import { createClient } from "@supabase/supabase-js";
-import { palace } from "../product";
+import { palace, offerFor } from "../product";
 export const preferredRegion = "icn1";
 const reply = (body: object, status = 200) =>
   Response.json(body, {
@@ -53,15 +53,24 @@ export async function POST(req: Request) {
     if (!user || error) return reply({}, 401);
     const raw = await req.text();
     if (raw.length > 1200) return reply({}, 413);
-    const { action, paymentKey, orderId, amount, receipt } = JSON.parse(raw);
+    const {
+      action,
+      paymentKey,
+      orderId,
+      amount,
+      receipt,
+      product = "palace",
+    } = JSON.parse(raw);
+    const item = product === "palace" ? palace : offerFor(product);
+    if (!item) return reply({}, 400);
     if (action === "google")
-      return reply(await googlePlay(db, user.id, receipt));
+      return reply(await googlePlay(db, user.id, receipt, product));
     if (!config) return reply({ mode: "off" }, 503);
     if (!["status", "prepare", "confirm"].includes(action))
       return reply({}, 400);
     const store = db.storage.from("harbor-saves-v2");
     const dir = "shop-" + config.mode + "-" + user.id,
-      file = dir + "/palace.json";
+      file = dir + "/" + product + ".json";
     const listed = await store.list(dir);
     if (listed.error) throw listed.error;
     let order: { id: string; customer: string; price: number };
@@ -82,13 +91,13 @@ export async function POST(req: Request) {
       p.balanceAmount === order.price &&
       p.currency === "KRW" &&
       p.status === "DONE";
-    if (!listed.data.some((v) => v.name === "palace.json")) {
+    if (!listed.data.some((v) => v.name === product + ".json")) {
       if (action !== "prepare")
         return reply({ owned: false }, action === "confirm" ? 409 : 200);
       order = {
-        id: "palace_" + crypto.randomUUID(),
+        id: product + "_" + crypto.randomUUID(),
         customer: crypto.randomUUID(),
-        price: palace.price,
+        price: item.price,
       };
       const written = await store.upload(file, JSON.stringify(order), {
         contentType: "application/json",
@@ -100,6 +109,8 @@ export async function POST(req: Request) {
       const stored = await store.download(file);
       if (!stored.data) throw Error();
       order = JSON.parse(await stored.data.text());
+      if (order.price !== item.price || !order.id.startsWith(product + "_"))
+        return reply({}, 409);
       if (
         action === "confirm" &&
         (order.id !== orderId ||

@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useEffectEvent } from "react";
 import { client } from "./cloud";
-import { palace } from "./product";
+import type { Fort } from "./siege";
+import type { Command } from "./engine";
+import { palace, offers, offerFor } from "./product";
 type Bridge = Window & {
   ReactNativeWebView?: { postMessage: (s: string) => void };
   STAN_PLAY_BILLING?: boolean;
 };
-function send(action: string, account: string) {
+function send(action: string, account: string, product = "palace") {
   (window as Bridge).ReactNativeWebView?.postMessage(
-    JSON.stringify({ type: "PLAY_BILLING", action, account }),
+    JSON.stringify({ type: "PLAY_BILLING", action, account, product }),
   );
 }
 type Order = {
@@ -35,7 +37,15 @@ async function order(body: object): Promise<Order> {
   if (!r.ok) throw Error();
   return r.json();
 }
-export function useBoutique(member: boolean, loaded: boolean) {
+export function useBoutique(
+  member: boolean,
+  loaded: boolean,
+  change: (a: Command) => void,
+) {
+  const syncGrant = useEffectEvent((product: string, google: boolean) =>
+    change(["entitlement", google ? 1 : 0, product]),
+  );
+  const [prices, setPrices] = useState<Record<string, string>>({});
   const [native, setNative] = useState(false),
     [price, quote] = useState(""),
     [account, identify] = useState(""),
@@ -63,9 +73,12 @@ export function useBoutique(member: boolean, loaded: boolean) {
           const verified = await order({
             action: "google",
             receipt: d.receipt,
+            product: d.product || "palace",
           });
           if (!live) return;
-          playGrant(!!verified.owned);
+          if (offerFor(d.product)) {
+            if (verified.owned) syncGrant(d.product, true);
+          } else playGrant(!!verified.owned);
           note(
             verified.owned
               ? "Google Play 구매 확인 완료"
@@ -78,6 +91,7 @@ export function useBoutique(member: boolean, loaded: boolean) {
       else if (d.pending) note("Google Play 결제 대기 중");
       else {
         quote(d.price || "");
+        setPrices(d.prices || {});
         if (d.restore) note("이 기기의 Google Play 계정에 구매 내역이 없어요.");
       }
       if (live) lock(false);
@@ -99,11 +113,13 @@ export function useBoutique(member: boolean, loaded: boolean) {
       if (google.owned) playGrant(true);
       if (config.mode === "off") return;
       const confirm = callback === "success";
+      const product = offerFor(q.get("item") || "")?.id || "palace";
       if (callback === "fail") note("결제가 취소되었거나 승인되지 않았습니다.");
       const result = await order(
         confirm
           ? {
               action: "confirm",
+              product,
               paymentKey: q.get("paymentKey"),
               orderId: q.get("orderId"),
               amount: Number(q.get("amount")),
@@ -111,6 +127,14 @@ export function useBoutique(member: boolean, loaded: boolean) {
           : { action: "status" },
       );
       if (!live) return;
+      if (confirm && product !== "palace") {
+        if (result.owned) {
+          syncGrant(product, false);
+          note("주문 확인 완료 · 계정에 지급 중입니다.");
+        }
+        history.replaceState(null, "", location.pathname);
+        return;
+      }
       grant(!!result.owned);
       if (confirm && result.owned) {
         equip(true);
@@ -128,37 +152,37 @@ export function useBoutique(member: boolean, loaded: boolean) {
       window.removeEventListener("playBilling", handle);
     };
   }, [member, loaded]);
-  async function buy() {
+  async function buy(product = "palace") {
+    const item = offerFor(product) ?? palace;
     if (busy || !member) return;
     if (native) {
-      if (account && price) {
+      if (account && (product === "palace" ? price : prices[product])) {
         lock(true);
-        send("buy", account);
+        send("buy", account, product);
       }
       return;
     }
     if (mode === "off" || (window as Bridge).ReactNativeWebView) return;
     lock(true);
     try {
-      const info = await order({ action: "prepare" });
+      const info = await order({ action: "prepare", product });
       if (info.owned) {
-        grant(true);
+        if (product === "palace") grant(true);
+        else change(["entitlement", 0, product]);
         return;
       }
-      if (info.price !== palace.price) throw Error();
+      if (info.price !== item.price) throw Error();
       const { loadTossPayments } =
         await import("@tosspayments/tosspayments-sdk");
       const sdk = await loadTossPayments(info.clientKey);
-      await sdk
-        .payment({ customerKey: info.customerKey })
-        .requestPayment({
-          method: "CARD",
-          orderId: info.orderId,
-          orderName: palace.name,
-          amount: { currency: "KRW", value: info.price },
-          successUrl: location.origin + "/?palace=success",
-          failUrl: location.origin + "/?palace=fail",
-        });
+      await sdk.payment({ customerKey: info.customerKey }).requestPayment({
+        method: "CARD",
+        orderId: info.orderId,
+        orderName: item.name,
+        amount: { currency: "KRW", value: info.price },
+        successUrl: location.origin + "/?palace=success&item=" + product,
+        failUrl: location.origin + "/?palace=fail",
+      });
     } catch {
       note("결제창을 닫았거나 주문을 시작할 수 없습니다.");
     } finally {
@@ -172,6 +196,7 @@ export function useBoutique(member: boolean, loaded: boolean) {
   }
   return {
     mode,
+    prices,
     native,
     price,
     account,
@@ -185,11 +210,17 @@ export function useBoutique(member: boolean, loaded: boolean) {
   };
 }
 export function Boutique({
+  f,
+  change,
+  now,
   shop,
   member,
   account,
   allow,
 }: {
+  f: Fort;
+  now: number;
+  change: (a: Command) => void;
   shop: ReturnType<typeof useBoutique>;
   member: boolean;
   account: () => void;
@@ -197,6 +228,71 @@ export function Boutique({
 }) {
   return (
     <div className="storefront">
+      <h2>보급과 외형</h2>
+      <p>
+        계정당 상품별 1회 · 경쟁전 능력치와 승패에는 영향을 주지 않습니다. 기간
+        상품은 첫 지급부터 30일입니다.
+      </p>
+      {offers.map((item) => {
+        const owned = f.paid.includes(item.id),
+          available = shop.native
+            ? !!shop.prices[item.id] && !!shop.account
+            : shop.mode !== "off";
+        const until =
+          item.id === "season"
+            ? f.seasonUntil
+            : item.id === "supply"
+              ? f.supplyUntil
+              : 0;
+        const skin =
+          item.id === "legend_skin" ? 1 : item.id === "war_god" ? 2 : 0;
+        return (
+          <div className="depot" key={item.id}>
+            <strong>{item.name}</strong>
+            <p>{item.info}</p>
+            {owned ? (
+              skin ? (
+                <button
+                  className="row"
+                  onClick={() =>
+                    change(["costume", f.costume === skin ? 0 : skin])
+                  }
+                >
+                  {f.costume === skin ? "착용 해제" : "착용"}
+                </button>
+              ) : (
+                <small>
+                  {until
+                    ? until > now
+                      ? Math.ceil((until - now) / 86400000) + "일 남음"
+                      : "이용 종료"
+                    : "지급 완료"}
+                </small>
+              )
+            ) : (
+              <button
+                className="row"
+                disabled={!available || shop.busy || (member && !allow)}
+                onClick={() => (member ? shop.buy(item.id) : account())}
+              >
+                {!available
+                  ? "판매 준비 중"
+                  : !member
+                    ? "로그인 후 구매"
+                    : shop.native
+                      ? "Google Play"
+                      : shop.mode === "test"
+                        ? "테스트 결제"
+                        : "카드 결제"}
+                <b>
+                  {(shop.native && shop.prices[item.id]) ||
+                    item.price.toLocaleString("ko-KR") + "원"}
+                </b>
+              </button>
+            )}
+          </div>
+        );
+      })}
       <div className="palaceView">
         <strong>金龍　금룡야연</strong>
       </div>
@@ -221,7 +317,7 @@ export function Boutique({
             <button
               className="primary"
               disabled={shop.busy || !allow}
-              onClick={shop.buy}
+              onClick={() => shop.buy()}
             >
               {shop.busy ? "구매 확인 중…" : "Google Play · " + shop.price}
             </button>
@@ -246,7 +342,7 @@ export function Boutique({
         <button
           className="primary"
           disabled={shop.busy || !allow}
-          onClick={shop.buy}
+          onClick={() => shop.buy()}
         >
           {!allow
             ? "저장 완료 후 구매 가능"

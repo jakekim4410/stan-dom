@@ -61,6 +61,21 @@ export function defense(seed = 12345) {
     cleared: 0,
     army: false,
     expedition: false,
+    reform: false,
+    campAt: 0,
+    patrolAt: 0,
+    missionDay: -1,
+    sorties: 0,
+    dailyPaid: false,
+    sweepDay: -1,
+
+    warPaid: -1,
+    paid: [] as string[],
+    supplyUntil: 0,
+    seasonUntil: 0,
+    seasonPaid: 0,
+    formations: [] as number[][],
+    costume: 0,
     lessons: [] as number[],
     learned: [] as number[],
     gear: Array<number>(60).fill(0),
@@ -147,6 +162,8 @@ export function bonds(f: Fort) {
     fire: f.towers.includes(11) && f.towers.includes(12),
   };
 }
+export const rankOf = (copies: number) =>
+  [2, 4, 7, 11, 16].filter((n) => copies >= n).length;
 export function stats(v: number, f: Fort) {
   const id = Math.max(0, v - 1),
     kind = side(id),
@@ -155,7 +172,19 @@ export function stats(v: number, f: Fort) {
     group = bonds(f),
     num = group.count[kind];
   const mult =
-    (num >= 3 ? 2 : num >= 2 ? 1.4 : 1) *
+    (f.reform
+      ? num >= 6
+        ? 1.35
+        : num >= 3
+          ? 1.2
+          : num === 2
+            ? 1.1
+            : 1
+      : num >= 3
+        ? 2
+        : num >= 2
+          ? 1.4
+          : 1) *
     (tier(id) === 0 &&
     ((f.legacy && group.common === 3) ||
       (group.linked[0] && [0, 4, 8].includes(id)))
@@ -170,11 +199,13 @@ export function stats(v: number, f: Fort) {
   const damage = Math.round(
     [8, 10, 17][kind] *
       [1, 1.25, 1.65, 2.15, 3.2][tier(id)] *
-      Math.pow(1.36, lv - 1) *
+      (f.reform ? 1 + 0.1 * (lv - 1) : Math.pow(1.36, lv - 1)) *
       (1 + 0.25 * b[0]) *
       mult *
-      (1 + f.reinforce * 0.25) *
-      (1 + Math.max(0, f.owned[id] - 1) * 0.45),
+      (f.reform ? 1 : 1 + f.reinforce * 0.25) *
+      (f.reform
+        ? 1 + rankOf(f.owned[id]) * 0.15
+        : 1 + Math.max(0, f.owned[id] - 1) * 0.45),
   );
   return {
     kind,

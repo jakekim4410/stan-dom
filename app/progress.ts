@@ -1,4 +1,5 @@
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
+import { logistics, mission } from "./logistics";
 import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist } from "./march";
@@ -10,6 +11,7 @@ export function upgrade(old: Fort) {
   enlist(f);
   if (!f.history.some((a) => a.startsWith("expedition:")))
     f.history.push("expedition:0:");
+  if (!f.history.includes("command:0:")) f.history.push("command:0:");
   return f;
 }
 export function benefit(f: Fort, now: number) {
@@ -27,10 +29,18 @@ export function perkAction(
   now: number,
 ) {
   const day = today(now);
+  if (logistics(f, name, i, now)) {
+    f.history.push([name, i, now].join(":"));
+    return true;
+  }
   if (name === "learn" && ready(f, i) && points(f) > 0) f.learned.push(i);
   else if (name === "refund" && f.learned.length) f.learned = [];
   else if (name === "march") {
     if (!complete(f, i, path)) return false;
+    if (f.stage === i + 1) {
+      if (!f.campAt && !f.patrolAt) f.campAt = now;
+      mission(f, now);
+    }
   } else if (
     name === "gear" &&
     i < 60 &&
@@ -82,6 +92,19 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      paid: f.paid,
+      seasonUntil: f.seasonUntil,
+      seasonPaid: f.seasonPaid,
+      supplyUntil: f.supplyUntil,
+      costume: f.costume,
+      formations: f.formations,
+      campAt: f.campAt,
+      patrolAt: f.patrolAt,
+      sweepDay: f.sweepDay,
+      warPaid: f.warPaid,
+      missionDay: f.missionDay,
+      dailyPaid: f.dailyPaid,
+      sorties: f.sorties,
       owned: f.owned,
       levels: f.levels,
       gear: f.gear,
@@ -128,7 +151,7 @@ export function perkAction(
     f.merchant = f.wave;
     invite(f, pools[2][(f.seed + i) % pools[2].length]);
   } else return false;
-  f.history.push([name === "march" ? "advance" : name, i, path].join(":"));
+  f.history.push([name === "march" ? "sortie" : name, i, path, now].join(":"));
   return true;
 }
 function invite(f: Fort, i: number) {
@@ -145,7 +168,7 @@ export function restoreFort(input: Fort, now: number) {
   const login = new Set<number>();
   for (const entry of input.history.slice(0, 1800)) {
     if (typeof entry !== "string" || entry.length > 360) break;
-    const [name, id, arg] = entry.split(":");
+    const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined) break;
     if (name === "update" && f.expedition) continue;
     if (name === "update") {
@@ -156,7 +179,42 @@ export function restoreFort(input: Fort, now: number) {
     }
     if (name === "expedition") {
       f.legacy = false;
-      f = upgrade(f);
+      if (!f.expedition) {
+        f = upgrade(f);
+        f.reform = false;
+      }
+      continue;
+    }
+    if (name === "command" && f.expedition) {
+      f.reform = true;
+      continue;
+    }
+    if (name === "advance" && f.expedition && !f.reform) {
+      complete(f, +id, arg);
+      continue;
+    }
+    if (name === "sortie" && f.reform && +stamp > 0 && +stamp <= now + 60000) {
+      perkAction(f, "march", +id, arg, Math.min(now, +stamp));
+      continue;
+    }
+    if (
+      [
+        "idle",
+        "patrol",
+        "collect",
+        "return",
+        "mission",
+        "formation",
+        "deploy",
+      ].includes(name)
+    ) {
+      if (
+        f.reform &&
+        +arg > 0 &&
+        +arg <= now + 60000 &&
+        +arg >= Math.max(f.campAt, f.patrolAt)
+      )
+        logistics(f, name, +id, Math.min(now, +arg));
       continue;
     }
     if (name === "guard" && !f.expedition) {
@@ -189,13 +247,7 @@ export function restoreFort(input: Fort, now: number) {
       continue;
     }
     if (!defend(f, name, +id, arg))
-      perkAction(
-        f,
-        name === "advance" ? "march" : name,
-        +id,
-        arg,
-        name === "daily" ? +id * 86400000 : now,
-      );
+      perkAction(f, name, +id, arg, name === "daily" ? +id * 86400000 : now);
   }
   f.legacy = false;
   enlist(f);

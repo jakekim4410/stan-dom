@@ -188,6 +188,25 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
       c.shadowColor = move.color;
       c.shadowBlur = 13;
     }
+    if (g.costume && live) {
+      c.shadowColor = g.costume === 1 ? "#84eaff" : "#ff803a";
+      c.shadowBlur = u.skill ? 25 : 10;
+      if (!u.flash)
+        c.filter =
+          g.costume === 1
+            ? "saturate(.45) brightness(1.3) hue-rotate(165deg)"
+            : "sepia(.55) saturate(1.8)";
+      if (g.costume === 2 && u.skill)
+        for (let j = 0; j < 10; j++)
+          disc(
+            c,
+            "#ffc660",
+            Math.cos(t * 0.27 + j) * 58,
+            -(j * 13 + t * 4) % 110,
+            2,
+            5,
+          );
+    }
     actor(c, u.id, pose, scale);
   }
   c.restore();
@@ -276,6 +295,18 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     c.fillStyle = i % 2 ? "#ffdc6b" : "#ff892d";
     c.fillRect((i * 237 + t * 2) % 960, 465 - ((t * 1.6 + i * 53) % 295), 3, 2);
   }
+  if (g.costume === 2 && !low)
+    for (const z of g.foes)
+      if (z.dead)
+        for (let j = 0; j < 12; j++)
+          disc(
+            c,
+            "#ffbb53",
+            z.x + Math.cos(j * 3) * 3 * (16 - z.dead),
+            z.y - 20 - (16 - z.dead) * ((j % 5) + 3),
+            2,
+            5,
+          );
   if (g.warning > 0) {
     c.fillStyle = "#ff39274c";
     c.fillRect(10, 205, 740, 250);

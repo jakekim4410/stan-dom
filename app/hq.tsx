@@ -4,7 +4,7 @@ import { previewMove } from "./paint";
 import { unit, chapter, chapters, years } from "./march";
 import { styles } from "./moves";
 import { grade, links, side, tier, crowns, starOf, pools } from "./heroes";
-import { names, han, camp, bonds, stats, type Fort } from "./siege";
+import { names, han, camp, bonds, stats, rankOf, type Fort } from "./siege";
 import { Portrait } from "./portrait";
 import type { Command } from "./engine";
 function Exhibition({ id }: { id: number }) {
@@ -82,7 +82,7 @@ export function Roll({
                 : "자동 합성 ×" +
                   count +
                   " · 기본 공격력 +" +
-                  45 * (count - 1) +
+                  15 * rankOf(count) +
                   "%"}
             </p>
           </div>
@@ -314,7 +314,7 @@ export function HQ({
                 ][styles[detail].role]
               }
               <br />
-              {passive(detail)}
+              승급 {rankOf(owned)}/5 · {passive(detail)}
               <br />
               {explain(detail)}
               <br />
@@ -371,7 +371,9 @@ export function HQ({
         <p>
           일반 45% · 희귀 30% · 영웅 18% · 전설 6% · 신화 1%. 각 등급 내 확률은
           같아요. 9회 연속 전설 미만이면 다음은 전설 99%, 신화 1%입니다. 같은
-          장수는 자동 합성으로 기본 공격력이 장당 45% 증가합니다.
+          장수는 총 2·4·7·11·16장에 자동 승급합니다. 단계마다 기본 공격력 +15%,
+          3단계부터 궁극기 사용 시 기력 15 회복, 5단계는 생존 아군 체력 10%도
+          회복합니다.
         </p>
       </>
     );
@@ -518,8 +520,9 @@ export function HQ({
         성문 체력이 0이 되거나 60초가 지나면 패배합니다. 전사한 장수는 다음
         전투부터 다시 출전합니다. 전멸하면 즉시 패배합니다. 각 장 최종 보스와
         싸울 때 제갈량만 살아 있다면 기력 100을 써서 칠성등으로 마지막 전사자 한
-        명을 체력 30%로 한 번만 살릴 수 있습니다. 패배할 때마다 해당 전투의
-        지원군 보너스가 생깁니다.
+        명을 체력 30%로 한 번만 살릴 수 있습니다. 첫 패배에는 훈련 점수 1점을
+        받습니다. 낙뢰 예고에 사수하거나 시전을 끊으면 적장에게 4초간 추가
+        피해를 줍니다.
       </p>
       <p>
         적 궁병은 두 번 쏜 뒤 전진합니다. 근접 장수는 화살 피해를 65% 막고 다음

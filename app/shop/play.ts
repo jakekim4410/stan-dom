@@ -13,11 +13,11 @@ type Receipt = {
   productId?: string;
   quantity?: number;
 };
-export function matches(data: Receipt, user: string) {
+export function matches(data: Receipt, user: string, expected = sku) {
   return (
     data.obfuscatedExternalAccountId === accountFor(user) &&
     data.purchaseState === 0 &&
-    (!data.productId || data.productId === sku) &&
+    (!data.productId || data.productId === expected) &&
     (data.quantity ?? 1) === 1
   );
 }
@@ -25,7 +25,9 @@ export async function googlePlay(
   db: SupabaseClient,
   user: string,
   receipt?: string,
+  product = "palace",
 ) {
+  const selected = product === "palace" ? sku : "standom_" + product;
   const key = process.env.PLAY_SERVICE_ACCOUNT;
   if (!key) return { available: false, owned: false };
   const credentials = JSON.parse(key);
@@ -36,13 +38,13 @@ export async function googlePlay(
   });
   const store = db.storage.from("harbor-saves-v2");
   const dir = "play-" + user,
-    file = dir + "/palace.json";
+    file = dir + "/" + product + ".json";
   const result = { available: true, account: accountFor(user), owned: false };
   let token = receipt;
   if (!receipt) {
     const list = await store.list(dir);
     if (list.error) throw list.error;
-    if (!list.data.some((x) => x.name === "palace.json")) return result;
+    if (!list.data.some((x) => x.name === product + ".json")) return result;
     const stored = await store.download(file);
     if (!stored.data) throw Error();
     token = JSON.parse(await stored.data.text()).token;
@@ -58,7 +60,7 @@ export async function googlePlay(
     throw Error();
   const url =
     "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.standom.app/purchases/products/" +
-    sku +
+    selected +
     "/tokens/" +
     encodeURIComponent(token);
   const checked = await jwt.request<Receipt>({
@@ -68,7 +70,7 @@ export async function googlePlay(
   });
   if (checked.status === 404 || checked.status === 410) return result;
   if (checked.status !== 200) throw Error();
-  if (!matches(checked.data, user)) return result;
+  if (!matches(checked.data, user, selected)) return result;
   if (receipt) {
     const write = await store.upload(file, JSON.stringify({ token }), {
       contentType: "application/json",

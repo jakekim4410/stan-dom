@@ -1,4 +1,4 @@
-import { bonds, stats, type Fort } from "./siege";
+import { bonds, stats, rankOf, type Fort } from "./siege";
 import { attributes, signature } from "./doctrine";
 import { bossOf, pools } from "./heroes";
 export const six = [24, 3, 2, 25, 22, 27];
@@ -111,13 +111,14 @@ export function chapter(n: number) {
           ? "장보"
           : !c && j === 7
             ? "장량"
-            : j === 4
+            : j === 4 || j === 7
               ? "부장"
               : "",
     story: c ? terrain[c].join(" · ") : tactics[j],
   };
 }
 export function enlist(f: Fort) {
+  f.reform = true;
   if (f.expedition) return;
   f.expedition = true;
   // Keep earned ranks, remapping the old 4x4 grid into contiguous attribute levels.
@@ -135,7 +136,7 @@ export function enlist(f: Fort) {
   f.coins = 20;
   recruit(f, 1);
 }
-function recruit(f: Fort, grade: number) {
+export function recruit(f: Fort, grade: number) {
   const all = pools[grade],
     available = all.filter((n) => !f.owned[n]);
   const list = available.length ? available : all;
@@ -216,6 +217,13 @@ export const spots = [
   [227, 438],
   [111, 326],
 ];
+export function encounter(w: number) {
+  return w % 10 === 0
+    ? "결전"
+    : [5, 8].includes(w % 10)
+      ? "전술전"
+      : "자유전투";
+}
 export function begin(f: Fort) {
   const w = f.mode === "normal" ? f.stage : f.wave,
     stage = chapter(w),
@@ -243,7 +251,9 @@ export function begin(f: Fort) {
       ? w % 3 === 0
         ? "황건 대장"
         : ""
-      : stage.boss;
+      : !f.reform && w > 10 && stage.j === 7
+        ? ""
+        : stage.boss;
   const foes = Array.from({ length: count }, (_, i) => {
     const k =
       boss && i === count - 1
@@ -266,7 +276,26 @@ export function begin(f: Fort) {
             ? [0, 16, 31, 48, 74, 103, 146, 200, 249, 310, 384][
                 Math.min(10, w)
               ] *
-              1.036 ** Math.min(160, Math.max(0, w - 10))
+              (f.reform
+                ? w < 10
+                  ? w === 5
+                    ? 1.09
+                    : w === 8
+                      ? 0.98
+                      : w === 9
+                        ? 0.75
+                        : w >= 6
+                          ? 0.87
+                          : 1
+                  : w === 10
+                    ? 0.77
+                    : (0.58 + 0.035 * (w - 10) + 0.00041 * (w - 10) ** 2) *
+                      (w % 10 === 0
+                        ? 1.22 + Math.min(2.6, Math.max(0, w - 30) * 0.025)
+                        : w % 10 === 5 || w % 10 === 8
+                          ? 1 + Math.min(1.35, Math.max(0, w - 20) * 0.013)
+                          : 0.75)
+                : 1.036 ** Math.min(160, Math.max(0, w - 10)))
             : 46 * 1.18 ** (w - 1)) *
             (k === 5 ? (w === 10 ? 9 : 7) : k === 3 ? 1.7 : k === 1 ? 0.72 : 1),
         );
@@ -314,8 +343,15 @@ export function begin(f: Fort) {
     group,
     attrs: f.towers.map((v) => ({
       ...stats(v, f),
+      rank: f.reform && v ? rankOf(f.owned[v - 1]) : 0,
+      reach: f.reform && v ? f.gear[v - 1] * 4 : 0,
       ...attributes(f, Math.max(0, v - 1)),
     })),
+    costume: f.mode === "normal" ? f.costume : 0,
+    modern: f.reform && f.mode === "normal",
+    counter: 0,
+    ordersUsed: 0,
+    blocked: 0,
     order: 0,
     orderUntil: 0,
     nextOrder: 0,
@@ -401,7 +437,12 @@ function hit(
 ) {
   if (b.hp <= 0) return;
   const crit = !a.enemy && (g.tick * 13 + a.i * 7 + b.i) % 7 === 0;
-  if (b.enemy && b.k === 5 && g.campaign && b.wind > 0) value *= 0.4;
+  if (b.enemy && b.k === 5 && g.campaign && b.wind > 0)
+    value *= g.modern ? 0.25 : 0.4;
+  if (g.modern && b.enemy && b.k === 5) {
+    if (g.counter > 0) value *= 2.2;
+    else if (g.w > 10 && g.limit > 900) value *= g.w >= 60 ? 0.68 : 0.88;
+  }
   if (!b.enemy) {
     value *= g.region === 12 && a.k === 2 ? 2 : g.region === 15 ? 1.3 : 1;
     value *=
@@ -502,6 +543,19 @@ export function decodeEvent(n: number): [number, number] {
     return [Math.floor((n - 33000) / 40), 20 + ((n - 33000) % 40)];
   return [Math.floor((n % 20000) / 10), Math.floor(n / 20000) * 10 + (n % 10)];
 }
+export function automatic(g: Match) {
+  if (boonReady(g)) return 11;
+  if (g.cool || g.warning || g.tick < 38 || !g.foes.some(alive)) return -1;
+  const prev = g.events
+    .map(decodeEvent)
+    .reverse()
+    .find(([, i]) => i <= 6);
+  if (prev && g.tick - prev[0] < (g.boss ? 190 : 116)) return -1;
+  const u = g.heroes
+    .filter((u) => alive(u) && u.energy >= 100)
+    .sort((a, b) => g.attrs[b.i].attack - g.attrs[a.i].attack)[0];
+  return u?.i ?? -1;
+}
 export function boonReady(g: Match) {
   return (
     !g.end &&
@@ -517,6 +571,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
   if (g.events.length >= 50) skill = -1;
   const rescue = skill === 7 ? lanternTarget(g) : undefined;
   g.tick++;
+  if (g.counter > 0) g.counter--;
   g.lantern = Math.max(0, g.lantern - 1);
   g.shake *= 0.69;
   g.cool = Math.max(0, g.cool - 1);
@@ -550,6 +605,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.tick >= g.nextOrder &&
     enemies.length
   ) {
+    g.ordersUsed++;
     g.order = marked ? 10 : skill;
     g.orderUntil = g.tick + 80;
     g.nextOrder = g.tick + 180;
@@ -627,7 +683,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.events.push(g.tick * 10 + skill);
     g.caster = k;
     g.banner = 22;
-    g.cool = 24;
+    g.cool = g.modern && g.boss ? 92 : 24;
     g.casterId = a.id;
     a.facing = 1;
     g.origin = a.i;
@@ -646,6 +702,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.freeze = 2;
     const effects = signature(a.id),
       has = (effect: string) => effects.includes(effect);
+    if (g.attrs[a.i].rank >= 3) a.energy = Math.min(100, a.energy + 15);
+    if (g.attrs[a.i].rank >= 5)
+      for (const ally of team)
+        ally.hp = Math.min(ally.max, ally.hp + Math.round(ally.max * 0.1));
     if (has("속")) a.slow = 0;
     if (has("방")) a.block = 1;
     if (has("기")) a.energy = Math.min(100, a.energy + 15);
@@ -680,6 +740,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
         (has("배") && a.hp <= a.max * 0.5 ? 1.5 : 1);
 
       if (k === 2 || k === 5 || combo) {
+        if (g.modern && e.k === 5 && e.wind) {
+          g.blocked++;
+          g.counter = 85;
+        }
         e.stun = has("봉") ? 64 : 44;
         e.wind = 0;
         g.warning = 0;
@@ -750,8 +814,8 @@ export function advance(f: Fort, g: Match, skill = -1) {
             : 375
           : 83
       : ranged
-        ? 625 + f.buff[1] * 25
-        : 96 + f.buff[1] * 3;
+        ? 625 + f.buff[1] * 25 + g.attrs[u.i].reach
+        : 96 + f.buff[1] * 3 + g.attrs[u.i].reach;
     const inReach = (v: Unit) =>
       alive(v) &&
       (ranged && !press
@@ -815,10 +879,28 @@ export function advance(f: Fort, g: Match, skill = -1) {
             : k === 3
               ? 1.4
               : 1);
+        if (g.modern && boss && g.order === 9) {
+          g.blocked++;
+          g.counter = 85;
+        }
         if (ranged) u.volleys++;
         for (const h of boss ? team : [v]) {
           if (!alive(h)) continue;
-          if (ranged) queue(u, h, boss ? 5 : 4, value, boss ? 2 : 1);
+          if (ranged)
+            queue(
+              u,
+              h,
+              boss ? 5 : 4,
+              value *
+                (g.modern && boss
+                  ? g.order === 9
+                    ? 0.48
+                    : g.w > 10
+                      ? 1.28 + Math.min(1.8, Math.max(0, g.w - 40) * 0.017)
+                      : 1
+                  : 1),
+              boss ? 2 : 1,
+            );
           else {
             fx(g, 1, u, h, 6, 1);
             hit(g, u, h, value, 2);
@@ -880,11 +962,17 @@ export function advance(f: Fort, g: Match, skill = -1) {
     if (target) {
       if (!u.enemy) u.assist = -1;
       if (!u.slow) {
-        u.wind = boss ? 29 : u.enemy ? 8 : [6, 9, 6, 4, 8, 10][k];
+        u.wind = boss
+          ? g.modern
+            ? 44
+            : 29
+          : u.enemy
+            ? 8
+            : [6, 9, 6, 4, 8, 10][k];
         u.motion = u.wind;
         u.facing = target.x < u.x ? -1 : 1;
         u.target = target.i;
-        if (boss) g.warning = 29;
+        if (boss) g.warning = u.wind;
       }
       continue;
     }
@@ -970,7 +1058,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
       !routed && (g.raid || (g.life > 0 && g.foes.every((e) => e.hp <= 0)));
     g.score = g.won
       ? Math.floor(
-          (15 +
+          ((g.modern && g.w % 10 === 0 ? 435 : 15) +
             g.kills * 2 +
             g.loot +
             (g.boss ? 50 : 0) +
@@ -996,19 +1084,20 @@ export function replayMatch(f: Fort, log: string) {
 }
 export function complete(f: Fort, index: number, log: string) {
   if (index !== f.stage || f.choice || !f.army) return false;
+  const first = index > f.cleared;
   const g = replayMatch(f, log);
   if (!g) return false;
   if (!g.won) {
     if (!f.lessons.includes(index) && f.lessons.length < 160)
       f.lessons.push(index);
-    f.reinforce = Math.min(3, f.reinforce + 1);
+    f.reinforce = f.reform ? 0 : Math.min(3, f.reinforce + 1);
     return true;
   }
   if (index > f.cleared && recruitGrade(index)) recruit(f, recruitGrade(index));
-  f.coins += g.score;
+  f.coins += f.reform && index <= f.cleared ? 0 : g.score;
   f.peak = Math.max(f.peak, index);
   f.reinforce = 0;
-  f.wave++;
+  if (!f.reform || index > f.cleared) f.wave++;
   f.cleared = Math.max(f.cleared, index);
   f.treasure ||= !!g.loot;
   if (index <= 160)
@@ -1016,7 +1105,7 @@ export function complete(f: Fort, index: number, log: string) {
       f.stars[index - 1],
       g.life === 100 ? 3 : g.life > 50 ? 2 : 1,
     );
-  f.choice = index % 3 === 0 || index % 10 === 0;
+  f.choice = (!f.reform || first) && (index % 3 === 0 || index % 10 === 0);
   f.stage++;
   return true;
 }

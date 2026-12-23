@@ -75,6 +75,16 @@ export async function write(
   }
   throw Error("busy");
 }
+export async function participated(
+  db: SupabaseClient,
+  day: number,
+  user: string,
+) {
+  const { board } = await read(db, weekOf(day));
+  return board.records.some(
+    (r) => r.day === day && r.mode >= 2 && r.id === playerKey(user),
+  );
+}
 export async function prize(
   db: SupabaseClient,
   day: number,

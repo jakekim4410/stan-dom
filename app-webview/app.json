@@ -2,8 +2,8 @@
   "expo": {
     "name": "STAN.DOM",
     "slug": "stan-dom",
-    "version": "1.0.6",
-    "orientation": "portrait",
+    "version": "1.0.7",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,

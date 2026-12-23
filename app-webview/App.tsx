@@ -242,7 +242,7 @@ export default function App() {
             // JSON 기반 상태 메세지 파싱
             try {
               const data = JSON.parse(message);
-              if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,data.account);return;}
+              if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,data.account,data.product);return;}
               if (data.type === 'APP_STATE') {
                 setIsRoot(data.isRoot);
                 setIsAnyModalOpen(data.isAnyModalOpen);

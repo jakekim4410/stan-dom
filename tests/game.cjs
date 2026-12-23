@@ -371,6 +371,55 @@ async function send(body, token = "alice", route = POST) {
   assert.ok(!matches(proof, "bob"));
   assert.ok(!matches({ ...proof, purchaseState: 2 }, "alice"));
   assert.ok(!matches({ ...proof, productId: "other" }, "alice"));
+  const {
+      supply,
+      idleFood,
+      sweepFood,
+      capMinutes,
+    } = require("../app/logistics.ts"),
+    { deliver } = require("../app/product.ts");
+  const camp = upgrade(defense(88));
+  const dayStart = Math.floor(now / 86400000) * 86400000;
+  assert.equal(perkAction(camp, "patrol", 1, "", dayStart), false);
+  assert.ok(perkAction(camp, "march", 1, "", dayStart));
+  assert.equal(camp.cleared, 1);
+  assert.equal(idleFood(camp, dayStart + 36e6), 960);
+  const at = dayStart + 60000,
+    bal = camp.coins;
+  assert.ok(perkAction(camp, "patrol", 1, "", at));
+  assert.equal(camp.coins, bal + 2);
+  assert.equal(idleFood(camp, at + 60000), 0);
+  assert.equal(sweepFood(camp, at + 29999), 0);
+  assert.equal(sweepFood(camp, at + 30000), 30);
+  assert.equal(sweepFood(camp, at + 36000000), 990);
+  assert.ok(perkAction(camp, "collect", 0, "", at + 30000));
+  assert.ok(perkAction(camp, "return", 0, "", at + 60000));
+  assert.equal(camp.coins, bal + 62);
+  assert.ok(perkAction(camp, "mission", 0, "", at + 60001));
+  assert.equal(camp.coins, bal + 562);
+  assert.equal(perkAction(camp, "mission", 0, "", at + 60002), false);
+  assert.equal(restoreFort(camp, at + 66000).coins, camp.coins);
+  assert.equal(perkAction(camp, "entitlement", 0, "starter", now), false);
+  assert.ok(deliver(camp, "starter", now));
+  assert.equal(deliver(camp, "starter", now), false);
+  assert.equal(camp.coins, bal + 1762);
+  assert.ok(deliver(camp, "supply", now));
+  assert.equal(supply(camp, now), 45);
+  assert.equal(supply(camp, now + 30 * 86400000), 30);
+  assert.ok(deliver(camp, "lord", now));
+  assert.equal(capMinutes(camp), 960);
+  assert.ok(perkAction(camp, "formation", 4, "", now));
+  assert.ok(perkAction(camp, "deploy", 4, "", now));
+  const oldV3 = upgrade(defense(76));
+  oldV3.reform = false;
+  oldV3.history = ["expedition:0:", "advance:1:"];
+  assert.ok(require("../app/march.ts").complete(oldV3, 1, ""));
+  const recovered = restoreFort(upgrade(oldV3), now);
+  assert.equal(recovered.cleared, 1);
+  assert.deepEqual(recovered.owned, oldV3.owned);
+  console.log(
+    "PASS: rest and patrol exclusivity, daily cap, first-win migration, one-time delivery, expiry and formation",
+  );
   const shop = require("../app/shop/route.ts");
   process.env.TOSS_MODE = "test";
   process.env.TOSS_CLIENT_KEY = "test_ck_fixture";
@@ -403,6 +452,41 @@ async function send(body, token = "alice", route = POST) {
         })
       : Response.json({ code: "NOT_FOUND_PAYMENT" }, { status: 404 });
   assert.equal((await send(pay, "alice", shop.POST)).owned, true);
+  const startOrder = await send(
+    { action: "prepare", product: "starter" },
+    "alice",
+    shop.POST,
+  );
+  assert.equal(startOrder.price, 1100);
+  assert.equal(
+    (await send({ ...pay, product: "starter" }, "alice", shop.POST)).status,
+    400,
+  );
+  assert.equal(
+    (await send({ action: "prepare", product: "fake" }, "alice", shop.POST))
+      .status,
+    400,
+  );
+  global.fetch = async () =>
+    Response.json({
+      status: "DONE",
+      totalAmount: 1100,
+      balanceAmount: 1100,
+      orderId: startOrder.orderId,
+      currency: "KRW",
+    });
+  const rewardSave = await send(
+    {
+      version: 2,
+      actions: [
+        ["entitlement", 0, "starter"],
+        ["entitlement", 0, "starter"],
+      ],
+    },
+    "alice",
+  );
+  assert.deepEqual(rewardSave.save.fort.paid, ["starter"]);
+  assert.equal(rewardSave.save.fort.coins, restore.save.fort.coins + 1200);
   global.fetch = originalFetch;
   console.log(
     "PASS: melee vs archer, casualties, 60 gift selections, Google account binding and Toss mock checkout",

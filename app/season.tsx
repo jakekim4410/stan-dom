@@ -270,6 +270,22 @@ export function Season({
           {tab === 1 ? (
             <>
               <h3>천하통일 · 전장을 고르세요</h3>
+              {member && (
+                <button
+                  className="row"
+                  disabled={
+                    f.warPaid === day ||
+                    !board.records.some(
+                      (r) => r.day === day && r.mode >= 2 && r.id === me,
+                    )
+                  }
+                  onClick={() => change(["warFood", 0])}
+                >
+                  {f.warPaid === day
+                    ? "참전 보급 수령 완료"
+                    : "오늘 국가전 기록 등록 · 군량 300 받기"}
+                </button>
+              )}
               <div className="territory">
                 {cities.map((name, i) => (
                   <button

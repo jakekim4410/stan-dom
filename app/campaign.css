@@ -1586,3 +1586,76 @@ button.ritual:hover:enabled {
   outline: 2px solid #ffbb58;
   background: #ffbb581c;
 }
+
+.expControls {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.campaign .expControls button,
+.campaign .autoMode,
+.depot {
+  padding: 10px;
+  border-radius: 9px;
+  background: #161425;
+  border: 1px solid #584860;
+}
+.campaign .expControls button {
+  padding: 9px 4px;
+  flex: 1;
+  font-size: 11px;
+  white-space: nowrap;
+  min-height: 38px;
+}
+.expControls button[aria-pressed="true"],
+.autoMode[aria-pressed="true"] {
+  color: #8df1c0 !important;
+  border-color: #72d7b0 !important;
+}
+.depot {
+  margin: 12px 0;
+  padding: 14px;
+}
+.depot strong,
+.depot h3 {
+  color: #ffda87;
+}
+.depot progress {
+  width: 100%;
+  accent-color: #78d8ab;
+}
+.depot .duo button,
+.victory .duo button {
+  font-size: 13px;
+  padding: 12px 6px;
+  border-radius: 8px;
+  background: #393448;
+}
+.depot p {
+  font-size: 13px;
+}
+.campaign .orders {
+  gap: 10px;
+}
+@media (max-width: 550px) {
+  .campaign .orders {
+    gap: 7px;
+  }
+}
+
+.outlook {
+  color: #ffdb8e;
+  border-left: 3px solid #efb666;
+  font-size: 13px;
+  padding: 6px 9px;
+  background: #14121f;
+}
+.campaign .commands .brace {
+  background: #a33122;
+  border-color: #ffdb96;
+  color: white;
+  box-shadow: 0 0 13px #f8854d99;
+}
+.commands .brace small {
+  color: #fff;
+}
