@@ -285,13 +285,31 @@ export function Season({
               </div>
               <p>
                 {cities[city]} ·{" "}
+                {w.lords[city]
+                  ? "성주 " + person(w.lords[city])?.name
+                  : "성주 미정"}
+                <br />
+                {player &&
+                  "내 기여 " +
+                    board.records
+                      .filter(
+                        (r) =>
+                          r.id === me &&
+                          r.mode === city + 2 &&
+                          weekOf(r.day) === week,
+                      )
+                      .reduce((s, r) => s + r.score, 0)
+                      .toLocaleString() +
+                    "점 · "}
                 {camp
                   .map((x, i) => x + " " + w.points[city][i].toLocaleString())
                   .join(" / ")}
               </p>
               <p>
-                도시별 개인 일일 최고점만 합산합니다. 각 나라 총점을 참여자 수의
-                제곱근으로 나눠 점령을 결정해요. 동점이면 중립입니다.
+                점령국에서 해당 도시의 주간 기여도가 가장 높은 군주가
+                성주입니다. 도시별 개인 일일 최고점만 합산합니다. 각 나라 총점을
+                참여자 수의 제곱근으로 나눠 점령을 결정해요. 동점이면
+                중립입니다.
               </p>
               {camp.map((c, i) => (
                 <div className="row" key={i}>

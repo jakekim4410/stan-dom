@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { branches, nodes, points, ready, needs } from "./doctrine";
+import { Swords, Shield, Heart, Brain } from "lucide-react";
+import {
+  attributes,
+  branches,
+  effects,
+  points,
+  ranks,
+  passive,
+} from "./doctrine";
 import { names, type Fort } from "./siege";
-import { styles } from "./moves";
+import { Portrait } from "./portrait";
 import type { Command } from "./engine";
 export function Manual({
   f,
@@ -10,86 +18,78 @@ export function Manual({
   f: Fort;
   change: (a: Command) => void;
 }) {
-  const [i, set] = useState(() =>
-    Math.max(
-      0,
-      nodes.findIndex((_, x) => ready(f, x)),
-    ),
-  );
-  const known = (n: number) => f.learned.includes(n);
-  const group = Math.floor(i / 4);
-  const who = f.towers
-    .filter(Boolean)
-    .filter(
-      (v) => group === 2 || [0, 0, 0, 0, 1, 2][styles[v - 1].role] === group,
-    );
+  const [selected, set] = useState(f.towers.find(Boolean) ?? 1);
+  const id = selected - 1,
+    levels = ranks(f),
+    left = points(f);
+  function values(f: Fort) {
+    const a = attributes(f, id);
+    return [a.attack, a.defense + "%", a.hp, a.mind + "%"];
+  }
+  const now = values(f);
   return (
     <div className="manual">
-      <h3>
-        병법점 {points(f)}　·　습득 {f.learned.length}/16
-      </h3>
+      <h3>전군 훈련　·　남은 점수 {left}</h3>
       <p>
-        전투별 첫 승리와 첫 패배에 1점씩 획득합니다. 같은 병종에 계속 적용되며
-        경쟁전에는 적용되지 않습니다.
+        1점으로 출전 장수 전원을 강화합니다. 장수를 눌러 전후 수치를 비교하세요.
       </p>
-      <div className="paths">
-        {branches.map((s, b) => (
-          <div key={s}>
-            <strong>{s}</strong>
-            {[0, 1, 2, 3].map((j) => {
-              const n = b * 4 + j;
-              return (
-                <button
-                  key={n}
-                  aria-pressed={i === n}
-                  className={known(n) ? "studied" : ready(f, n) ? "open" : ""}
-                  onClick={() => set(n)}
-                >
-                  {known(n) ? "✓ " : ready(f, n) ? "✦ " : ""}
-                  {nodes[n][0]}
-                </button>
-              );
-            })}
-          </div>
+      <div className="inspectors">
+        {f.towers.filter(Boolean).map((v) => (
+          <button key={v} onClick={() => set(v)} aria-pressed={selected === v}>
+            <Portrait id={v - 1} />
+            {names[v - 1]}
+          </button>
         ))}
       </div>
-      <h3>
-        {nodes[i][0]} · {nodes[i][1]}
-      </h3>
       <p>
-        {group === 3
-          ? "성문 방어"
-          : group === 2 && i !== 9
-            ? "전 장수"
-            : who
-                .filter((v) => i !== 9 || styles[v - 1].role === 5)
-                .map((v) => names[v - 1])
-                .join(" · ") || "해당 병종 미편성"}
+        {names[id]}　{passive(id)}
       </p>
-      <div className="duo">
-        <button
-          className="goldbtn"
-          disabled={!ready(f, i) || points(f) < 1}
-          onClick={() => change(["learn", i])}
-        >
-          {known(i)
-            ? "습득 완료"
-            : !ready(f, i)
-              ? needs(i)
-                  .filter((n) => !known(n))
-                  .map((n) => nodes[n][0])
-                  .join(" + ") + " 필요"
-              : points(f)
-                ? "습득 · 1점"
-                : "병법점 부족"}
-        </button>
-        <button
-          disabled={!f.learned.length}
-          onClick={() => change(["refund", 0])}
-        >
-          전체 회수 · 무료
-        </button>
+      <div className="training">
+        {branches.map((label, i) => {
+          const Icon = [Swords, Shield, Heart, Brain][i],
+            n = levels[i] * 4 + i,
+            max = levels[i] >= 40;
+          const next = values({ ...f, learned: [...f.learned, n] })[i];
+          return (
+            <div key={i}>
+              <Icon size={23} />
+              <span>
+                <b>
+                  {label}　<small>Lv.{levels[i]}</small>
+                </b>
+                <small>{effects[i]}</small>
+              </span>
+              <strong>
+                {now[i]}
+                {!max && (
+                  <>
+                    {" "}
+                    → <span className="after">{next}</span>
+                  </>
+                )}
+              </strong>
+              <button
+                aria-label={label + " 강화"}
+                disabled={max || left < 1}
+                onClick={() => change(["learn", n])}
+              >
+                {max ? "최대" : "+1"}
+              </button>
+            </div>
+          );
+        })}
       </div>
+      <p>
+        각 전투 첫 승리와 첫 패배에 1점씩, 최대 160점. 경쟁전은 동일 조건으로
+        진행됩니다.
+      </p>
+      <button
+        className="study"
+        disabled={!f.learned.length}
+        onClick={() => change(["refund", 0])}
+      >
+        점수 전부 돌려받기 · 무료
+      </button>
     </div>
   );
 }

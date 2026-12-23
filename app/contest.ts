@@ -196,12 +196,24 @@ export function war(b: Board, day: number) {
       citiesWon[id]++;
       return id;
     });
+  const lords = owners.map((owner, i) => {
+    const totals = new Map<string, number>();
+    for (const r of rows)
+      if (owner >= 0 && r.mode === i + 2 && people.get(r.id)?.nation === owner)
+        totals.set(r.id, (totals.get(r.id) || 0) + r.score);
+    return (
+      [...totals].sort(
+        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+      )[0]?.[0] ?? ""
+    );
+  });
   const top = [...raid.entries()].sort((a, b) => b[1] - a[1]);
   return {
     damage,
     army,
     points,
     owners,
+    lords,
     citiesWon,
     top,
     clans: [...clans.entries()].sort((a, b) => b[1] - a[1]),

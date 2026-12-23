@@ -76,6 +76,7 @@ export function poseFor(u: Unit, t: number) {
   }
   if (u.shot) return [1, 2, 3, 4, 8, 8, 7, 7, 7][u.shot];
   if (u.flash) return 5;
+  if (u.walk) return [0, 1, 2, 1][Math.floor(t / 3) % 4];
   return Math.sin(t * 0.09 + u.i) > 0.82 ? 1 : 0;
 }
 function disc(c: C, col: string, x: number, y: number, r: number, h = r) {
@@ -139,6 +140,7 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   }
   c.scale(u.facing, 1);
   if (u.flash) {
+    c.rotate(-u.flash * 0.042);
     c.filter = "brightness(1.9)";
     c.translate(-u.flash * 1.8, 0);
   }
@@ -173,7 +175,15 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
           : pose === 5
             ? -4
             : 0;
-    c.translate(step, -lift);
+    const pull = u.wind ? Math.sin((Math.PI * u.wind) / u.motion) : 0;
+    const follow = u.shot && u.k < 4 ? Math.sin((u.shot * Math.PI) / 16) : 0;
+    c.translate(step - pull * 9 + follow * 12, -lift);
+    c.rotate(-pull * 0.09 + follow * 0.065);
+    if (u.walk) {
+      c.rotate(0.08);
+      disc(c, "#e7bf7244", -24 - (t % 5) * 3, 0, 9 + 2 * (t % 4), 4);
+    }
+
     if (u.skill) {
       c.shadowColor = move.color;
       c.shadowBlur = 13;
@@ -197,14 +207,17 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
     c.strokeText(msg, 0, 23);
     c.fillText(msg, 0, 23);
   }
-  if (!e && preview) {
+  if (!e && (preview || (u.assist >= 0 && u.walk))) {
     c.font = "bold 15px Galmuri11, sans-serif";
     c.textAlign = "center";
     c.lineWidth = 4;
     c.strokeStyle = ink;
-    c.strokeText(names[u.id], 0, 23);
+    const label = preview
+      ? names[u.id]
+      : names[u.id] + " → " + names[g.heroes[u.assist].id] + " 지원";
+    c.strokeText(label, 0, 23);
     c.fillStyle = "white";
-    c.fillText(names[u.id], 0, 23);
+    c.fillText(label, 0, 23);
   }
   if (u.stun) {
     c.fillStyle = gold;
@@ -268,7 +281,17 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     c.fillRect(10, 205, 740, 250);
     c.fillStyle = "#ffe287";
     c.font = "bold 22px Galmuri11";
-    c.fillText("⚠  낙뢰 예고 · 장비 또는 제갈량으로 저지", 220, 172);
+    c.fillText("⚠  낙뢰 예고 · 기절 궁극기 또는 사수", 220, 172);
+  }
+  if (g.focus >= 0) {
+    const z = g.foes[g.focus];
+    if (z?.hp) {
+      c.strokeStyle = "#ffb341";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.ellipse(z.x, z.y, 42, 12, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
   }
   for (const u of [...g.heroes, ...g.foes].sort((a, b) => a.y - b.y))
     fighter(c, u, t, g, preview);

@@ -115,15 +115,94 @@ async function send(body, token = "alice", route = POST) {
   const stale = await send({ version: 1, actions: [["build", 2, "draw"]] });
   assert.equal(stale.conflict, true);
   assert.equal(stale.save.fort.draws, 3);
-  const { begin, advance } = require("../app/march.ts");
+  const { begin, advance, boonReady, replayMatch } = require("../app/march.ts");
   const { upgrade, perkAction, restoreFort } = require("../app/progress.ts");
   const { draft } = require("../app/siege.ts");
   const now = Date.now(),
     army = upgrade(defense());
+  const firsts = new Set();
+  for (let seed = 1; seed <= 45; seed++) {
+    const f = upgrade(defense(seed));
+    firsts.add(f.last);
+    assert.equal(f.towers.filter(Boolean).length, 1);
+    assert.equal(f.seen.filter(Boolean).length, 1);
+    assert.equal(
+      f.owned.reduce((s, n) => s + n, 0),
+      1,
+    );
+    assert.deepEqual(restoreFort(f, now).towers, f.towers);
+    const g = replayMatch(f, "");
+    assert.ok(g.won);
+    assert.ok(perkAction(f, "march", 1, "", now));
+    assert.equal(f.towers.filter(Boolean).length, 2);
+    assert.deepEqual(restoreFort(f, now).towers, f.towers);
+    const owned = f.owned.slice();
+    perkAction(f, "stage", 1, "", now);
+    perkAction(f, "march", 1, "", now);
+    assert.deepEqual(f.owned, owned);
+  }
+  assert.equal(firsts.size, 15);
+  const historical = require("../app/guardReplay.ts"),
+    former = defense(71);
+  historical.enlist(former);
+  former.history.push("update:0:");
+  assert.ok(historical.complete(former, 1, ""));
+  former.history.push("guard:1:", "learn:12:");
+  former.learned = [12];
+  const migrated = upgrade(structuredClone(former)),
+    restored = restoreFort(migrated, now);
+  assert.deepEqual(restored.owned, former.owned);
+  assert.deepEqual(restored.towers, former.towers);
+  assert.deepEqual(restored.learned, migrated.learned);
+  assert.equal(restored.stage, 2);
+  const support = { ...army, towers: [0, 4, 3, 0, 0, 0] },
+    rescueLine = begin(support);
+  const [, guan, zhang] = rescueLine.heroes,
+    invader = rescueLine.foes[0];
+  rescueLine.foes = [invader];
+  invader.x = zhang.x + 68;
+  invader.y = zhang.y;
+  invader.hp = invader.max = 2000;
+  zhang.hp = 100;
+  let helping = false;
+  for (let t = 0; t < 32; t++) {
+    advance(support, rescueLine);
+    helping ||= guan.assist === zhang.i;
+  }
+  assert.ok(
+    helping &&
+      guan.y > guan.base + 50 &&
+      guan.target === 0 &&
+      invader.hp < invader.max &&
+      zhang.hp > 0,
+  );
+  const orders = begin(army);
+  advance(army, orders, 20);
+  assert.equal(orders.focus, 0);
+  assert.equal(orders.order, 10);
+  while (!orders.end) advance(army, orders);
+  assert.equal(
+    replayMatch(army, orders.events.join(",")).damage,
+    orders.damage,
+  );
+  console.log(
+    "PASS: 45 origins, 15 random starters, first wins, historical army, Guan Yu crosses to save Zhang Fei, focus replay",
+  );
   for (let i = 1; i <= 10; i++) {
     const g = begin(army);
     let cast = 0;
-    while (!g.end) advance(army, g, g.tick % 31 === 9 ? cast++ % 6 : -1);
+    while (!g.end)
+      advance(
+        army,
+        g,
+        boonReady(g)
+          ? 11
+          : g.warning > 0 && g.tick >= g.nextOrder
+            ? 9
+            : g.tick % 31 === 9
+              ? cast++ % 6
+              : -1,
+      );
     assert.ok(g.won, "mission " + i);
     assert.ok(perkAction(army, "march", i, g.events.join(","), now));
     assert.equal(army.stage, i + 1);
@@ -135,10 +214,19 @@ async function send(body, token = "alice", route = POST) {
   const { points } = require("../app/doctrine.ts");
   const frames = require("../app/frames.json");
   assert.equal(frames.length, 600);
+  const { signature, explain } = require("../app/doctrine.ts");
+  assert.equal(
+    new Set(Array.from({ length: 60 }, (_, id) => signature(id))).size,
+    60,
+  );
+  for (let id = 0; id < 60; id++)
+    assert.equal(explain(id).split(" · ").filter(Boolean).length, 3);
   assert.equal(new Set(styles.map((m) => m.name)).size, 60);
   assert.equal(new Set(styles.map((m) => m.poses.join(""))).size, 60);
-  const v1 = upgrade(defense()),
-    old = require("../app/legacyMarch.ts"),
+  const v1 = defense();
+  historical.enlist(v1);
+  v1.history.push("update:0:");
+  const old = require("../app/legacyMarch.ts"),
     prev = old.begin(v1);
   while (!prev.end) old.advance(v1, prev, prev.tick === 8 ? 0 : -1);
   v1.history.push("march:1:" + prev.events.join(","));
@@ -159,8 +247,9 @@ async function send(body, token = "alice", route = POST) {
     assert.ok(g.damage > 0, "impact " + id);
     for (let i = 0; i < 100; i++) {
       advance(f, g);
-      assert.equal(hero.x, hero.home);
-      assert.equal(hero.y, hero.base);
+      assert.ok(
+        hero.x >= 50 && hero.x <= 935 && hero.y >= 185 && hero.y <= 460,
+      );
     }
     assert.ok(
       frames
@@ -180,7 +269,7 @@ async function send(body, token = "alice", route = POST) {
   }
   advance(bow, shot);
   assert.ok(shot.damage > 0);
-  const miss = begin(army);
+  const miss = begin({ ...army, towers: [0, 4, 0, 0, 0, 0] });
   miss.foes = miss.foes.slice(0, 1);
   const h = miss.heroes[1],
     target = miss.foes[0];
@@ -196,15 +285,15 @@ async function send(body, token = "alice", route = POST) {
   assert.equal(miss.damage, 0);
   assert.equal(points(army), 10);
   assert.ok(!perkAction(army, "learn", 15, "", now));
-  for (const i of [12, 13, 14, 15, 4, 5, 6, 7, 0, 8])
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     assert.ok(perkAction(army, "learn", i, "", now));
   assert.equal(points(army), 0);
-  assert.ok(!perkAction(army, "learn", 9, "", now));
+  assert.ok(!perkAction(army, "learn", 10, "", now));
   assert.deepEqual(restoreFort(army, now).learned, army.learned);
   assert.ok(perkAction(army, "refund", 0, "", now));
   assert.equal(points(army), 10);
   console.log(
-    "PASS: 600 cells, 60 unique skills, fixed formation, delayed impacts, miss, skill tree, v1 save",
+    "PASS: 600 cells, 60 unique skills, mobile formation, delayed impacts, miss, skill tree, v1 save",
   );
   // Forced ranged encounter with no friendly archers or casters.
   const front = upgrade(defense());
@@ -222,7 +311,9 @@ async function send(body, token = "alice", route = POST) {
   while (!duel.end) {
     advance(front, duel);
     defended ||= duel.heroes.some((h) => h.parry);
-    met ||= archer.volleys === 2 && Math.abs(archer.x - duel.heroes[1].x) < 98;
+    met ||=
+      archer.volleys >= 1 &&
+      duel.heroes.some((h) => Math.abs(archer.x - h.x) < 98);
   }
   assert.ok(defended && met && duel.won);
   const injured = begin(front),

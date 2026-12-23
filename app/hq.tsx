@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { passive, attributes, explain } from "./doctrine";
 import { previewMove } from "./paint";
 import { unit, chapter, chapters, years } from "./march";
 import { styles } from "./moves";
@@ -313,6 +314,13 @@ export function HQ({
                 ][styles[detail].role]
               }
               <br />
+              {passive(detail)}
+              <br />
+              {explain(detail)}
+              <br />
+              공격 {attributes(f, detail).attack} · 체력{" "}
+              {attributes(f, detail).hp}
+              <br />
               {styles[detail].name} · {seen ? "누적 " + seen + "회" : "미발견"}
             </p>
           </div>
@@ -473,8 +481,9 @@ export function HQ({
         {confirm && (
           <>
             <p>
-              도감, 칭호, 영구 특성은 유지됩니다. 보유 장수와 장비, 배치, 군량,
-              진행 전투와 전투 보너스는 초기화되고 병법 트리와 별은 유지돼요.
+              도감, 칭호, 영구 특성은 유지됩니다. 보유 장수와 장비, 배치는
+              유지됩니다. 군량, 진행 전투와 전투 보너스는 초기화되고 훈련과 별은
+              유지돼요.
             </p>
             <button
               className="primary"
@@ -495,10 +504,13 @@ export function HQ({
   return (
     <>
       <p>
-        장수는 배치한 자리를 지킵니다. 각 길을 지킬 근접 장수와 후방 원거리
-        장수를 섞어 배치하세요.
+        첫 장수는 희귀 등급 중 무작위로 정해집니다. 1·3·5·8전과 각 장 마지막
+        전투의 첫 승리로 장수를 모으세요. 장수는 줄을 넘어 진군하며 동료를
+        지원합니다.
       </p>
       <p>
+        적을 누르면 4초간 해당 적을 집중 공격합니다. 돌격은 공격 +65%, 받는 피해
+        +25%, 사수는 받는 피해 −55%, 공격 −25%입니다. 군령은 9초마다 사용합니다.
         공격은 자동입니다. 전투 중 아래 장수를 눌러 궁극기를 사용하세요. 장비와
         제갈량은 낙뢰 시전을 끊고, 유비는 아군 체력을 회복합니다.
       </p>
