@@ -130,6 +130,82 @@ async function send(body, token = "alice", route = POST) {
     if (army.choice) assert.ok(defend(army, "perk", draft(army)[0], ""));
   }
   assert.equal(restoreFort(army, now).stage, 11);
+  const { styles } = require("../app/moves.ts");
+  const { poseFor } = require("../app/paint.ts");
+  const { points } = require("../app/doctrine.ts");
+  const frames = require("../app/frames.json");
+  assert.equal(frames.length, 600);
+  assert.equal(new Set(styles.map((m) => m.name)).size, 60);
+  assert.equal(new Set(styles.map((m) => m.poses.join(""))).size, 60);
+  const v1 = upgrade(defense()),
+    old = require("../app/legacyMarch.ts"),
+    prev = old.begin(v1);
+  while (!prev.end) old.advance(v1, prev, prev.tick === 8 ? 0 : -1);
+  v1.history.push("march:1:" + prev.events.join(","));
+  assert.equal(restoreFort(v1, now).stage, 2);
+  for (let id = 0; id < 60; id++) {
+    const f = upgrade(defense());
+    f.owned[id] = 1;
+    f.towers = [id + 1, 0, 0, 0, 0, 0];
+    const g = begin(f),
+      hero = g.heroes[0];
+    g.foes.forEach((u) => (u.delay = 0));
+    for (let i = 0; i < 10; i++) {
+      advance(f, g, i ? -1 : 0);
+      assert.equal(g.damage, 0);
+    }
+    advance(f, g);
+    assert.equal(poseFor(hero, g.tick), 7);
+    assert.ok(g.damage > 0, "impact " + id);
+    for (let i = 0; i < 100; i++) {
+      advance(f, g);
+      assert.equal(hero.x, hero.home);
+      assert.equal(hero.y, hero.base);
+    }
+    assert.ok(
+      frames
+        .slice(10 * id, 10 * id + 10)
+        .every(([x, y, w, h]) => w > 40 && h > 65),
+    );
+  }
+  const bow = upgrade(defense());
+  bow.towers = [0, 0, 0, 0, 23, 0];
+  const shot = begin(bow);
+  shot.foes = shot.foes.slice(0, 1);
+  while (!shot.incoming.length && !shot.end) advance(bow, shot);
+  assert.ok(shot.incoming.length);
+  while (shot.incoming[0].left > 1) {
+    advance(bow, shot);
+    assert.equal(shot.damage, 0);
+  }
+  advance(bow, shot);
+  assert.ok(shot.damage > 0);
+  const miss = begin(army);
+  miss.foes = miss.foes.slice(0, 1);
+  const h = miss.heroes[1],
+    target = miss.foes[0];
+  miss.heroes.forEach((u, i) => {
+    if (i !== 1) u.hp = 0;
+  });
+  target.x = h.x + 70;
+  target.y = h.y;
+  advance(army, miss);
+  assert.ok(h.wind);
+  target.x += 300;
+  while (h.wind) advance(army, miss);
+  assert.equal(miss.damage, 0);
+  assert.equal(points(army), 10);
+  assert.ok(!perkAction(army, "learn", 15, "", now));
+  for (const i of [12, 13, 14, 15, 4, 5, 6, 7, 0, 8])
+    assert.ok(perkAction(army, "learn", i, "", now));
+  assert.equal(points(army), 0);
+  assert.ok(!perkAction(army, "learn", 9, "", now));
+  assert.deepEqual(restoreFort(army, now).learned, army.learned);
+  assert.ok(perkAction(army, "refund", 0, "", now));
+  assert.equal(points(army), 10);
+  console.log(
+    "PASS: 600 cells, 60 unique skills, fixed formation, delayed impacts, miss, skill tree, v1 save",
+  );
   const league = require("../app/league/route.ts"),
     { today } = require("../app/heroes.ts"),
     { war } = require("../app/contest.ts");

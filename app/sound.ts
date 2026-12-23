@@ -24,7 +24,26 @@ export function cue(type: string, volume = 0.7) {
     o.start(now + at);
     o.stop(now + at + dur);
   }
-  if (type === "hit" || type === "skill") {
+  if (type === "wind") {
+    tone(0, 105, 570, 0.39, 0.09, "sine");
+    tone(0.13, 270, 1100, 0.29, 0.04);
+  } else if (type === "hit" || type === "skill") {
+    const buf = a.createBuffer(
+      1,
+      Math.round(a.sampleRate * 0.095),
+      a.sampleRate,
+    );
+    const samples = buf.getChannelData(0);
+    for (let j = 0; j < samples.length; j++)
+      samples[j] =
+        (Math.random() - 0.5) *
+        Math.exp((-6 * j) / samples.length) *
+        volume *
+        0.54;
+    const crack = a.createBufferSource();
+    crack.buffer = buf;
+    crack.connect(a.destination);
+    crack.start(now);
     const big = type === "skill";
     tone(0, big ? 260 : 185, 40, big ? 0.65 : 0.14, big ? 0.42 : 0.18, "sine");
     tone(0.015, 1500, 210, 0.12, 0.045, "sawtooth");

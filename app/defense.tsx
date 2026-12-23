@@ -32,20 +32,16 @@ import {
   hue,
   type Fort,
 } from "./siege";
-import {
-  arms,
-  skills,
-  begin,
-  advance,
-  kind,
-  chapter,
-  type Match,
-} from "./march";
+import { begin, advance, chapter, type Match } from "./march";
 import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
 import { type Command } from "./engine";
 import { cue } from "./sound";
 import { Season, type Duel, postLeague } from "./season";
 import { scenario } from "./contest";
+import { styles } from "./moves";
+import { points } from "./doctrine";
+import { Manual } from "./manual";
+import { loadedArt } from "./paint";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
 import { Portrait } from "./portrait";
@@ -58,6 +54,7 @@ const labels = [
   "장수 도감",
   "군주와 보상",
   "전투 안내",
+  "병법 트리",
 ];
 const icons = [
   Trophy,
@@ -225,21 +222,42 @@ export default function Defense({
             .map((n) => [Math.floor(n / 10), n % 10])
         : [],
     );
-    let frames = 0;
+    let frames = 0,
+      waiting = 0,
+      linger = 0;
     const timer = setInterval(() => {
+      if (!g.tick && !loadedArt(g)) {
+        if (++waiting > 400 * speed) {
+          clearInterval(timer);
+          setPlay(null);
+          hintFor("전투 그림을 불러오지 못했어요. 새로고침해 주세요.");
+        }
+        return;
+      }
       if (g.freeze > 0) {
         g.freeze--;
         return;
       }
       const before = g.hits;
-      advance(initial, g, duel?.replay ? moves.get(g.tick + 1) : skill.current);
+      if (!g.end)
+        advance(
+          initial,
+          g,
+          duel?.replay ? moves.get(g.tick + 1) : skill.current,
+        );
       skill.current = -1;
-      if (audio) {
-        if (g.banner === 22) cue("skill");
+      if (audio && !linger) {
+        if (g.banner === 12) cue("skill");
+        else if (g.banner === 22) cue("wind");
         else if (g.hits !== before && frames++ % 2 === 0) cue("hit", 0.38);
       }
       update(readout(g));
       if (!g.end) return;
+      if (linger++ < 8) {
+        g.effects = g.effects.filter((e) => --e.life > 0);
+        for (const u of g.foes) if (u.dead) u.dead--;
+        return;
+      }
       clearInterval(timer);
       if (audio) cue(g.won ? "win" : "hit");
       const run = duel
@@ -260,7 +278,7 @@ export default function Defense({
     return () => clearInterval(timer);
   }, [play, paused, speed, audio]);
   function cast(i: number) {
-    if (!play || paused || play.duel?.replay || g.cool) return;
+    if (!play || paused || play.duel?.replay || g.cool || g.end) return;
     skill.current = i;
   }
   const gates =
@@ -378,7 +396,9 @@ export default function Defense({
                 return v ? (
                   <button
                     key={i}
-                    aria-label={names[n] + " " + (play ? skills[u.k] : "선택")}
+                    aria-label={
+                      names[n] + " " + (play ? styles[n]?.name : "선택")
+                    }
                     style={{ "--camp": hue[side(n)] } as React.CSSProperties}
                     className={
                       play
@@ -410,7 +430,7 @@ export default function Defense({
                     <small>
                       {play
                         ? u.hp
-                          ? skills[u.k]
+                          ? styles[n]?.name
                           : "복귀 " + Math.ceil(u.dead / 20) + "초"
                         : "Lv." + current.levels[n] + " · " + grade[tier(n)]}
                     </small>
@@ -437,7 +457,11 @@ export default function Defense({
           <div className="orders">
             <div className="eyebrow">
               <span>
-                {play ? "전투 중" : stage.year + "년 · " + stage.chapter}
+                {play
+                  ? hud.tick
+                    ? "전투 중"
+                    : "전투 준비 중…"
+                  : stage.year + "년 · " + stage.chapter}
               </span>
               <b>
                 <Coins size={18} /> {f.coins}
@@ -485,6 +509,9 @@ export default function Defense({
             ) : (
               <>
                 <p>{stage.story}</p>
+                <button className="study" onClick={() => show(8)}>
+                  병법 트리　✦ {points(f)}점　›
+                </button>
                 {f.choice ? (
                   <>
                     <h3>병법 하나를 선택하세요</h3>
@@ -514,7 +541,7 @@ export default function Defense({
                         {names[id]} <small>Lv.{stat.lv}</small>
                       </b>
                       <span>
-                        {arms[kind(id)]} · 공격{" "}
+                        {styles[id]?.weapon} · 공격{" "}
                         {Math.round(stat.damage * (1 + f.gear[id] * 0.16))}
                       </span>
                     </div>
@@ -613,7 +640,9 @@ export default function Defense({
               </button>
             </div>
             <article>
-              {tab < 4 ? (
+              {tab === 8 ? (
+                <Manual f={f} change={change} />
+              ) : tab < 4 ? (
                 <Season
                   initial={tab}
                   member={member}
@@ -656,6 +685,17 @@ export default function Defense({
                 최대 {hud.best}연타 · {hud.kills}명 처치 ·{" "}
                 {(hud.tick / 20).toFixed(1)}초
               </p>
+              {result.normal && points(f) > 0 && (
+                <button
+                  className="study"
+                  onClick={() => {
+                    end(null);
+                    show(8);
+                  }}
+                >
+                  병법 익히기 · {points(f)}점　›
+                </button>
+              )}
               {commit && <p>{commit}</p>}
               {result.run && commit.startsWith("등록 실패") && (
                 <button className="row" onClick={() => publish(result.run!)}>

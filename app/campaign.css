@@ -886,3 +886,241 @@ button.ritual:hover:enabled {
     display: none;
   }
 }
+
+.ceremony .summary {
+  width: min(96vw, 840px, 113dvh);
+  isolation: isolate;
+}
+.summary .rays {
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0.09;
+}
+.summary h2 {
+  color: #ffe0a0;
+  font-size: clamp(16px, 3.5vmin, 28px);
+  margin: 0;
+}
+.summary .rolls {
+  gap: clamp(3px, 1vmin, 11px);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  perspective: 1200px;
+  margin: 3vmin 0;
+}
+.summoned {
+  display: grid;
+  justify-items: center;
+  gap: 0.5vmin;
+  position: relative;
+  padding: 1vmin 2px;
+  overflow: hidden;
+  color: var(--shine);
+  background: linear-gradient(160deg, #21162b, #100e1b);
+  border: 1px solid;
+  border-radius: 6px;
+  box-shadow: inset 0 0 18px color-mix(in srgb, currentColor 30%, transparent);
+  animation: recruit 0.55s both;
+}
+.summoned.legend {
+  outline: 1px solid var(--shine);
+  box-shadow:
+    0 0 17px var(--shine),
+    inset 0 0 32px #fa8c2a77;
+}
+.summoned:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, #fff9, transparent 66%);
+  animation: glint 0.6s both;
+  animation-delay: inherit;
+}
+.summoned.legend:after {
+  animation: glint 1.9s infinite;
+}
+.summary .rolls .portrait {
+  width: 82%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  border-color: var(--shine) !important;
+}
+.summoned b {
+  color: white;
+  font-size: clamp(10px, 2.3vmin, 18px);
+  white-space: nowrap;
+}
+.summoned span,
+.summoned small {
+  font-size: clamp(9px, 1.8vmin, 14px);
+}
+.summary .primary {
+  margin-inline: auto;
+  min-width: 42%;
+  width: auto;
+}
+@keyframes recruit {
+  0% {
+    opacity: 0;
+    transform: translateY(25px) rotateY(100deg);
+  }
+  65% {
+    filter: brightness(2.8);
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes glint {
+  0% {
+    translate: -110%;
+  }
+  75%,
+  100% {
+    translate: 110%;
+  }
+}
+@media (max-height: 490px) {
+  .ceremony .summary {
+    width: 94dvh;
+  }
+  .summary .rolls {
+    margin: 1vmin 0;
+  }
+  .summary .rolls .portrait {
+    width: 55%;
+  }
+  .summoned {
+    gap: 0;
+    padding: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summoned,
+  .summoned:after,
+  .summoned.legend:after {
+    animation: none;
+  }
+  .summoned:after {
+    display: none;
+  }
+}
+.paths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.paths > div {
+  background: #141322;
+  border: 1px solid #473e51;
+  border-radius: 10px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 4px;
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+}
+.paths strong,
+.paths button:first-of-type,
+.paths button:last-child {
+  grid-column: span 2;
+  justify-self: center;
+  min-width: 48%;
+}
+.paths > div:before {
+  content: "";
+  position: absolute;
+  inset: 32% 24% 14%;
+  border: 2px solid #837259;
+  z-index: -1;
+}
+.paths button {
+  background: #282337;
+  border: 1px solid #504660;
+  color: #a9a4b4;
+  border-radius: 6px;
+  padding: 6px 0;
+  font-size: 13px;
+  min-width: 0;
+}
+.paths .studied {
+  background: #15644b;
+  color: #e5ffdb;
+}
+.paths .open {
+  color: #ffda73;
+  background: #49352b;
+}
+.paths [aria-pressed="true"] {
+  outline: 2px solid #fff;
+}
+.manual h3 {
+  margin: 10px 0;
+  color: #ffda83;
+  font-size: 16px;
+}
+.manual p {
+  line-height: 1.5;
+  font-size: 13px;
+}
+.manual .duo {
+  display: flex;
+  gap: 6px;
+}
+.manual .duo button {
+  flex: 1;
+}
+.manual .duo button:last-child {
+  background: #39314a;
+  border-radius: 7px;
+}
+.orders button.study,
+.victory button.study {
+  background: #272641;
+  color: #ffe095;
+  border: 1px solid #786244;
+  border-radius: 7px;
+  padding: 8px;
+  font-size: 14px;
+}
+@media (max-width: 500px) {
+  .paths button {
+    font-size: 11px;
+  }
+  .paths > div {
+    padding: 6px 3px;
+  }
+  .paths {
+    gap: 5px;
+  }
+}
+.exhibition {
+  width: min(44%, 230px);
+  height: auto;
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 45% 90%, #524043, #181327 68%);
+  border: 1px solid #695041;
+}
+.bio {
+  margin-bottom: 10px;
+}
+@media (max-width: 500px) {
+  .bio h2 {
+    font-size: 18px;
+  }
+  .bio p,
+  .bio small {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .bio {
+    gap: 9px;
+  }
+}

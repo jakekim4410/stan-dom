@@ -60,6 +60,8 @@ export function defense(seed = 12345) {
     stage: 1,
     cleared: 0,
     army: false,
+    lessons: [] as number[],
+    learned: [] as number[],
     gear: Array<number>(60).fill(0),
     stars: Array<number>(160).fill(0),
     ticket: false,

@@ -1,9 +1,36 @@
-import { useState } from "react";
-import { chapter, chapters, years, skills, arms, kind } from "./march";
+import { useEffect, useRef, useState } from "react";
+import { previewMove } from "./paint";
+import { unit, chapter, chapters, years } from "./march";
+import { styles } from "./moves";
 import { grade, links, side, tier, crowns, starOf, pools } from "./heroes";
 import { names, han, camp, bonds, stats, type Fort } from "./siege";
 import { Portrait } from "./portrait";
 import type { Command } from "./engine";
+function Exhibition({ id }: { id: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current!.getContext("2d")!,
+      u = unit(id, 0, 0, 0, 100),
+      low = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let t = 62;
+    const timer = setInterval(() => {
+      if (previewMove(ctx, u, t, low)) {
+        t++;
+        if (low) clearInterval(timer);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [id]);
+  return (
+    <canvas
+      ref={ref}
+      width={230}
+      height={160}
+      className="exhibition"
+      aria-label={names[id] + " 무예 시연"}
+    />
+  );
+}
 export function Roll({
   ids,
   f,
@@ -13,7 +40,7 @@ export function Roll({
   f: Fort;
   exit: () => void;
 }) {
-  const [idx, flip] = useState(0),
+  const idx = 0,
     id = ids[idx] ?? ids[0],
     r = tier(id);
   const count = f.owned[id] - ids.slice(idx + 1).filter((v) => v === id).length;
@@ -25,12 +52,8 @@ export function Roll({
       aria-label="등용 결과"
       style={{ "--aura": colors[r] } as React.CSSProperties}
     >
-      {idx < ids.length ? (
-        <button
-          className="ritual"
-          key={idx}
-          onClick={() => (ids.length === 1 ? exit() : flip(idx + 1))}
-        >
+      {ids.length === 1 ? (
+        <button className="ritual" key={idx} onClick={exit}>
           <div className="rays" />
           <div className="sigil">龍</div>
           {Array.from({ length: 32 }, (_, i) => (
@@ -50,7 +73,7 @@ export function Roll({
             <Portrait id={id} />
             <h1>{names[id]}</h1>
             <strong>
-              {han[id]}　·　{skills[kind(id)]}
+              {han[id]}　·　{styles[id].name}
             </strong>
             <p>
               {count === 1
@@ -69,25 +92,46 @@ export function Roll({
         </button>
       ) : (
         <div className="summary">
-          <h2>장수 등용 결과</h2>
+          <div
+            className="rays"
+            style={
+              {
+                "--aura": colors[Math.max(...ids.map(tier))],
+              } as React.CSSProperties
+            }
+          />
+          <h2>✦　{ids.length}회 모집 결과　✦</h2>
           <div className="rolls">
-            {ids.map((v, i) => (
-              <div key={i} style={{ color: colors[tier(v)] }}>
-                <Portrait id={v} />
-                {names[v]}
-              </div>
-            ))}
+            {ids.map((v, i) => {
+              const level = tier(v),
+                copies =
+                  f.owned[v] - ids.slice(i + 1).filter((x) => x === v).length;
+              return (
+                <div
+                  className={"summoned " + (level >= 3 ? "legend" : "")}
+                  key={i}
+                  style={
+                    {
+                      "--shine": colors[level],
+                      animationDelay: i * 0.045 + 0.1 + "s",
+                    } as React.CSSProperties
+                  }
+                >
+                  <small>{grade[level]}</small>
+                  <Portrait id={v} />
+                  <b>{names[v]}</b>
+                  <span>{copies <= 1 ? "신규" : "합성 ×" + copies}</span>
+                </div>
+              );
+            })}
           </div>
           <button className="primary" onClick={exit}>
             진영으로
           </button>
         </div>
       )}
-      {idx < ids.length && (
-        <button
-          className="skip"
-          onClick={() => (ids.length === 1 ? exit() : flip(ids.length))}
-        >
+      {ids.length === 1 && (
+        <button className="skip" onClick={exit}>
           연출 건너뛰기 »
         </button>
       )}
@@ -173,16 +217,27 @@ export function HQ({
     return (
       <>
         <div className="bio">
-          <Portrait id={detail} />
+          <Exhibition id={detail} />
           <div>
             <small>
-              {camp[a.kind]} · {grade[tier(detail)]} · {arms[kind(detail)]}
+              {camp[a.kind]} · {grade[tier(detail)]} · {styles[detail].weapon}
             </small>
             <h2>
               {names[detail]} {han[detail]}
             </h2>
             <p>
-              {skills[kind(detail)]} · {seen ? "누적 " + seen + "회" : "미발견"}
+              {
+                [
+                  "회복 · 쌍격",
+                  "광역 · 밀치기",
+                  "기절 · 충격",
+                  "집중 타격",
+                  "원거리 · 일제 사격",
+                  "원거리 · 기절",
+                ][styles[detail].role]
+              }
+              <br />
+              {styles[detail].name} · {seen ? "누적 " + seen + "회" : "미발견"}
             </p>
           </div>
         </div>
@@ -346,7 +401,7 @@ export function HQ({
           <>
             <p>
               도감, 칭호, 영구 특성은 유지됩니다. 보유 장수와 장비, 배치, 군량,
-              스테이지와 병법은 초기화돼요.
+              진행 전투와 전투 보너스는 초기화되고 병법 트리와 별은 유지돼요.
             </p>
             <button
               className="primary"
@@ -367,8 +422,8 @@ export function HQ({
   return (
     <>
       <p>
-        장수를 선택하고 다른 위치에 놓아 진형을 바꾸세요. 가까이 붙어 싸우는
-        장수와 후방 원거리 장수를 섞어 배치하세요.
+        장수는 배치한 자리를 지킵니다. 각 길을 지킬 근접 장수와 후방 원거리
+        장수를 섞어 배치하세요.
       </p>
       <p>
         공격은 자동입니다. 전투 중 아래 장수를 눌러 궁극기를 사용하세요. 장비와

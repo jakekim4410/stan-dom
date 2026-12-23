@@ -1,15 +1,7 @@
 import { bonds, stats, type Fort } from "./siege";
 import { bossOf, tier } from "./heroes";
 export const six = [24, 3, 2, 25, 22, 27];
-export const skills = [
-  "쌍룡연참",
-  "청룡승천참",
-  "패왕포효",
-  "백룡난무",
-  "만전폭우",
-  "팔진뇌옥",
-  "도원결의",
-];
+import { styles } from "./moves";
 export const tints = [
   "#ffdb62",
   "#57ffaf",
@@ -19,7 +11,6 @@ export const tints = [
   "#cb91ff",
   "#ff98bc",
 ];
-export const arms = ["쌍검", "언월도", "장팔사모", "용담창", "장궁", "우선"];
 export const chapters = [
   "황건적의 난",
   "동탁의 폭정",
@@ -124,8 +115,7 @@ export function enlist(f: Fort) {
   f.choice = false;
 }
 export function kind(id: number) {
-  const i = six.indexOf(id);
-  return i >= 0 ? i : [0, 1, 2, 3, 4, 5][id % 6];
+  return styles[id]?.role ?? 0;
 }
 export function unit(
   id: number,
@@ -155,6 +145,7 @@ export function unit(
     ice: 0,
     skill: 0,
     motion: 0,
+    facing: enemy ? -1 : 1,
     dx: 0,
     target: -1,
     slow: 0,
@@ -176,14 +167,14 @@ export type FX = {
   crit: boolean;
   style: number;
 };
-export const lanes = [272, 349, 426];
+export const lanes = [239, 339, 438];
 export const spots = [
-  [214, 256],
-  [411, 323],
-  [332, 437],
-  [359, 211],
-  [164, 436],
-  [105, 336],
+  [229, 215],
+  [355, 328],
+  [456, 439],
+  [466, 214],
+  [227, 438],
+  [111, 326],
 ];
 export function begin(f: Fort) {
   const w = f.mode === "normal" ? f.stage : f.wave,
@@ -198,6 +189,8 @@ export function begin(f: Fort) {
       (240 + f.levels[Math.max(0, v - 1)] * 15) *
         (1 + 0.12 * (f.gear[v - 1] || 0)),
     );
+    if (u.k < 4 && f.learned.includes(0))
+      u.hp = u.max = Math.round(u.max * 1.35);
     if (!v) u.hp = 0;
     u.energy = 100;
     return u;
@@ -238,7 +231,7 @@ export function begin(f: Fort) {
     const u = unit(
       k,
       i,
-      raid ? 740 : 855 + (i % 3) * 68,
+      raid ? 740 : (i < 3 ? 637 : 839) + (i % 3) * 47,
       raid ? 350 : lanes[(i + w) % 3] + ((i % 3) - 1) * 9,
       hp,
       true,
@@ -272,6 +265,18 @@ export function begin(f: Fort) {
     freeze: 0,
     banner: 0,
     caster: 0,
+    casterId: 0,
+    origin: 0,
+    incoming: [] as {
+      a: Unit;
+      b: Unit;
+      style: number;
+      damage: number;
+      type: number;
+      ice: boolean;
+      left: number;
+      time: number;
+    }[],
     cool: 0,
     warning: 0,
     thunder: 0,
@@ -324,9 +329,13 @@ function hit(
   b.flash = 3;
   if (b.k !== 5 || !b.enemy) {
     b.dx = (b.enemy ? 1 : -1) * (force || 2);
-    if (force) b.stun = 8;
+    if (force) b.stun = Math.max(b.stun, 8);
   }
   fx(g, 0, a, b, 14, style, n, crit);
+  if (crit && !a.enemy && g.tick - g.thunder > 10) {
+    g.freeze = Math.max(g.freeze, 1);
+    g.thunder = g.tick;
+  }
   if (crit || force) g.shake = Math.max(g.shake, force ? 6 : 3);
   if (!b.hp) {
     b.dead = b.enemy ? 16 : 116;
@@ -350,6 +359,37 @@ export function advance(f: Fort, g: Match, skill = -1) {
   for (const e of g.foes) if (e.delay > 0) e.delay--;
   const enemies = g.foes.filter(alive),
     team = g.heroes.filter(alive);
+  const has = (i: number) => f.mode === "normal" && f.learned.includes(i);
+  function queue(
+    a: Unit,
+    b: Unit,
+    style: number,
+    damage: number,
+    type: number,
+    ice = false,
+  ) {
+    const time = style === 4 ? Math.max(4, Math.ceil(distance(a, b) / 85)) : 5;
+    g.incoming.push({ a, b, style, damage, type, ice, time, left: time });
+  }
+  const beforeKills = g.kills;
+  g.incoming = g.incoming.filter((s) => {
+    if (!alive(s.b)) return false;
+    if (--s.left > 0) return true;
+    fx(g, s.type, s.a, s.b, 6, s.style);
+    if (s.ice) s.b.ice = 45 + f.buff[5] * 40;
+    hit(g, s.a, s.b, s.damage, s.style);
+    if (s.type === 2) g.shake = 6;
+    return false;
+  });
+  if (has(12) && g.tick % 60 === 0) {
+    const tower = unit(0, -1, 60, 245, 1);
+    for (const b of enemies
+      .filter(alive)
+      .sort((a, b) => a.x - b.x)
+      .slice(0, has(15) ? 3 : 1))
+      queue(tower, b, 2, 100, 1);
+  }
+
   const actor = g.heroes[skill],
     combo =
       skill === 6 &&
@@ -359,7 +399,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
       );
   if (
     !g.cool &&
-    enemies.length &&
+    enemies.some(alive) &&
     (combo || (actor && alive(actor) && actor.energy >= 100))
   ) {
     const a = combo ? team.find((u) => u.id === 24)! : actor;
@@ -377,10 +417,26 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.caster = k;
     g.banner = 22;
     g.cool = 24;
-    g.shake = 9;
-    g.freeze = 3;
+    g.casterId = a.id;
+    a.facing = 1;
+    g.origin = a.i;
+    for (const h of team)
+      if (h.skill === 22) {
+        h.wind = 0;
+        h.shot = 0;
+      }
+  }
+  // The finisher lands on the first contact pose, after the wind-up.
+  if (g.banner === 12 && alive(g.heroes[g.origin])) {
+    const a = g.heroes[g.origin],
+      k = g.caster,
+      combo = k === 6;
+    g.shake = 6;
+    g.freeze = 2;
+    if (has(11))
+      for (const h of team) if (h.skill > 0) h.energy = Math.max(h.energy, 35);
     const victims = enemies
-      .slice()
+      .filter(alive)
       .sort((b, c) => distance(a, b) - distance(a, c))
       .slice(0, [5, 7, 6, 4, 14, 12, 30][k]);
     const dmg = g.attrs[a.i].damage;
@@ -389,13 +445,14 @@ export function advance(f: Fort, g: Match, skill = -1) {
       g.life = Math.min(100, g.life + 10);
     }
     for (const e of victims) {
-      fx(g, 2, a, e, 21, k);
+      fx(g, 2, a, e, 9, k);
+      if (has(10)) e.stun = Math.max(e.stun, 20);
       if (k === 2 || k === 5 || combo) {
         e.stun = 44;
         e.wind = 0;
         g.warning = 0;
       }
-      if (k === 3 || k === 1) a.motion = 1;
+
       hit(
         g,
         a,
@@ -428,138 +485,154 @@ export function advance(f: Fort, g: Match, skill = -1) {
       continue;
     }
     if (!u.enemy)
-      u.energy = Math.min(100, u.energy + (0.46 + 0.04 * f.buff[2]));
-    u.x = Math.max(50, Math.min(935, u.x + u.dx));
+      u.energy = Math.min(
+        100,
+        u.energy + (0.46 + 0.04 * f.buff[2]) * (has(8) ? 1.5 : 1),
+      );
+    u.x = u.enemy ? Math.max(50, Math.min(935, u.x + u.dx)) : u.home;
     u.dx *= 0.56;
     if (u.stun > 0) {
       u.stun--;
       continue;
     }
     if (u.ice > 0) u.ice--;
-    if (u.skill > 8) continue;
+    if (u.skill > 0) continue;
     const k = u.k,
       all = u.enemy ? team : enemies;
-    const targets = all
-      .filter(alive)
-      .sort((a, b) => distance(u, a) - distance(u, b));
     const boss = u.enemy && k === 5;
-    const ranged = u.enemy ? k === 2 || k === 4 || boss : k === 4 || k === 5;
-    const attr = g.attrs[u.i];
-    let target = targets[0];
-    if (!u.enemy && k === 4 && targets.length)
-      target = targets.find((v) => v.k === 2) || target;
+    const ranged = u.enemy ? k === 2 || boss : k >= 4;
     const range = u.enemy
-      ? ranged
-        ? 415
-        : 61
+      ? boss
+        ? 285
+        : ranged
+          ? 375
+          : 83
       : ranged
-        ? 605 + f.buff[1] * 30
-        : 95 + f.buff[1] * 10;
+        ? 625 + f.buff[1] * 25
+        : 96 + f.buff[1] * 3;
+    const inReach = (v: Unit) =>
+      alive(v) &&
+      (ranged
+        ? distance(u, v) <= range
+        : Math.abs(u.y - v.y) <= 49 && Math.abs(u.x - v.x) <= range);
+    const targets = all
+      .filter(inReach)
+      .sort((a, b) => (u.enemy ? distance(u, a) - distance(u, b) : a.x - b.x));
+    const target = targets[0];
     if (u.wind > 0) {
       if (--u.wind > 0) continue;
-      target = all.find((v) => v.i === u.target && alive(v)) || target;
-      if (!target) continue;
+      const v = targets.find((x) => x.i === u.target);
+      if (!v) {
+        if (boss) g.warning = 0;
+        continue;
+      }
       u.shot = 8;
+      u.facing = v.x < u.x ? -1 : 1;
       if (u.enemy) {
         const value =
           (9 + Math.min(70, g.w * 2)) *
           (boss ? (g.w === 10 ? 4.1 : 2.6) : k === 3 ? 1.4 : 1);
-        if (boss) {
-          for (const h of team) {
-            fx(g, 2, u, h, 16, 5);
-            hit(g, u, h, value, 5, 4);
+        for (const h of boss ? team : [v]) {
+          if (!alive(h)) continue;
+          if (ranged) queue(u, h, boss ? 5 : 4, value, boss ? 2 : 1);
+          else {
+            fx(g, 1, u, h, 6, 1);
+            hit(g, u, h, value, 2);
+            if (has(2) && h.k < 4) {
+              fx(g, 1, h, u, 6, 3);
+              hit(g, h, u, 60, 3);
+            }
           }
-          g.warning = 0;
-          g.shake = 8;
-        } else {
-          fx(g, 1, u, target, 6, k);
-          hit(g, u, target, value, 2);
         }
+        if (boss) g.warning = 0;
         u.slow = boss ? (g.w === 10 ? 43 : 57) : 31;
       } else {
-        const style = u.k;
+        const attr = g.attrs[u.i];
         const impact =
           attr.damage *
           (1 + f.gear[u.id] * 0.16) *
-          (1 + (tier(u.id) === 4 ? 0.16 : 0));
-        const group = targets
+          (tier(u.id) === 4 ? 1.16 : 1) *
+          (k < 4 && has(1)
+            ? 1.4
+            : k === 4 && has(4)
+              ? 1.3
+              : k === 5 && has(9)
+                ? 1.5
+                : 1);
+        const extra = attr.kind === 2 ? 5 : attr.chain + (k === 1 ? 1 : 0);
+        const others = all
           .filter(
-            (e) =>
-              e !== target &&
-              (attr.kind === 2
-                ? distance(e, target) < attr.splash * 7
-                : distance(e, target) < 135),
+            (x) =>
+              alive(x) &&
+              x !== v &&
+              distance(x, v) < (attr.kind === 2 ? attr.splash * 7 : 123),
           )
-          .slice(0, attr.kind === 2 ? 5 : attr.chain + (k === 1 ? 1 : 0));
-        for (const e of [target, ...group]) {
-          fx(g, 1, u, e, 7, style);
-          if (attr.kind === 1) e.ice = 45 + f.buff[5] * 40;
-          hit(
-            g,
-            u,
-            e,
-            attr.execute && e.k === 3 && e.hp < e.max * 0.35
-              ? e.hp
-              : impact * (e === target ? 1 : 0.62),
-            style,
-            g.group.linked[2] && u.id === 43 ? 9 : 0,
+          .slice(
+            0,
+            extra + ((!ranged && has(3)) || (k === 4 && has(7)) ? 2 : 0),
           );
+        for (const b of [v, ...others]) {
+          const damage =
+            attr.execute && b.k === 3 && b.hp < b.max * 0.35
+              ? b.hp
+              : impact * (b === v ? 1 : 0.62);
+          if (ranged)
+            queue(u, b, k, damage, 1, attr.kind === 1 || (k === 4 && has(6)));
+          else {
+            fx(g, 1, u, b, 6, k);
+            if (attr.kind === 1) b.ice = 45 + f.buff[5] * 40;
+            hit(g, u, b, damage, k, g.group.linked[2] && u.id === 43 ? 9 : 0);
+          }
         }
-        u.slow = Math.max(4, attr.delay * 2 + [1, 5, 2, -2, 4, 6][k]);
+        u.slow = Math.max(
+          5,
+          Math.round(
+            (attr.delay * 2 + [1, 5, 2, -2, 4, 6][k]) *
+              (k === 4 && has(5) ? 0.65 : 1),
+          ),
+        );
         u.energy = Math.min(100, u.energy + 5);
       }
       continue;
     }
     u.slow = Math.max(0, u.slow - 1);
-    if (target && distance(u, target) <= range) {
+    if (target) {
       if (!u.slow) {
         u.wind = boss ? 29 : u.enemy ? 8 : [6, 9, 6, 4, 8, 10][k];
+        u.motion = u.wind;
+        u.facing = target.x < u.x ? -1 : 1;
         u.target = target.i;
         if (boss) g.warning = 29;
       }
       continue;
     }
-    if (u.enemy) {
-      const speed =
-        (k === 1 || k === 6 ? 5.6 : k === 3 ? 2 : 3.1) * (u.ice ? 0.45 : 1);
-      u.x -= speed;
-      u.walk = speed;
-      if (target && Math.abs(u.x - target.x) < 110)
-        u.y +=
-          Math.sign(target.y - u.y) * Math.min(3, Math.abs(target.y - u.y));
-      if (u.x <= 55 && !g.raid) {
-        u.hp = 0;
-        g.life = Math.max(0, g.life - (boss ? 100 : 20));
-      }
-    } else {
-      const tx = target ? Math.min(730, target.x - range * 0.65) : u.home,
-        ty = target && !ranged ? target.y : u.base;
-      const dx = Math.max(-8, Math.min(8, tx - u.x)),
-        dy = Math.max(-4, Math.min(4, ty - u.y));
-      if (Math.abs(dx) + Math.abs(dy) > 1) {
-        u.x += dx;
-        u.y += dy;
-        u.walk = dx || dy;
-      }
+    if (!u.enemy) continue;
+    const speed =
+      (k === 1 || k === 6 ? 5.6 : k === 3 ? 2 : 3.1) * (u.ice ? 0.45 : 1);
+    u.x -= speed;
+    u.walk = speed;
+    u.facing = -1;
+    if (u.x <= 55 && !g.raid) {
+      u.hp = 0;
+      g.life = Math.max(0, g.life - (boss ? 100 : 20) * (has(13) ? 0.5 : 1));
     }
   }
   if (g.warning) g.warning--;
-  for (const list of [team, enemies])
-    for (const a of list)
-      for (const b of list)
-        if (
-          a.i < b.i &&
-          Math.abs(a.x - b.x) < (a.enemy ? 48 : 73) &&
-          Math.abs(a.y - b.y) < (a.enemy ? 48 : 75)
-        ) {
-          const [top, bottom] = a.y < b.y ? [a, b] : [b, a];
-          const spread = Math.min(
-            7,
-            ((a.enemy ? 48 : 75) - (bottom.y - top.y)) / 2,
-          );
-          top.y = Math.max(219, top.y - spread);
-          bottom.y = Math.min(450, bottom.y + spread);
-        }
+  for (const a of enemies)
+    for (const b of enemies)
+      if (
+        a.i < b.i &&
+        alive(a) &&
+        alive(b) &&
+        Math.abs(a.y - b.y) < 49 &&
+        Math.abs(a.x - b.x) < 45
+      )
+        b.x = Math.min(935, Math.max(a.x, b.x) + 3);
+  if (has(14) && g.life > 0)
+    g.life = Math.min(
+      100,
+      g.life + 10 * (Math.floor(g.kills / 5) - Math.floor(beforeKills / 5)),
+    );
   g.end = g.raid
     ? g.tick >= 400
     : !g.life || g.foes.every((e) => e.hp <= 0) || g.tick >= 1200;
@@ -597,6 +670,8 @@ export function complete(f: Fort, index: number, log: string) {
   const g = replayMatch(f, log);
   if (!g) return false;
   if (!g.won) {
+    if (!f.lessons.includes(index) && f.lessons.length < 16)
+      f.lessons.push(index);
     f.reinforce++;
     return true;
   }

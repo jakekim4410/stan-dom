@@ -1,30 +1,82 @@
-import { type Match, type Unit, tints, skills } from "./march";
+import { type Match, type Unit, tints } from "./march";
+import { styles } from "./moves";
 import { names } from "./siege";
 import atlas from "./atlas.json";
+import frames from "./frames.json";
 type C = CanvasRenderingContext2D;
-const silver = "#dffaff";
-const ink = "#21192d",
-  gold = "#ffce61";
-function poly(c: C, color: string, pts: number[], stroke = ink, lw = 2) {
-  c.beginPath();
-  c.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
-  c.closePath();
-  c.fillStyle = color;
-  c.fill();
-  if (lw) {
-    c.strokeStyle = stroke;
-    c.lineWidth = lw;
-    c.stroke();
+const gold = "#ffce61",
+  ink = "#21192d";
+const cache = new Map<string, HTMLImageElement>();
+function asset(path: string) {
+  let img = cache.get(path);
+  if (!img) {
+    img = new Image();
+    img.src = path;
+    cache.set(path, img);
   }
+  return img;
 }
-function line(c: C, col: string, w: number, ...p: number[]) {
-  c.beginPath();
-  c.moveTo(p[0], p[1]);
-  for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
-  c.strokeStyle = col;
-  c.lineWidth = w;
-  c.stroke();
+const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
+const actors = (id: number) => asset("/units/" + Math.floor(id / 6) + ".png");
+const foe = (model: number) => asset(model < 9 ? "/rebel.png" : "/guard.png");
+const impact = () => asset("/impact.png");
+export function loadedArt(g: Match) {
+  const list = [
+    impact(),
+    ...g.heroes.filter((h) => h.id >= 0).map((h) => actors(h.id)),
+    ...g.foes.map((u) => foe(enemyModel(g, u))),
+  ];
+  return list.every(ready);
+}
+const contours = new Map<number, Path2D[]>();
+function actor(c: C, id: number, pose: number, scale: number) {
+  const idx = id * 10 + pose;
+  const [x, y, w, h, paths] = frames[idx] as [
+    number,
+    number,
+    number,
+    number,
+    string[],
+  ];
+  const size = (scale * 109) / Number(frames[id * 10][3]);
+  let clips = contours.get(idx);
+  if (!clips) {
+    clips = paths.map((p) => new Path2D(p));
+    contours.set(idx, clips);
+  }
+  c.save();
+  c.scale(size, size);
+  c.translate(-x - w / 2, -y - h);
+  for (const clip of clips) c.clip(clip);
+  c.drawImage(actors(id), x, y, w, h, x, y, w, h);
+  c.restore();
+}
+function enemyModel(g: Match, u: Unit) {
+  if (u.k === 5)
+    return g.boss.includes("여포")
+      ? 11
+      : g.boss === "장량"
+        ? 9
+        : g.w > 10
+          ? 10
+          : 8;
+  return !g.campaign || g.w > 10 ? 10 : [6, 6, 7, 9, 10, 8, 6][u.k];
+}
+export function poseFor(u: Unit, t: number) {
+  const move = styles[u.id];
+  if (u.skill) {
+    const phase = Math.max(0, 21 - u.skill);
+    return phase === 10 ? 7 : move.poses[Math.min(9, Math.floor(phase / 2))];
+  }
+  if (u.wind) {
+    const p = 1 - u.wind / u.motion;
+    if (p < 0.22) return 1;
+    if (p < 0.52) return 5;
+    return 6;
+  }
+  if (u.shot) return [1, 2, 3, 4, 8, 8, 7, 7, 7][u.shot];
+  if (u.flash) return 5;
+  return Math.sin(t * 0.09 + u.i) > 0.82 ? 1 : 0;
 }
 function disc(c: C, col: string, x: number, y: number, r: number, h = r) {
   c.beginPath();
@@ -32,63 +84,36 @@ function disc(c: C, col: string, x: number, y: number, r: number, h = r) {
   c.fillStyle = col;
   c.fill();
 }
-const sheets: HTMLImageElement[] = [];
 function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   if (u.id < 0 || (u.enemy && (u.delay > 0 || (!u.hp && !u.dead)))) return;
   const e = u.enemy,
     boss = e && u.k === 5,
     live = u.hp > 0;
-  const model = !e
-    ? u.k
-    : boss
-      ? g.boss.includes("여포")
-        ? 11
-        : g.boss === "장량"
-          ? 9
-          : g.w > 10
-            ? 10
-            : 8
-      : !g.campaign || g.w > 10
-        ? 10
-        : [6, 6, 7, 9, 10, 8, 6][u.k];
-  const bank = Math.floor(model / 3),
-    row = (model % 3) * 6;
-  if (!sheets[bank]) {
-    const sheet = new Image();
-    sheet.src = "/" + ["oath", "shu", "rebel", "guard"][bank] + ".png";
-    sheets[bank] = sheet;
-  }
-  const sheet = sheets[bank];
-  if (!sheet.complete || !sheet.naturalWidth) return;
-  const scale = boss ? 1.35 : e ? (model === 9 ? 0.92 : 0.76) : 1;
-  const ult = u.skill > 0,
-    leap = ult ? Math.sin((Math.PI * u.skill) / 22) : 0;
-  const run = Math.floor((t + u.i) / 3) % 4;
-  const frame = ult
-    ? u.skill > 18
-      ? 3
-      : u.skill > 10
-        ? 5
-        : u.skill > 3
-          ? 4
-          : 0
-    : u.wind
+  const model = e ? enemyModel(g, u) : u.id;
+  const sheet = e ? foe(model) : actors(model);
+  if (!ready(sheet)) return;
+  const scale = boss
+    ? 1.3
+    : e
+      ? model === 9
+        ? 0.87
+        : 0.73
+      : [2, 3, 41, 43, 59].includes(model)
+        ? 1.08
+        : 1;
+  const move = styles[u.id];
+  const pose = e
+    ? u.wind
       ? 3
       : u.shot > 2
         ? 4
         : u.walk
-          ? [1, 0, 2, 0][run]
-          : 0;
-  const [x, y, w, h] = atlas[bank][row + frame];
-  const size =
-    (scale * (model === 1 || model === 2 ? 118 : 110)) / atlas[bank][row][3];
-  const step =
-    frame === 4
-      ? [22, 29, 24, 37, 4, 7, 15, 3, 4, 14, 23, 24][model]
-      : frame === 3
-        ? -6
-        : 0;
-  const bob = u.walk ? (run % 2 ? 0 : 4) : Math.sin(t * 0.15 + u.i) * 1.4;
+          ? [1, 0, 2, 0][Math.floor((t + u.i) / 3) % 4]
+          : 0
+    : poseFor(u, t);
+  const bob = u.walk
+    ? Math.abs(Math.sin(t * 0.48)) * 4
+    : Math.sin(t * 0.15 + u.i) * 1.3;
   c.save();
   c.translate(u.x, u.y);
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
@@ -104,28 +129,49 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
     c.translate(30 * (1 - u.dead / 16), -22 * Math.sin(u.dead * 0.2));
     c.rotate(1.3 * (1 - u.dead / 16));
   }
-  c.scale(e ? -1 : 1, 1);
-  c.translate(
-    step + leap * (model < 4 ? 35 : 6) - (u.flash ? 6 : 0),
-    -bob - leap * (model === 3 ? 59 : 34),
-  );
-  if (u.flash) c.filter = "brightness(2.2)";
-  if (ult) {
-    c.shadowColor = tints[u.k];
-    c.shadowBlur = 15;
+  c.scale(u.facing, 1);
+  if (u.flash) {
+    c.filter = "brightness(1.9)";
+    c.translate(-u.flash * 1.8, 0);
   }
-  c.imageSmoothingEnabled = true;
-  c.drawImage(
-    sheet,
-    x,
-    y,
-    w,
-    h,
-    -w * size * 0.5,
-    -h * size,
-    w * size,
-    h * size,
-  );
+  c.translate(0, -bob);
+  if (e) {
+    const bank = Math.floor(model / 3),
+      row = (model % 3) * 6;
+    const [x, y, w, h] = atlas[bank][row + pose];
+    const size = (scale * 110) / atlas[bank][row][3];
+    c.drawImage(
+      sheet,
+      x,
+      y,
+      w,
+      h,
+      (-w * size) / 2 + (pose === 4 ? 15 : 0),
+      -h * size,
+      w * size,
+      h * size,
+    );
+  } else {
+    const phase = 21 - u.skill;
+    const lift =
+      u.skill && phase < 10
+        ? Math.max(0, Math.sin(((phase - 3) * Math.PI) / 7)) * move.lift * 0.42
+        : 0;
+    const step =
+      pose === 7
+        ? move.reach * 0.52
+        : pose === 8
+          ? move.reach * 0.3
+          : pose === 5
+            ? -4
+            : 0;
+    c.translate(step, -lift);
+    if (u.skill) {
+      c.shadowColor = move.color;
+      c.shadowBlur = 13;
+    }
+    actor(c, u.id, pose, scale);
+  }
   c.restore();
   c.save();
   c.translate(u.x, u.y + 6);
@@ -146,6 +192,44 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
     c.fillStyle = gold;
     c.fillText("✦ ✦", -14, -95 * scale);
   }
+  c.restore();
+}
+const rows = [0, 0, 1, 3, 3, 2, 1];
+function burst(
+  c: C,
+  row: number,
+  frame: number,
+  x: number,
+  y: number,
+  size: number,
+  dir = 1,
+) {
+  const img = impact();
+  if (!ready(img)) return;
+  const cuts = [
+    [0, 260, 506, 764, 1048, 1304, 1536],
+    [0, 227, 480, 744, 1030, 1280, 1536],
+    [0, 225, 475, 740, 1030, 1280, 1536],
+    [0, 225, 470, 739, 1030, 1280, 1536],
+  ];
+  const l = cuts[row][frame],
+    w = cuts[row][frame + 1] - l;
+  c.save();
+  c.translate(x, y);
+  c.scale(dir, 1);
+  c.globalCompositeOperation = "screen";
+  c.drawImage(
+    img,
+    l,
+    row * 256,
+    w,
+    250,
+    -size * 0.5,
+    -size * (row === 2 || row === 1 ? 0.8 : 0.5) +
+      (row === 2 || row === 1 ? 41 : 0),
+    size,
+    size,
+  );
   c.restore();
 }
 export function paint(c: C, g: Match, t: number, preview = false, low = false) {
@@ -170,149 +254,136 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
   }
   for (const u of [...g.heroes, ...g.foes].sort((a, b) => a.y - b.y))
     fighter(c, u, t, g, preview);
-  for (const e of g.effects) {
-    const z = e.life / e.time,
-      p = 1 - z,
-      col = tints[e.style];
+  for (const s of g.incoming) {
+    const p = (s.time - s.left) / (s.time - 1);
+    const x = s.b.x,
+      y = s.b.y - 43;
     c.save();
-    c.translate(e.u, e.v);
-    if (e.kind === 0) {
-      c.font = "bold " + (e.crit ? 25 : 18) + "px monospace";
-      c.strokeStyle = ink;
-      c.lineWidth = 4;
-      c.fillStyle = e.crit ? gold : "#ffffff";
-      const msg = (e.crit ? "✦" : "") + e.damage;
-      c.strokeText(msg, -12, -28 - 48 * p);
-      c.fillText(msg, -12, -28 - 48 * p);
+    if (s.style === 4) {
+      // Short fletched arrow on an arc, without a luminous tail.
+      const dx = x - s.a.x,
+        dy = y - s.a.y + 55;
+      c.translate(s.a.x + p * dx, s.a.y - 55 + p * dy - 104 * p * (1 - p));
+      c.rotate(Math.atan2(dy - 104 * (1 - 2 * p), dx));
+      c.fillStyle = "#44241a";
+      c.fillRect(-16, -2, 31, 4);
+      c.fillStyle = "#ffcd82";
+      c.fillRect(-14, -1, 29, 1.5);
+      c.fillStyle = "#fff";
+      c.fill(
+        new Path2D("M12 -4L23 0L12 4ZM-10 0L-18 -4L-22 -4L-18 0L-22 4L-18 4Z"),
+      );
     } else {
-      c.globalCompositeOperation = "lighter";
-      c.globalAlpha = Math.min(e.kind === 2 ? 0.66 : 1, z * 2);
-      if (!low) {
-        c.shadowColor = col;
-        c.shadowBlur = e.kind === 2 ? 17 : 6;
-      }
-      if (e.kind === 3) {
-        for (let j = 0; j < 10; j++) {
-          const r = 9 + p * 48;
-          c.fillStyle = j % 2 ? gold : "#ff5031";
-          c.fillRect(
-            Math.sin(j * 2.4) * r,
-            Math.cos(j * 2.4) * r + p * p * 30,
-            6 * z + 2,
-            6 * z + 2,
-          );
-        }
-      } else if (e.style === 5 || e.style === 6) {
-        const x = e.kind === 2 ? 0 : e.x - e.u,
-          y = e.kind === 2 ? -e.v : e.y - e.v;
-        for (let j = 0; j < 2; j++) {
-          const pts = [x, y];
-          for (let i = 1; i < 9; i++)
-            pts.push(
-              x * (1 - i / 9) + Math.sin(i * 63 + t + j * 8) * 16,
-              y * (1 - i / 9),
-            );
-          pts.push(0, 0);
-          line(c, j ? "white" : col, j ? 2 : 7, ...pts);
-        }
-      } else if (e.style === 4) {
-        for (let j = 0; j < (e.kind === 2 ? 6 : 1); j++) {
-          const x = e.kind === 2 ? j * 19 - 124 : e.x - e.u,
-            y = e.kind === 2 ? -e.v : e.y - e.v;
-          line(c, col, 3, x * z, y * z, -j * 5, j * 4);
-          poly(
-            c,
-            "white",
-            [-j * 5, j * 4, -j * 5 - 12, j * 4 - 10, -j * 5 - 14, j * 4 + 1],
-            col,
-            1,
-          );
-        }
-      } else {
-        const r = (e.kind === 2 ? 78 : 37) + p * 38;
-        c.rotate((e.style === 1 ? -1 : 1) * p * 2.1);
-        for (let j = 0; j < (e.kind === 2 ? 2 : 1); j++) {
-          c.rotate(1.9);
-          c.beginPath();
-          c.arc(0, 0, r, 0, 4.3);
-          c.arc(0, 0, r * 0.76, 4.3, 0, true);
-          c.fillStyle = col + "86";
-          c.fill();
-          c.strokeStyle = col;
-          c.lineWidth = 3;
-          c.stroke();
-        }
-        if (e.style === 3 || e.style === 0)
-          line(c, "white", 6 * z, e.x - e.u, e.y - e.v, 54, 12);
-      }
-      if (e.kind === 2) {
-        if (e.style === 5 || e.style === 6) {
-          c.save();
-          c.scale(1, 0.48);
-          c.rotate(p * 4);
-          for (let i = 0; i < 8; i++) {
-            c.rotate(Math.PI / 4);
-            line(c, col, 4, 61, 0, 83, 0);
-            line(c, col, 3, 65, 8, 80, 8);
-            line(c, col, 1, 0, 62, 62, 0);
-          }
-          c.restore();
-        }
-        if (e.style === 0 || e.style === 6) {
-          line(c, gold, 9 * z, -65, -55, 62, 40);
-          line(c, silver, 7 * z, -57, 50, 76, -74);
-        }
-        if (e.style === 2) {
-          for (let i = 0; i < 8; i++) {
-            const x = i * 23 - 85;
-            poly(
-              c,
-              "#ff702b",
-              [x, 40, x + 3, 33 - 115 * Math.sin(3 * p + i * 0.17), x + 14, 40],
-              gold,
-              1,
-            );
-          }
-        }
-        if (e.style === 3) {
-          for (let i = 0; i < 5; i++)
-            line(
-              c,
-              silver,
-              z * 4,
-              -150,
-              40 - i * 16,
-              130 - i * 10,
-              -20 + i * 6,
-            );
-        }
-        c.strokeStyle = col;
-        c.lineWidth = 5 * z;
-        c.beginPath();
-        c.ellipse(0, 23, 120 * p, 54 * p, 0, 0, 7);
-        c.stroke();
-      }
-      for (let j = 0; j < 6; j++)
-        line(
-          c,
-          j % 2 ? "white" : col,
-          3 * z,
-          0,
-          0,
-          Math.cos(j * 5) * 34 * p,
-          Math.sin(j * 5) * 40 * p,
-        );
+      burst(
+        c,
+        s.style === 2 ? 1 : 2,
+        Math.min(1, Math.floor(p * 3)),
+        x,
+        y,
+        105,
+      );
     }
     c.restore();
   }
+  if (g.banner > 12 && g.banner <= 16)
+    for (const u of g.foes
+      .filter((u) => !u.delay && u.hp > 0)
+      .sort(
+        (a, b) =>
+          Math.abs(a.x - g.heroes[g.origin].x) -
+          Math.abs(b.x - g.heroes[g.origin].x),
+      )
+      .slice(0, [5, 7, 6, 4, 14, 12, 30][g.caster])) {
+      burst(
+        c,
+        rows[g.caster],
+        Math.floor((16 - g.banner) / 2),
+        u.x,
+        u.y - 43,
+        126,
+      );
+    }
+  for (const e of g.effects) {
+    const z = e.life / e.time,
+      p = 1 - z;
+    if (e.kind === 0) continue;
+    if (e.kind === 3) {
+      for (let i = 0; i < 7; i++)
+        disc(
+          c,
+          i % 2 ? gold : "#fff",
+          e.u + Math.sin(i * 9) * p * 39,
+          e.v + Math.cos(i * 9) * p * 39 + p * p * 30,
+          2 * z,
+        );
+      continue;
+    }
+    const big = e.kind === 2;
+    const row = rows[e.style];
+    burst(
+      c,
+      row,
+      Math.min(5, 2 + Math.floor(p * 4)),
+      e.u,
+      e.v,
+      big ? (low ? 103 : 142) : 86,
+      e.style === 3 ? -1 : 1,
+    );
+    if (big && e.style === 0)
+      burst(c, row, Math.min(5, 1 + Math.floor(p * 5)), e.u, e.v, 122, -1);
+  }
+  for (const e of g.effects)
+    if (e.kind === 0) {
+      c.save();
+      c.translate(e.u, e.v - 36 - 40 * (1 - e.life / e.time));
+      c.font = "bold " + (e.crit ? 25 : 18) + "px monospace";
+      c.textAlign = "center";
+      c.strokeStyle = ink;
+      c.lineWidth = 4;
+      c.fillStyle = e.crit ? gold : "#fff";
+      c.globalAlpha = Math.min(1, e.life / 5);
+      const msg = (e.crit ? "✦" : "") + e.damage;
+      c.strokeText(msg, 0, 0);
+      c.fillText(msg, 0, 0);
+      c.restore();
+    }
   if (g.banner) {
     c.font = "bold 36px Galmuri11,sans-serif";
     c.textAlign = "center";
     c.strokeStyle = ink;
     c.lineWidth = 7;
-    c.strokeText(skills[g.caster], 480, 134);
-    c.fillStyle = tints[g.caster];
-    c.fillText(skills[g.caster], 480, 134);
+    const title = g.caster === 6 ? "도원결의" : styles[g.casterId].name;
+    c.strokeText(title, 480, 134);
+    c.fillStyle = g.caster === 6 ? tints[6] : styles[g.casterId].color;
+    c.fillText(title, 480, 134);
   }
   c.restore();
+}
+
+export function previewMove(c: C, u: Unit, t: number, low: boolean) {
+  c.clearRect(0, 0, 230, 160);
+  const img = actors(u.id);
+  if (!ready(img)) return false;
+  const phase = t % 68;
+  u.skill = !low && phase < 22 ? 21 - phase : 0;
+  u.wind = !low && phase >= 34 && phase < 41 ? 41 - phase : 0;
+  u.motion = 7;
+  u.shot = !low && phase >= 41 && phase < 49 ? 49 - phase : 0;
+  const pose = low ? 0 : poseFor(u, t);
+  c.save();
+  c.translate(95, 147);
+  disc(c, "#09061788", 0, 0, 58, 7);
+  if (u.skill)
+    c.translate(
+      0,
+      -Math.max(0, Math.sin(((phase - 3) * Math.PI) / 7)) *
+        styles[u.id].lift *
+        0.24,
+    );
+  if (pose === 7) c.translate(styles[u.id].reach * 0.45, 0);
+  actor(c, u.id, pose, 1.07);
+  c.restore();
+  if (!low && ((phase >= 10 && phase < 16) || (phase >= 41 && phase < 47)))
+    burst(c, rows[u.k], phase < 20 ? phase - 10 : phase - 41, 180, 98, 87);
+  return true;
 }

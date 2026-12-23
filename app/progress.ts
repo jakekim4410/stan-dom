@@ -1,3 +1,5 @@
+import { points, ready } from "./doctrine";
+import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist } from "./march";
 import { defense, defend, normalize, type Fort } from "./siege";
 import { pools, tier, today } from "./heroes";
@@ -24,7 +26,9 @@ export function perkAction(
   now: number,
 ) {
   const day = today(now);
-  if (name === "march") {
+  if (name === "learn" && ready(f, i) && points(f) > 0) f.learned.push(i);
+  else if (name === "refund" && f.learned.length) f.learned = [];
+  else if (name === "march") {
     if (!complete(f, i, path)) return false;
   } else if (
     name === "gear" &&
@@ -76,6 +80,10 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      learned: f.learned,
+      lessons: f.lessons,
+      cleared: f.cleared,
+      stars: f.stars,
       gems: f.gems + Math.floor((f.wave - 1) / 3),
       cycles: f.cycles + 1,
       tree: f.tree,
@@ -112,7 +120,7 @@ export function perkAction(
     f.merchant = f.wave;
     invite(f, pools[2][(f.seed + i) % pools[2].length]);
   } else return false;
-  f.history.push([name, i, path].join(":"));
+  f.history.push([name === "march" ? "guard" : name, i, path].join(":"));
   return true;
 }
 function invite(f: Fort, i: number) {
@@ -146,8 +154,18 @@ export function restoreFort(input: Fort, now: number) {
       else if (id === "0" || id === "2") f.coins += id === "0" ? 25 : 50;
       continue;
     }
+    if (name === "march") {
+      replayV1(f, +id, arg);
+      continue;
+    }
     if (!defend(f, name, +id, arg))
-      perkAction(f, name, +id, arg, name === "daily" ? +id * 86400000 : now);
+      perkAction(
+        f,
+        name === "guard" ? "march" : name,
+        +id,
+        arg,
+        name === "daily" ? +id * 86400000 : now,
+      );
   }
   f.legacy = false;
   enlist(f);
