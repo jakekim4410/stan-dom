@@ -9,39 +9,9 @@ import {
   Compass,
   CloudFog,
 } from "lucide-react";
-import type { Save } from "./world";
-import { pay, give } from "./world";
-const relics = [
-  "조개 왕관",
-  "푸른 해시계",
-  "인어의 빗",
-  "노을 유리병",
-  "달팽이 우편함",
-  "여우별 지도",
-  "구름 종",
-  "파도 오르골",
-  "바다의 심장",
-];
+import { chart, dist, relics, type Save } from "./world";
+import type { Command } from "./engine";
 const terrain = [Footprints, Mountain, TentTree, Gem, Star, Anchor];
-const dist = (a: number, b: number) =>
-  Math.abs((a % 7) - (b % 7)) + Math.abs(Math.floor(a / 7) - Math.floor(b / 7));
-function chart(day: number, stage: number) {
-  let seed = day * 173 + stage * 301;
-  function rand(n: number) {
-    seed = (seed * 16807) % 2147483647;
-    return seed % n;
-  }
-  const grid: number[] = Array.from({ length: 49 }, () => {
-    const r = rand(100);
-    return r < 18 ? 1 : r < 27 ? 2 : r < 48 ? 3 : 0;
-  });
-  grid[45] = 5;
-  grid[rand(7)] = 4;
-  grid[14 + rand(7)] = 4;
-  grid[28 + rand(7)] = 4;
-  return grid;
-}
-import { initialTrip } from "./world";
 export default function Island({
   s,
   change,
@@ -49,7 +19,7 @@ export default function Island({
   bonus,
 }: {
   s: Save;
-  change: (f: (d: Save) => string) => void;
+  change: (a: Command) => void;
   now: number;
   bonus: boolean;
 }) {
@@ -57,70 +27,9 @@ export default function Island({
     day = Math.floor((now + 32400000) / 86400000);
   const grid = chart(t.day || day, t.stage);
   const cost = (i: number) => (grid[i] === 1 ? 2 : 1);
-  function step(i: number) {
-    change((d) => {
-      const a = d.trip;
-      if (dist(i, a.at) !== 1 || a.food < cost(i)) return "";
-      a.at = i;
-      a.food -= cost(i);
-      if (!a.visited.includes(i)) {
-        a.visited.push(i);
-        if (grid[i] === 2) {
-          a.food += 4;
-          return "야영지 · 식량 +4";
-        }
-        if (grid[i] === 3) {
-          a.gems++;
-          return "보석을 주웠어요.";
-        }
-        if (grid[i] === 4) {
-          a.stars++;
-          return "별 조각 발견!";
-        }
-      }
-      return "";
-    });
-  }
-  const start = (packed: boolean) =>
-    change((d) => {
-      if (
-        packed &&
-        !pay(d, [
-          [3, 2],
-          [6, 2],
-        ])
-      )
-        return "";
-      d.trip = {
-        ...initialTrip(),
-        day,
-        stage: t.stage,
-        record: t.record,
-        food: (packed ? 26 : 18) + (bonus ? 2 : 0),
-      };
-      return "섬 남쪽에 상륙했어요.";
-    });
-  const finish = (rescue: boolean) =>
-    change((d) => {
-      const a = d.trip;
-      if (!rescue && a.at !== 45) return "";
-      const win = !rescue && a.stars === 3;
-      const gold = rescue ? 0 : a.gems * 30 + a.stars * 40 + (win ? 150 : 0);
-      d.gold += gold;
-      d.xp += gold;
-      if (!rescue && a.gems) give(d, 1, a.gems);
-      d.trip = {
-        ...initialTrip(),
-        stage: t.stage + Number(win),
-        record: Math.max(t.record, gold),
-      };
-      return rescue
-        ? "구조선이 도착했어요. 짐은 두고 왔어요."
-        : (win ? relics[t.stage % 9] + " 복원! " : "귀항 완료 ") +
-            "+" +
-            gold +
-            " G";
-    });
+  const step = (i: number) => change(["step", i]),
+    start = (p: boolean) => change(["start", +p]),
+    finish = (r: boolean) => change(["finish", +r]);
   return (
     <>
       <small>

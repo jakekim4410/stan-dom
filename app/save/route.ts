@@ -1,0 +1,147 @@
+import { defend, defense } from "../siege";
+import { createClient } from "@supabase/supabase-js";
+import { apply, type Command } from "../engine";
+import { fresh, type Save } from "../world";
+export const preferredRegion = "icn1";
+const respond = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+function migrate(input: Partial<Save> | null, now: number) {
+  const s = fresh();
+  if (!input) return s;
+  const clamp = (v: unknown, max: number) =>
+    typeof v === "number" && Number.isSafeInteger(v) && v >= 0
+      ? Math.min(v, max)
+      : 0;
+  s.gold = clamp(input.gold, 10000);
+  s.xp = clamp(input.xp, 25000);
+  s.chapter = clamp(input.chapter, 6);
+  s.order = clamp(input.order, 500);
+  s.decor = clamp(input.decor, 2);
+  s.color = clamp(input.color, 4);
+  s.best = clamp(input.best, 5000);
+  s.hull = clamp(input.hull, 2);
+  s.depth = clamp(input.depth, 500);
+  s.trip.stage = clamp(input.trip?.stage, 100);
+  s.trip.record = clamp(input.trip?.record, 2000);
+  s.bag = s.bag.map((_, i) => clamp(input.bag?.[i], i % 3 === 0 ? 3000 : 100));
+  s.seen = s.bag.map((n, i) => Math.max(n, clamp(input.seen?.[i], 50000)));
+  s.level = s.level.map((_, i) => clamp(input.level?.[i], 5));
+  if ([0, 1, 2].includes(input.work ?? -1)) {
+    s.work = input.work!;
+    s.since = now;
+  }
+  if ([3, 4, 5].includes(input.seed ?? 0) && input.crop) {
+    s.seed = input.seed!;
+    s.crop =
+      now + Math.min(75000, Math.max(0, clamp(input.crop, now + 75000) - now));
+  }
+  if (
+    Array.isArray(input.fort?.history) &&
+    Number.isInteger(input.fort.origin) &&
+    input.fort.origin > 0 &&
+    input.fort.origin < 2147483647
+  ) {
+    s.fort = defense(input.fort.origin);
+    for (const entry of input.fort.history.slice(0, 600)) {
+      if (typeof entry !== "string" || entry.length > 160) break;
+      const [name, id, arg] = entry.split(":");
+      if (
+        !Number.isInteger(+id) ||
+        (!arg && arg !== "") ||
+        !defend(s.fort, name, +id, arg)
+      )
+        break;
+    }
+    s.fort.history = [];
+    s.fort.seed =
+      (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646) + 1;
+  }
+  s.log = ["여행자 계정에 정착했어요."];
+  return s;
+}
+export async function POST(req: Request) {
+  if (
+    req.headers.get("content-type") !== "application/json" ||
+    req.headers.get("origin") !== new URL(req.url).origin
+  )
+    return respond({}, 403);
+  const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) return respond({}, 401);
+  try {
+    const db = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const {
+      data: { user },
+      error,
+    } = await db.auth.getUser(token);
+    if (error || !user) return respond({}, 401);
+    const raw = await req.text();
+    if (raw.length > 20000) return respond({}, 413);
+    const { version, actions, guest } = JSON.parse(raw) as {
+      version: number;
+      actions: Command[];
+      guest: Partial<Save>;
+    };
+    if (!Array.isArray(actions) || actions.length > 50) return respond({}, 400);
+    const b = db.storage.from("harbor-saves-v2"),
+      dir = user.id;
+    const result = await b.list(dir, {
+      limit: 8,
+      sortBy: { column: "name", order: "desc" },
+    });
+    if (result.error) throw result.error;
+    const files = result.data;
+    const rev = files.length ? Number(files[0].name) : 0;
+    const now = Date.now();
+    let save: Save;
+    if (rev) {
+      if (!actions.length && version === rev) return respond({ version, now });
+      const data = await b.download(dir + "/" + files[0].name);
+      if (data.error) throw data.error;
+      save = JSON.parse(await data.data.text());
+      if (version !== rev || !actions.length)
+        return respond({
+          save,
+          version: rev,
+          now,
+          conflict: actions.length > 0,
+        });
+    } else {
+      if (version !== 0 || actions.length) return respond({}, 409);
+      save = migrate(guest, now);
+    }
+    let bonus = false;
+    if (actions.some((a) => a?.[0] === "start")) {
+      const { data } = await db.storage.from("starport-v1").list("lights", {
+        limit: 1,
+        sortBy: { column: "created_at", order: "desc" },
+      });
+      bonus = Date.parse(data?.[0]?.created_at || "") > now - 3600000;
+    }
+    for (const a of actions) apply(save, a, now, bonus);
+    // Immutable revision names make simultaneous writes mutually exclusive.
+    save.fort.history = [];
+    const next = rev + 1;
+    const upload = await b.upload(
+      dir + "/" + String(next).padStart(12, "0"),
+      JSON.stringify(save),
+      { contentType: "application/json", upsert: false, cacheControl: "0" },
+    );
+    if (upload.error) {
+      if (/duplicate|already exists/i.test(upload.error.message))
+        return respond({}, 409);
+      throw upload.error;
+    }
+    if (files.length >= 6)
+      await b.remove(files.slice(3).map((f) => dir + "/" + f.name));
+    return respond({ save, version: next, now });
+  } catch {
+    return respond({}, 503);
+  }
+}

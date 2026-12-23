@@ -24,6 +24,10 @@ import {
   Timer,
   Ship,
 } from "lucide-react";
+import Defense from "./defense";
+import Regatta from "./regatta";
+import { useCloud, useWorld } from "./cloud";
+import { Cloud, Swords } from "lucide-react";
 import Island from "./island";
 import { Compass } from "lucide-react";
 import Pixel, { colors } from "./pixel";
@@ -36,14 +40,8 @@ import {
   moods,
   chapters,
   ending,
-  fresh,
   ready,
-  collect,
-  pay,
-  give,
   order,
-  land,
-  Save,
 } from "./world";
 const icons = [
   Pickaxe,
@@ -61,6 +59,8 @@ const icons = [
   Ship,
   Timer,
   Compass,
+  Cloud,
+  Ship,
 ];
 const names = [
   ...places,
@@ -73,27 +73,40 @@ const names = [
   "안개 바다",
   "자동 작업",
   "별조각 탐험",
+  "여행자 계정",
+  "별똥별 레이스",
 ];
-const key = "standom.harbor.v1";
-const random = (n: number) => Math.floor(Math.random() * n);
 type Light = { time: number; id: string; mood: number };
 export default function Game() {
-  const [s, set] = useState<Save>(() => ({ ...fresh(), started: 0 }));
-  const [now, clock] = useState(0),
-    [panel, show] = useState(-1),
+  const [defending, battle] = useState(true);
+  const [panel, show] = useState(-1),
     [msg, say] = useState(""),
     [sound, mute] = useState(false),
     [pos, move] = useState([49, 52]),
     [walking, walk] = useState(false);
   const [lights, receive] = useState<Light[] | null>(null),
-    [busy, wait] = useState(false),
-    [offline, warn] = useState(false);
+    [busy, wait] = useState(false);
   const world = useRef<HTMLDivElement>(null),
     timer = useRef(0),
     arrival = useRef(0),
     audio = useRef<AudioContext | null>(null),
     cast = useRef(0);
   const [fishing, hook] = useState(false);
+  const {
+    s,
+    now,
+    status,
+    member,
+    change,
+    auth,
+    sync,
+    ready: loaded,
+  } = useCloud(toast, ping, !!lights?.some((l) => now - l.time < 3600000));
+  const others = useWorld(
+    pos,
+    s.color,
+    defending ? "방어전" : names[panel] || "마을",
+  );
   const q = chapters[s.chapter],
     task = order(s),
     count = ready(s, now),
@@ -120,16 +133,6 @@ export default function Game() {
     say(t);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => say(""), 2700);
-  }
-  function change(fn: (d: Save) => string) {
-    const d = structuredClone(s);
-    const t = fn(d);
-    if (t) {
-      toast(t);
-      d.log = [t, ...d.log].slice(0, 15);
-    }
-    set(d);
-    ping();
   }
   function open(i: number) {
     clearTimeout(arrival.current);
@@ -158,16 +161,7 @@ export default function Game() {
     go(points[i][2], points[i][3], i);
   }
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(key);
-      set(raw ? { ...fresh(), ...JSON.parse(raw) } : fresh());
-    } catch {
-      warn(true);
-      set(fresh());
-    }
-    clock(Date.now());
     center(49, 50);
-    const id = setInterval(() => clock(Date.now()), 1000);
     function esc(e: KeyboardEvent) {
       if (e.key === "Escape") {
         show(-1);
@@ -176,20 +170,11 @@ export default function Game() {
     }
     window.addEventListener("keydown", esc);
     return () => {
-      clearInterval(id);
       window.removeEventListener("keydown", esc);
       clearTimeout(arrival.current);
       clearTimeout(timer.current);
     };
   }, []);
-  useEffect(() => {
-    if (!s.started || offline) return;
-    try {
-      localStorage.setItem(key, JSON.stringify(s));
-    } catch {
-      warn(true);
-    }
-  }, [s, offline]);
   async function load() {
     try {
       const r = await fetch("/signal");
@@ -217,7 +202,7 @@ export default function Game() {
         );
         return;
       }
-      set((v) => ({ ...v, sent: Date.now() }));
+      change(["signal"]);
       toast("바다로 신호를 보냈어요!");
       await load();
     } catch {
@@ -235,16 +220,7 @@ export default function Game() {
     const t = ((performance.now() - cast.current) % 1800) / 900,
       dist = Math.abs(Math.min(t, 2 - t) - 0.5);
     hook(false);
-    change((d) => {
-      const perfect = dist < 0.065,
-        good = dist < 0.17;
-      return (
-        (perfect ? "완벽! " : good ? "성공! " : "작은 입질! ") +
-        give(d, 6, 1 + d.level[2]) +
-        (good ? " · " + give(d, 7, 1 + d.level[2]) : "") +
-        (perfect ? " · " + give(d, 8) : "")
-      );
-    });
+    change(["fish", dist]);
   }
   function needs(ns: number[][]) {
     return (
@@ -259,20 +235,7 @@ export default function Game() {
   }
   function auto(j: number) {
     return (
-      <button
-        className="row"
-        key={j}
-        onClick={() =>
-          change((d) => {
-            const a = collect(d, Date.now());
-            d.work = d.work === j ? -1 : j;
-            d.since = Date.now();
-            return [a, jobs[j] + (d.work < 0 ? " 종료" : " 시작")]
-              .filter(Boolean)
-              .join(" · ");
-          })
-        }
-      >
+      <button className="row" key={j} onClick={() => change(["auto", j])}>
         <Timer size={17} />
         {jobs[j]} · 분당 {1 + s.level[j]}개{" "}
         <b>{s.work === j ? "수령 후 종료" : "자동 시작"}</b>
@@ -282,6 +245,43 @@ export default function Game() {
   const remaining = Math.max(0, Math.ceil((s.crop - now) / 1000));
   function body() {
     switch (panel) {
+      case 15:
+        return (
+          <>
+            <h2>{member ? "여행자 계정" : "여기까지 온 기록을 간직하세요"}</h2>
+            <p>
+              웨이브 {s.fort.wave} · Lv. {1 + Math.floor(s.xp / 100)} · {s.gold}{" "}
+              G
+            </p>
+            <p>
+              {member
+                ? "계정에 자동 저장됩니다. 다른 기기에서 이어 하기 전 동기화됨 표시를 확인하세요. 로그아웃하면 이 브라우저의 게스트로 돌아가요."
+                : "게스트는 이 브라우저에 자동 저장돼요. Google로 처음 로그인하면 방어전 기록과 마을의 주요 성장 내역을 가져옵니다. 기존 계정은 클라우드 기록이 우선하며 게스트 기록은 따로 남아요."}
+            </p>
+            {!member && (
+              <p>
+                진행 중인 전투와 탐험, 작업 대기 시간은 이전되지 않아요. 탐험은
+                귀환하고 작업 보상은 먼저 받으세요.
+              </p>
+            )}
+            <button className="primary" onClick={auth}>
+              {member ? "로그아웃" : "Google로 이어하기"}
+            </button>
+            {member && (
+              <button className="row" onClick={sync}>
+                다시 동기화<b>{status}</b>
+              </button>
+            )}
+            <h3>같은 항구 · {others.length + 1}명</h3>
+            {others.map((o) => (
+              <p key={o.id}>
+                여행자 {o.id} · {o.activity.slice(0, 12)}
+              </p>
+            ))}
+          </>
+        );
+      case 16:
+        return <Regatta s={s} change={change} />;
       case 0:
         return (
           <>
@@ -294,19 +294,7 @@ export default function Game() {
                 <button
                   disabled={v >= 0}
                   key={i}
-                  onClick={() =>
-                    change((d) => {
-                      const n = d.tiles.filter((x) => x >= 0).length;
-                      const ore =
-                        n === 15 || random(20) === 0
-                          ? 2
-                          : n % 4 === 3 || random(5) === 0
-                            ? 1
-                            : 0;
-                      d.tiles[i] = ore;
-                      return give(d, ore, 1 + d.level[0]);
-                    })
-                  }
+                  onClick={() => change(["mine", i])}
                 >
                   {v < 0 ? <Pickaxe /> : items[v]}
                 </button>
@@ -315,13 +303,7 @@ export default function Game() {
             <button
               className="primary"
               disabled={s.tiles.filter((x) => x >= 0).length < 5}
-              onClick={() =>
-                change((d) => {
-                  d.tiles.fill(-1);
-                  d.depth++;
-                  return "지하 " + (d.depth + 1) + "층 도착";
-                })
-              }
+              onClick={() => change(["down"])}
             >
               다음 층으로
             </button>
@@ -341,12 +323,7 @@ export default function Game() {
                   key={c}
                   aria-label={"여행복 " + (i + 1)}
                   style={{ background: c }}
-                  onClick={() =>
-                    change((d) => {
-                      d.color = i;
-                      return "여행복을 갈아입었어요.";
-                    })
-                  }
+                  onClick={() => change(["color", i])}
                 >
                   {i === s.color ? "✓" : ""}
                 </button>
@@ -358,13 +335,7 @@ export default function Game() {
                 className="row"
                 key={t}
                 disabled={s.decor === i || s.gold < i * 60}
-                onClick={() =>
-                  change((d) => {
-                    d.decor = i;
-                    d.gold -= i * 60;
-                    return t + " 시공 완료";
-                  })
-                }
+                onClick={() => change(["decor", i])}
               >
                 {t}
                 <b>{s.decor === i ? "현재 스타일" : i * 60 + " G 시공"}</b>
@@ -378,13 +349,7 @@ export default function Game() {
                   key={j}
                   className="row"
                   disabled={s.level[i] >= 5 || s.gold < cost}
-                  onClick={() =>
-                    change((d) => {
-                      d.level[i]++;
-                      d.gold -= cost;
-                      return j + " 수확량 +1";
-                    })
-                  }
+                  onClick={() => change(["upgrade", i])}
                 >
                   {j} Lv.{s.level[i] + 1}
                   <b>{s.level[i] >= 5 ? "최대" : cost + " G"}</b>
@@ -405,13 +370,7 @@ export default function Game() {
                 <button
                   key={i}
                   className="row"
-                  onClick={() =>
-                    change((d) => {
-                      d.seed = i;
-                      d.crop = Date.now() + [15, 30, 75][k] * 1000;
-                      return items[i] + " 파종";
-                    })
-                  }
+                  onClick={() => change(["plant", i])}
                 >
                   <Wheat />
                   {items[i]} 심기<b>{[15, 30, 75][k]}초</b>
@@ -422,23 +381,7 @@ export default function Game() {
                 <h2>
                   {items[s.seed]} · {remaining ? remaining + "초" : "수확 가능"}
                 </h2>
-                <button
-                  className="primary"
-                  onClick={() =>
-                    change((d) => {
-                      if (remaining) {
-                        d.crop = Math.max(1, d.crop - 5000);
-                        return "물 주기 · 5초 단축";
-                      }
-                      d.crop = 0;
-                      return give(
-                        d,
-                        d.seed,
-                        (d.seed === 5 ? 1 : 3) + d.level[1],
-                      );
-                    })
-                  }
-                >
+                <button className="primary" onClick={() => change(["water"])}>
                   {remaining ? "물 주기" : "수확하기"}
                 </button>
               </>
@@ -457,14 +400,7 @@ export default function Game() {
                 <button
                   className="primary"
                   disabled={s.bag[task.i] < task.n}
-                  onClick={() =>
-                    change((d) => {
-                      d.bag[task.i] -= task.n;
-                      d.gold += task.reward;
-                      d.order++;
-                      return "의뢰 완료 · +" + task.reward + " G";
-                    })
-                  }
+                  onClick={() => change(["order"])}
                 >
                   전달 · {task.reward} G 받기
                 </button>
@@ -481,15 +417,7 @@ export default function Game() {
                     {it} × {s.bag[i]}
                     <b>{prices[i]} G</b>
                     {panel === 3 && (
-                      <button
-                        onClick={() =>
-                          change((d) => {
-                            d.bag[i]--;
-                            d.gold += prices[i];
-                            return it + " 판매 · +" + prices[i] + " G";
-                          })
-                        }
-                      >
+                      <button onClick={() => change(["sell", i])}>
                         1개 판매
                       </button>
                     )}
@@ -516,15 +444,7 @@ export default function Game() {
                 <button
                   className="primary"
                   disabled={q.need.some(([i, n]) => s.bag[i] < n)}
-                  onClick={() =>
-                    change((d) => {
-                      if (!pay(d, q.need)) return "";
-                      d.chapter++;
-                      d.gold += q.reward;
-                      d.xp += 50;
-                      return q.title + " 완료 · +" + q.reward + " G";
-                    })
-                  }
+                  onClick={() => change(["chapter"])}
                 >
                   재료 전달 · +{q.reward} G
                 </button>
@@ -558,6 +478,10 @@ export default function Game() {
               {fishing ? "낚아채기!" : "찌 던지기"}
             </button>
             {auto(2)}
+            <button className="row" onClick={() => open(16)}>
+              <Ship />
+              별똥별 레이스<b>직접 조종</b>
+            </button>
             <button className="row" onClick={() => open(14)}>
               <Compass />
               별조각 탐험<b>섬으로</b>
@@ -666,9 +590,8 @@ export default function Game() {
               집에서 도구를 강화해 획득량을 늘리세요.
             </p>
             <p>
-              20분이 마을의 하루예요. 한 브라우저의 한 탭에서 플레이하세요. 진행
-              상황은 이 기기에 자동 저장되며 사이트 데이터 삭제 시 사라져요.
-              신호만 다른 여행자와 공유합니다.
+              20분이 마을의 하루예요. 게스트는 기기에, 로그인하면 계정에
+              저장돼요. 다른 여행자에게 위치와 활동이 표시돼요.
             </p>
             <button className="primary" onClick={() => visit(5)}>
               낚시터로 가기
@@ -691,28 +614,13 @@ export default function Game() {
                 <b>{n}개</b>
               </div>
             ))}
-            <button
-              className="primary"
-              onClick={() =>
-                change((d) => {
-                  if (random(100) < Math.min(60, d.boat * 7)) {
-                    d.boat = 0;
-                    d.hold.fill(0);
-                    return "폭풍! 화물을 잃고 구조됐어요.";
-                  }
-                  d.boat++;
-                  const i = d.boat >= 5 ? 2 : d.boat >= 3 ? 1 : 0;
-                  d.hold[i]++;
-                  return items[i + 9] + " 발견";
-                })
-              }
-            >
+            <button className="primary" onClick={() => change(["sail"])}>
               더 멀리 항해
             </button>
             <button
               disabled={!s.boat}
               className="row"
-              onClick={() => change(land)}
+              onClick={() => change(["land"])}
             >
               안전하게 귀항
             </button>
@@ -738,7 +646,7 @@ export default function Game() {
               <button
                 className="primary"
                 disabled={!count}
-                onClick={() => change((d) => collect(d, Date.now()))}
+                onClick={() => change(["collect"])}
               >
                 {items[s.work * 3]} {count * (s.level[s.work] + 1)}개 받기
               </button>
@@ -750,134 +658,177 @@ export default function Game() {
   }
   return (
     <main>
-      <div className="viewport">
-        <div
-          className="world"
-          ref={world}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect(),
-              x = ((e.clientX - r.left) * 100) / r.width,
-              y = ((e.clientY - r.top) * 100) / r.height;
-            if (y > 38 && y < 57 && x > 35 && x < 61) go(x, y);
-            else if (y > 58 && x > 42 && x < 56) visit(5);
-            else visit(y < 40 ? (x < 35 ? 0 : x < 63 ? 1 : 2) : x < 48 ? 3 : 4);
-          }}
-        >
-          {points.map(([x, y], i) => {
-            const I = icons[i];
-            return (
-              <button
-                className="place"
-                style={{ left: x + "%", top: y + "%" }}
+      <div inert={defending || panel >= 0}>
+        <div className="viewport">
+          <div
+            className="world"
+            ref={world}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect(),
+                x = ((e.clientX - r.left) * 100) / r.width,
+                y = ((e.clientY - r.top) * 100) / r.height;
+              if (y > 38 && y < 57 && x > 35 && x < 61) go(x, y);
+              else if (y > 58 && x > 42 && x < 56) visit(5);
+              else
+                visit(y < 40 ? (x < 35 ? 0 : x < 63 ? 1 : 2) : x < 48 ? 3 : 4);
+            }}
+          >
+            {points.map(([x, y], i) => {
+              const I = icons[i];
+              return (
+                <button
+                  className="place"
+                  style={{ left: x + "%", top: y + "%" }}
+                  key={i}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    visit(i);
+                  }}
+                >
+                  <I />
+                  {places[i]}
+                  {((i === 5 && !s.chapter) ||
+                    (i === 4 && q && q.need.every(([k, n]) => s.bag[k] >= n)) ||
+                    (i === 2 && s.crop > 0 && !remaining)) && <em>!</em>}
+                </button>
+              );
+            })}
+            {Array.from({ length: 26 }, (_, i) => (
+              <i
+                className="glint"
                 key={i}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  visit(i);
+                style={{
+                  left: ((7 + i * 37) % 98) + "%",
+                  top: (i % 2 ? 87 : 34) + ((i * 7) % 13) + "%",
+                  animationDelay: -i * 0.37 + "s",
+                }}
+              />
+            ))}
+            <button
+              className="npc"
+              aria-label="솔과 대화"
+              onClick={(e) => {
+                e.stopPropagation();
+                open(8);
+              }}
+            >
+              <Pixel tone={3} />
+            </button>
+            <div
+              className={"player " + (walking ? "walk" : "")}
+              style={{ left: pos[0] + "%", top: pos[1] + "%" }}
+            >
+              <strong>나</strong>
+              <Pixel tone={s.color} />
+            </div>
+            {others.map((o, i) => (
+              <div
+                className="player visitor"
+                key={o.id}
+                style={{
+                  left:
+                    Math.min(
+                      94,
+                      Math.max(5, o.x + (i % 2 ? -1 : 1) * (5 + i)),
+                    ) + "%",
+                  top: Math.min(88, Math.max(20, o.y)) + "%",
                 }}
               >
+                <strong>{o.activity.slice(0, 8)}</strong>
+                <Pixel tone={o.tone % 5} />
+              </div>
+            ))}
+            {!q && <div className="beam" />}
+          </div>
+        </div>
+        <header>
+          <div className="brand hud">
+            <Anchor />
+            <span>
+              STAN<i>_</i>DOM
+            </span>
+          </div>
+          <div className="day hud">
+            <Sun />
+            별물항 · {day}일차
+          </div>
+          <div className="money hud">
+            <Coins />
+            {s.gold.toLocaleString("ko-KR")} G
+          </div>
+          <button
+            className="hud"
+            aria-label="효과음"
+            onClick={() => {
+              ping(!sound);
+              mute(!sound);
+            }}
+          >
+            {sound ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button className="hud" aria-label="도움말" onClick={() => open(11)}>
+            <CircleHelp />
+          </button>
+        </header>
+        <button className="quest hud" onClick={() => open(8)}>
+          <ScrollText />
+          <div>
+            <small>{q ? "메인 의뢰 · 0" + (s.chapter + 1) : "에필로그"}</small>
+            {q?.title || "두 번째 등대지기"}
+          </div>
+          <ChevronRight />
+        </button>
+        <nav className="hud">
+          <button className="profile" onClick={() => visit(1)}>
+            <Pixel tone={s.color} />
+            <div>
+              Lv. {1 + Math.floor(s.xp / 100)}
+              <span>
+                <i style={{ width: (s.xp % 100) + "%" }} />
+              </span>
+            </div>
+          </button>
+          {[6, 7, 8, 13, 9, 10].map((i) => {
+            const I = icons[i];
+            return (
+              <button key={i} onClick={() => open(i)}>
                 <I />
-                {places[i]}
-                {((i === 5 && !s.chapter) ||
-                  (i === 4 && q && q.need.every(([k, n]) => s.bag[k] >= n)) ||
-                  (i === 2 && s.crop > 0 && !remaining)) && <em>!</em>}
+                {i === 8
+                  ? "일지"
+                  : i === 9
+                    ? "신호"
+                    : i === 13
+                      ? "작업"
+                      : names[i]}
+                {i === 13 && s.work >= 0 && <em>{count || "·"}</em>}
               </button>
             );
           })}
-          {Array.from({ length: 26 }, (_, i) => (
-            <i
-              className="glint"
-              key={i}
-              style={{
-                left: ((7 + i * 37) % 98) + "%",
-                top: (i % 2 ? 87 : 34) + ((i * 7) % 13) + "%",
-                animationDelay: -i * 0.37 + "s",
-              }}
-            />
-          ))}
-          <button
-            className="npc"
-            aria-label="솔과 대화"
-            onClick={(e) => {
-              e.stopPropagation();
-              open(8);
-            }}
-          >
-            <Pixel tone={3} />
+        </nav>
+        <div className="return">
+          <button className="hud" onClick={() => battle(true)}>
+            <Swords size={17} />
+            방어전
           </button>
-          <div
-            className={"player " + (walking ? "walk" : "")}
-            style={{ left: pos[0] + "%", top: pos[1] + "%" }}
-          >
-            <strong>나</strong>
-            <Pixel tone={s.color} />
-          </div>
-          {!q && <div className="beam" />}
+          <button className="hud" onClick={() => open(15)}>
+            <Cloud size={17} />
+            {status}
+          </button>
         </div>
       </div>
-      <header>
-        <div className="brand hud">
-          <Anchor />
-          <span>
-            STAN<i>_</i>DOM
-          </span>
-        </div>
-        <div className="day hud">
-          <Sun />
-          별물항 · {day}일차
-        </div>
-        <div className="money hud">
-          <Coins />
-          {s.gold.toLocaleString("ko-KR")} G
-        </div>
-        <button
-          className="hud"
-          aria-label="효과음"
-          onClick={() => {
-            ping(!sound);
-            mute(!sound);
-          }}
-        >
-          {sound ? <Volume2 /> : <VolumeX />}
-        </button>
-        <button className="hud" aria-label="도움말" onClick={() => open(11)}>
-          <CircleHelp />
-        </button>
-      </header>
-      <button className="quest hud" onClick={() => open(8)}>
-        <ScrollText />
-        <div>
-          <small>{q ? "메인 의뢰 · 0" + (s.chapter + 1) : "에필로그"}</small>
-          {q?.title || "두 번째 등대지기"}
-        </div>
-        <ChevronRight />
-      </button>
-      <nav className="hud">
-        <button className="profile" onClick={() => visit(1)}>
-          <Pixel tone={s.color} />
-          <div>
-            Lv. {1 + Math.floor(s.xp / 100)}
-            <span>
-              <i style={{ width: (s.xp % 100) + "%" }} />
-            </span>
-          </div>
-        </button>
-        {[6, 7, 8, 13, 9, 10].map((i) => {
-          const I = icons[i];
-          return (
-            <button key={i} onClick={() => open(i)}>
-              <I />
-              {i === 8
-                ? "일지"
-                : i === 9
-                  ? "신호"
-                  : i === 13
-                    ? "작업"
-                    : names[i]}
-              {i === 13 && s.work >= 0 && <em>{count || "·"}</em>}
-            </button>
-          );
-        })}
-      </nav>
+      {defending && (
+        <Defense
+          f={s.fort}
+          change={change}
+          village={() => battle(false)}
+          account={() => open(15)}
+          member={member}
+          ping={() => ping()}
+          status={status}
+          loaded={loaded}
+          online={others.length + 1}
+        />
+      )}
       {panel >= 0 && (
         <div className="shade" onClick={() => open(-1)}>
           <section
@@ -898,9 +849,7 @@ export default function Game() {
           </section>
         </div>
       )}
-      {(msg || offline) && (
-        <output>{msg || "저장 불가 · 브라우저 저장 공간을 확인하세요"}</output>
-      )}
+      {msg && <output>{msg}</output>}
     </main>
   );
 }

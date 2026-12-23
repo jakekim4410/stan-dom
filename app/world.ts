@@ -1,3 +1,4 @@
+import { defense } from "./siege";
 export const initialTrip = () => ({
   day: 0,
   stage: 0,
@@ -107,7 +108,13 @@ export const ending =
   "세 번의 뱃고동. 윤이 아이들 손을 잡고 부두에 내렸다. 솔이 달려가 안긴 순간, 등대에 두 번째 불이 켜졌다. 이제 이 항구엔 두 명의 등대지기가 있다. 윤, 그리고 당신.";
 export function fresh() {
   return {
+    fort: defense(),
     gold: 80,
+    run: 0,
+    best: 0,
+    hull: 0,
+    seedRoll: 1234567,
+    raceAt: 0,
     xp: 0,
     bag: items.map(() => 0),
     seen: items.map(() => 0),
@@ -165,4 +172,34 @@ export function land(s: Save) {
   s.hold = [0, 0, 0];
   s.boat = 0;
   return loot.join(" · ") || "빈 배로 귀항했어요.";
+}
+
+export const relics = [
+  "조개 왕관",
+  "푸른 해시계",
+  "인어의 빗",
+  "노을 유리병",
+  "달팽이 우편함",
+  "여우별 지도",
+  "구름 종",
+  "파도 오르골",
+  "바다의 심장",
+];
+export const dist = (a: number, b: number) =>
+  Math.abs((a % 7) - (b % 7)) + Math.abs(Math.floor(a / 7) - Math.floor(b / 7));
+export function chart(day: number, stage: number) {
+  let seed = day * 173 + stage * 301;
+  function rand(n: number) {
+    seed = (seed * 16807) % 2147483647;
+    return seed % n;
+  }
+  const grid: number[] = Array.from({ length: 49 }, () => {
+    const r = rand(100);
+    return r < 18 ? 1 : r < 27 ? 2 : r < 48 ? 3 : 0;
+  });
+  grid[45] = 5;
+  grid[rand(7)] = 4;
+  grid[14 + rand(7)] = 4;
+  grid[28 + rand(7)] = 4;
+  return grid;
 }
