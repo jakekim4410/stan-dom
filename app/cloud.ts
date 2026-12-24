@@ -514,7 +514,7 @@ export function useCloud(
       { type: "application/json" },
     );
     a.href = URL.createObjectURL(file);
-    a.download = "standom-" + Date.now() + ".json";
+    a.download = "yongjang-" + Date.now() + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }

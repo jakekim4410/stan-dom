@@ -15,7 +15,7 @@ import * as Sharing from 'expo-sharing';
 const adUnitId = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-7904032658716092/1586676306';
 
 const rewarded = RewardedAd.createForAdRequest(adUnitId, {
-  keywords: ['music', 'kpop', 'entertainment'],
+  keywords: ['strategy', 'game', 'history'],
 });
 
 const speech = requireOptionalNativeModule<{voices:()=>string[];stop:()=>void;say:(line:string,voice:string,volume:number,rate:number,pitch:number)=>boolean}>("StanSpeech");
@@ -152,7 +152,7 @@ export default function App() {
       // 2. 파일 확장자 감지 및 임시 파일 저장
       const header = dataUrl.substring(0, commaIndex);
       const extension = header.includes('jpeg') || header.includes('jpg') ? 'jpg' : 'png';
-      const fileName = `standom_card_${Date.now()}.${extension}`;
+      const fileName = `yongjang_${Date.now()}.${extension}`;
       const file = new File(Paths.cache, fileName);
       console.log('[ImageSave] Saving to:', file.uri);
 
@@ -189,7 +189,7 @@ export default function App() {
           console.warn('[ImageSave] createAssetAsync failed:', saveErr?.message || saveErr);
           // Fallback: Share sheet
           try {
-            await Sharing.shareAsync(file.uri, { dialogTitle: 'STAN.DOM Card' });
+            await Sharing.shareAsync(file.uri, { dialogTitle: '삼국지 용장난무' });
           } catch (shareErr) {
             console.error('[ImageSave] Share fallback also failed:', shareErr);
             Alert.alert('저장 실패', '갤러리 저장에 실패했습니다. 앱 설정에서 저장소 권한을 확인해주세요.');
@@ -199,7 +199,7 @@ export default function App() {
         console.log('[ImageSave] Permission not granted, using Share sheet');
         // Permission denied: show Share sheet as fallback
         try {
-          await Sharing.shareAsync(file.uri, { dialogTitle: 'STAN.DOM Card' });
+          await Sharing.shareAsync(file.uri, { dialogTitle: '삼국지 용장난무' });
         } catch (shareErr) {
           console.error('[ImageSave] Share fallback failed:', shareErr);
           Alert.alert('저장 실패', '앱 설정에서 저장소 권한을 허용해주세요.');
@@ -325,7 +325,7 @@ if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,da
           injectedJavaScriptBeforeContentLoaded={`
             window.isAppEnv = true;
             window.STAN_DOM_APP = true;
-            window.STAN_DOM_APP_VERSION = "v1.0.9";window.STAN_AUTH_BROWSER=true;
+            window.STAN_DOM_APP_VERSION = "v2.0.0";window.STAN_AUTH_BROWSER=true;
             window.STAN_PLAY_BILLING = ${Platform.OS==="android"};
             
             // 이미지 저장을 위한 기본 터치 동작 허용 (long-press 저장 활성화)

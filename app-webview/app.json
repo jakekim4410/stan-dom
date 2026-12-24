@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "STAN.DOM",
+    "name": "삼국지 용장난무",
     "slug": "stan-dom",
-    "version": "1.0.10", "scheme":"standom",
+    "version": "2.0.0",
+    "scheme": "standom",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -10,7 +11,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#101e2d"
     },
     "ios": {
       "supportsTablet": true
@@ -19,11 +20,10 @@
       "package": "com.standom.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#101e2d"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "versionCode": 13,
       "permissions": [
         "WRITE_EXTERNAL_STORAGE",
         "READ_EXTERNAL_STORAGE",
@@ -45,9 +45,12 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow STAN.DOM to save vote cards to your gallery.",
-          "savePhotosPermission": "Allow STAN.DOM to save vote cards to your gallery.",
-          "isAccessMediaLocationEnabled": true
+          "photosPermission": "삼국지 용장난무의 게임 이미지를 기기에 저장합니다.",
+          "savePhotosPermission": "삼국지 용장난무의 게임 이미지를 기기에 저장합니다.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       "expo-web-browser"

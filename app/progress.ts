@@ -24,6 +24,8 @@ export function upgrade(old: Fort, choose = false) {
   return f;
 }
 export function modernize(f: Fort) {
+  f.fourCamps = true;
+  if (!f.history.includes("factions:0:4")) f.history.push("factions:0:4");
   if (!f.epic) {
     f.epic = true;
     f.history.push("awakening:0:");
@@ -200,6 +202,7 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      fourCamps: f.fourCamps,
       epic: f.epic,
       asc: f.asc,
       merits: f.merits,
@@ -286,6 +289,7 @@ function invite(f: Fort, i: number) {
 export function restoreFort(input: Fort, now: number) {
   let f = defense(input.origin);
   f.legacy = true;
+  f.fourCamps = false;
   const login = new Set<number>();
   for (const entry of input.history) {
     if (typeof entry !== "string" || entry.length > 360)
@@ -293,6 +297,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "factions") {
+      f.fourCamps = true;
+      continue;
+    }
     if (name === "awakening") {
       f.epic = true;
       continue;
@@ -391,5 +399,6 @@ export function restoreFort(input: Fort, now: number) {
   f.legacy = false;
   enlist(f);
   f.history = [];
+  f.fourCamps = true;
   return normalize(f);
 }

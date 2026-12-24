@@ -1094,7 +1094,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
       } else {
         const attr = g.attrs[u.i];
         const move = g.vanguard
-          ? technique(g, u, v)
+          ? technique(g, u, v, f.fourCamps)
           : { extra: 0, force: 0, haste: 1, power: 1, chill: 0, interrupt: 0 };
         const impact =
           move.power *

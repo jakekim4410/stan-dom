@@ -1,13 +1,17 @@
 export const extra =
-  "주창 요화 엄안 왕평 마대 장포 관은병 장성채 포삼랑 위연 황충 강유 유비 조운 축융 제갈량 안량 문추 하후돈 조인 서황 조창 왕이 하후령녀 변씨 하후연 사마의 원술 원소 전위 초선 여포 정봉 주태 한당 능통 서성 육손 소교 손노육 대교 태사자 노숙 손견 손권 손책 연사 동황손권".split(
+  "주창 요화 엄안 왕평 마대 장포 관은병 장성채 포삼랑 위연 황충 강유 유비 조운 축융 제갈량 안량 문추 하후돈 조인 서황 조창 왕이 하후령녀 변씨 하후연 사마의 원술 원소 전위 초선 여포 정봉 주태 한당 능통 서성 육손 소교 손노육 대교 태사자 노숙 손견 손권 손책 연사 손권·황제".split(
     " ",
   );
 export const glyphs =
-  "周倉 廖化 嚴顏 王平 馬岱 張苞 關銀屏 張星彩 鮑三娘 魏延 黃忠 姜維 劉備 趙雲 祝融 諸葛亮 顏良 文醜 夏侯惇 曹仁 徐晃 曹彰 王異 夏侯令女 卞氏 夏侯淵 司馬懿 袁術 袁紹 典韋 貂蟬 呂布 丁奉 周泰 韓當 凌統 徐盛 陸遜 小喬 孫魯育 大喬 太史慈 魯肅 孫堅 孫權 孫策 步練師 東皇孫權".split(
+  "周倉 廖化 嚴顏 王平 馬岱 張苞 關銀屏 張星彩 鮑三娘 魏延 黃忠 姜維 劉備 趙雲 祝融 諸葛亮 顏良 文醜 夏侯惇 曹仁 徐晃 曹彰 王異 夏侯令女 卞氏 夏侯淵 司馬懿 袁術 袁紹 典韋 貂蟬 呂布 丁奉 周泰 韓當 凌統 徐盛 陸遜 小喬 孫魯育 大喬 太史慈 魯肅 孫堅 孫權 孫策 步練師 孫權·皇帝".split(
     " ",
   );
-export const side = (i: number) =>
+export const originalSide = (i: number) =>
   i < 12 ? Math.floor(i / 4) : Math.floor((i - 12) / 16);
+const independent = new Set([26, 28, 29, 39, 40, 42, 43]);
+export const side = (i: number, modern = true) =>
+  modern && independent.has(i) ? 3 : originalSide(i);
+export const quality = ["#bfcbd9", "#63bbff", "#d09aff", "#ffce59", "#ff7964"];
 export const grade = ["일반", "희귀", "영웅", "전설", "신화"];
 export const tier = (i: number) =>
   i < 12

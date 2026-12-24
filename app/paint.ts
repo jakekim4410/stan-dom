@@ -1,4 +1,4 @@
-import { side } from "./heroes";
+import { originalSide } from "./heroes";
 import { motion, finisher, summon, summonReady } from "./signature";
 import { mantle } from "./cinema";
 import { type Match, type Unit, tints } from "./march";
@@ -266,7 +266,7 @@ function fighter(
       const steed = asset("/steeds.webp");
       if (ready(steed)) {
         const index = Math.floor(t / 2.6 + u.i) % 4;
-        const row = side(u.id);
+        const row = originalSide(u.id);
         c.save();
         c.translate(-5, 0);
         c.drawImage(
@@ -294,14 +294,27 @@ function fighter(
   c.fillRect(-23, 0, 46, 6);
   c.fillStyle = e ? "#ff5154" : "#5df5a6";
   c.fillRect(-22, 1, (44 * u.hp) / u.max, 4);
-  if (u.ward > 0) {
+  if (u.ward > 0 && live) {
     c.save();
-    c.strokeStyle = e ? "#ffb57c" : "#8deeff";
-    c.lineWidth = 2.4;
-    c.globalAlpha = 0.75;
+    c.translate(-32, 3);
+    c.lineJoin = "round";
+    c.lineWidth = 3;
+    c.strokeStyle = "#091a29";
+    c.fillStyle = e ? "#ff916d" : "#7ceaff";
     c.beginPath();
-    c.ellipse(0, -51, 38, 54, 0, 0, Math.PI * 2);
+    c.moveTo(0, -10);
+    c.lineTo(9, -7);
+    c.quadraticCurveTo(9, 5, 0, 11);
+    c.quadraticCurveTo(-9, 5, -9, -7);
+    c.closePath();
     c.stroke();
+    c.fill();
+    c.fillStyle = "#164062";
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.lineTo(5, -4);
+    c.lineTo(0, 6);
+    c.fill();
     c.restore();
   }
   if (!e && u.block) {
@@ -377,6 +390,7 @@ export function paint(
   preview = false,
   low = false,
   sub = 0,
+  selected = -1,
 ) {
   c.clearRect(0, 0, 960, 480);
   c.save();
@@ -408,18 +422,44 @@ export function paint(
     c.font = "bold 22px Galmuri11";
     c.fillText("⚠  낙뢰 예고 · 기절 궁극기 또는 사수", 220, 172);
   }
-  if (g.focus >= 0) {
-    const z = g.foes[g.focus];
-    if (z?.hp) {
-      c.strokeStyle = "#ffb341";
-      c.lineWidth = 4;
-      c.beginPath();
-      c.ellipse(z.x, ground(z.y), 42, 12, 0, 0, Math.PI * 2);
-      c.stroke();
+  if (preview && selected >= 0) {
+    const h = g.heroes[selected];
+    if (h?.hp) {
+      c.save();
+      c.translate(h.x, ground(h.y));
+      c.lineWidth = 3;
+      c.strokeStyle = gold;
+      for (const dir of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(31 * dir, -6);
+        c.lineTo(43 * dir, 0);
+        c.lineTo(31 * dir, 6);
+        c.stroke();
+      }
+      c.restore();
     }
   }
   for (const u of [...g.heroes, ...g.foes].sort((a, b) => a.y - b.y))
     fighter(c, u, t, g, preview, low, sub);
+  const target = g.foes[g.focus];
+  if (target?.hp && g.order === 10) {
+    c.save();
+    c.translate(target.x, ground(target.y) - (target.k === 5 ? 145 : 91));
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#521012";
+    c.fillStyle = "#ff5a36";
+    for (const y of [-8, 0]) {
+      c.beginPath();
+      c.moveTo(-12, y);
+      c.lineTo(0, y + 6);
+      c.lineTo(12, y);
+      c.lineTo(0, y + 15);
+      c.closePath();
+      c.stroke();
+      c.fill();
+    }
+    c.restore();
+  }
   for (const s of g.incoming) {
     const p = (s.time - s.left) / (s.time - 1);
     const x = s.b.x,

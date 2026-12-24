@@ -86,7 +86,7 @@ export function bias(u: Unit, e: Unit) {
       return 0;
   }
 }
-export function technique(g: Match, u: Unit, v: Unit) {
+export function technique(g: Match, u: Unit, v: Unit, modern = true) {
   const id = u.id,
     n = ++u.swings,
     live = g.heroes.filter((h) => h.hp > 0);
@@ -319,7 +319,9 @@ export function technique(g: Match, u: Unit, v: Unit) {
       break;
     case 54:
       power +=
-        g.heroes.filter((h) => h.hp && side(h.id) !== side(u.id)).length * 0.1;
+        g.heroes.filter(
+          (h) => h.hp && side(h.id, modern) !== side(u.id, modern),
+        ).length * 0.1;
       break;
     case 55:
       if (u.kills) {

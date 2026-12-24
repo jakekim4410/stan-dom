@@ -1,7 +1,8 @@
 import "./style.css";
 export const metadata = {
-  title: "STAN_DOM · 삼국전기 · 황건적의 난",
-  description: "삼국 장수를 모집하고 나만의 조합으로 황건군을 막으세요.",
+  title: "삼국지 용장난무",
+  description:
+    "촉·위·오·군의 장수를 모아 나만의 진형으로 160개 전투에 도전하는 삼국지 전략 디펜스.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

@@ -4,16 +4,18 @@ import type { Match } from "./march";
 
 export default function Field({
   match,
+  selected,
   preview,
 }: {
+  selected: number;
   match: Match;
   preview: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null),
-    current = useRef({ match, preview });
+    current = useRef({ match, preview, selected });
   useEffect(() => {
-    current.current = { match, preview };
-  }, [match, preview]);
+    current.current = { match, preview, selected };
+  }, [match, preview, selected]);
   useEffect(() => {
     return mount(stage.current!, current);
   }, []);
@@ -22,7 +24,7 @@ export default function Field({
 
 function mount(
   host: HTMLDivElement,
-  current: { current: { match: Match; preview: boolean } },
+  current: { current: { match: Match; selected: number; preview: boolean } },
 ) {
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let lastBanner = -1,
@@ -43,6 +45,7 @@ function mount(
         0,
         Math.min(0.98, (time - changed) / (g.banner > 12 ? 100 : 65)),
       ),
+      current.current.selected,
     );
   }
   const canvas = document.createElement("canvas");

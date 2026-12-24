@@ -56,7 +56,7 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
     f.asc[i]++;
   } else if (name === "art" && i < 10 && f.cleared >= 1 + Math.floor(i / 2) * 3)
     f.arts[Math.floor(i / 2)] = i % 2;
-  else if (name === "banner" && i <= 3) f.banner = i - 1;
+  else if (name === "banner" && i <= (f.fourCamps ? 4 : 3)) f.banner = i - 1;
   else if (name === "wish" && i < 60) f.wish = i;
   else if (name === "selectHero" && i === f.wish && i < 60 && f.seals >= 80) {
     f.seals -= 80;
@@ -73,7 +73,7 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
       .filter(Boolean)
       .sort((a, b) => might(f, b - 1) - might(f, a - 1));
     if (!list.length) return false;
-    const score = (v: number) => tier(v - 1) + side(v - 1) * 0.01;
+    const score = (v: number) => tier(v - 1) + side(v - 1, f.fourCamps) * 0.01;
     f.towers = [
       ...list.slice(0, 6).sort((a, b) => score(b) - score(a)),
       0,

@@ -46,9 +46,10 @@ export const han = [
   "周瑜",
   ...glyphs,
 ];
-export const camp = ["촉", "위", "오"],
-  hue = ["#73f3ae", "#7ac6ff", "#ff927c"];
-export const types = ["연사", "빙결", "화공"];
+export const nations = ["촉", "위", "오"];
+export const camp = [...nations, "군"],
+  hue = ["#73f3ae", "#7ac6ff", "#ff927c", "#d99aff"];
+export const types = ["연사", "빙결", "화공", "강습"];
 export const power = tactics;
 export const legacyPower = [
   "병법 · 공격력 +25%",
@@ -57,6 +58,7 @@ export const legacyPower = [
 ];
 export function defense(seed = 12345) {
   return {
+    fourCamps: true,
     stage: 1,
     cleared: 0,
     army: false,
@@ -176,11 +178,11 @@ export function draft(f: Fort) {
   return result;
 }
 export function bonds(f: Fort) {
-  const count = [0, 0, 0];
+  const count = f.fourCamps ? [0, 0, 0, 0] : [0, 0, 0];
   let common = 0;
   for (const v of f.towers)
     if (v) {
-      count[side(v - 1)]++;
+      count[side(v - 1, f.fourCamps)]++;
       if (tier(v - 1) === 0) common++;
     }
   return {
@@ -199,7 +201,7 @@ export const rankOf = (copies: number) =>
   [2, 4, 7, 11, 16].filter((n) => copies >= n).length;
 export function stats(v: number, f: Fort) {
   const id = Math.max(0, v - 1),
-    kind = side(id),
+    kind = side(id, f.fourCamps),
     lv = f.levels[id],
     b = f.buff,
     group = bonds(f),
@@ -230,7 +232,7 @@ export function stats(v: number, f: Fort) {
     (f.day && starOf(f.day) === id ? 1.5 : 1) *
     (group.brothers && (id === 2 || id === 3) ? 1.5 : 1);
   const damage = Math.round(
-    [8, 10, 17][kind] *
+    [8, 10, 17, 14][kind] *
       [1, 1.25, 1.65, 2.15, 3.2][tier(id)] *
       (f.reform ? 1 + 0.1 * (lv - 1) : Math.pow(1.36, lv - 1)) *
       (1 + 0.25 * b[0]) *
@@ -243,12 +245,12 @@ export function stats(v: number, f: Fort) {
   return {
     kind,
     lv,
-    range: [25, 25, 28][kind] + b[1] * 3 + Math.min(6, lv - 1),
+    range: [25, 25, 28, 27][kind] + b[1] * 3 + Math.min(6, lv - 1),
     damage,
     delay: Math.max(
       1,
       Math.round(
-        ([4, 7, 12][kind] * (kind === 1 && group.linked[4] ? 0.6 : 1)) /
+        ([4, 7, 12, 8][kind] * (kind === 1 && group.linked[4] ? 0.6 : 1)) /
           (1 + b[4] * 0.18),
       ),
     ),
@@ -287,7 +289,9 @@ export function construct(f: Fort, i: number, action: string) {
               : roll < 55
                 ? 1
                 : 0;
-    const themed = pools[rarity].filter((x) => side(x) === f.banner);
+    const themed = pools[rarity].filter(
+      (x) => side(x, f.fourCamps) === f.banner,
+    );
     const pool = f.epic && themed.length ? themed : pools[rarity],
       id = f.legacy ? rand(3) * 4 + rarity : pool[rand(pool.length)];
     if (f.epic) f.seals++;

@@ -145,6 +145,17 @@ export function useStage(
             {options[k]}
           </label>
         ))}
+        {!options.effect && (
+          <div className="muteNotice">
+            <span>전투 효과음 꺼짐 · 음량 0</span>
+            <button
+              type="button"
+              onClick={() => save({ ...options, effect: defaults.effect })}
+            >
+              효과음 켜기 · {defaults.effect}
+            </button>
+          </div>
+        )}
         <div className="voiceChoice">
           <strong>대사 음성</strong>
           <select
@@ -161,6 +172,17 @@ export function useStage(
               장수와 내레이터의 목소리를 끕니다. 전투 효과음과 배경 음악은
               유지됩니다.
             </p>
+          )}
+          {options.dialogue !== "text" && !options.voice && (
+            <div className="muteNotice">
+              <span>장수 음량이 0이라 대사와 미리듣기가 들리지 않습니다.</span>
+              <button
+                type="button"
+                onClick={() => save({ ...options, voice: 60 })}
+              >
+                장수 음성 켜기 · 60
+              </button>
+            </div>
           )}
           {options.dialogue === "cast" && (
             <p>음성이 없는 장수는 자막으로 표시합니다.</p>
@@ -230,7 +252,11 @@ export function useStage(
         >
           {options.dialogue === "text"
             ? "자막만 표시 중"
-            : "▷ " + names[sample] + " 대사 미리듣기"}
+            : !options.voice
+              ? "장수 음량 0 · 미리듣기 꺼짐"
+              : options.dialogue === "device" && !voices.length
+                ? "한국어 음성 설치 필요"
+                : "▷ " + names[sample] + " 대사 미리듣기"}
         </button>
         {(["vibration", "quiet", "large"] as const).map((k, i) => (
           <button
@@ -328,8 +354,10 @@ function Prologue({
       <div className="storyText">
         {step === 0 ? (
           <>
-            <small>S T A N　 D O M</small>
-            <h1>삼국전기</h1>
+            <div className="dragonMark" aria-hidden="true" />
+            <h1 className="dragonTitle">
+              <small>삼국지</small>용장난무
+            </h1>
             <p>제1장　·　황건적의 난</p>
             <button
               className="storyGo"

@@ -73,7 +73,16 @@ import {
   chapter,
   type Match,
 } from "./march";
-import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
+import {
+  quality,
+  grade,
+  tier,
+  today,
+  side,
+  cities,
+  bossOf,
+  links,
+} from "./heroes";
 import { type Command } from "./engine";
 import { Inbox, Operations } from "./post";
 import { useStage, Mail, Recruit } from "./presentation";
@@ -839,7 +848,8 @@ export default function Defense({
       >
         <div className="mast">
           <strong>
-            <span>戰</span> STAN<i>_</i>DOM
+            <i className="dragonMark" aria-hidden="true" />
+            <span className="dragonName">삼국지 용장난무</span>
           </strong>
           <button disabled={!!play} onClick={() => show(13)}>
             <Gift />
@@ -891,7 +901,7 @@ export default function Defense({
                 } as React.CSSProperties
               }
             >
-              <Field match={g} preview={!play} />
+              <Field match={g} preview={!play} selected={slot} />
               {!play &&
                 g.heroes.map(
                   (h, i) =>
@@ -1522,7 +1532,7 @@ export default function Defense({
           >
             <div className="title">
               {tr(labels[tab])}
-              <b>STAN_DOM</b>
+              <b className="dialogBrand">용장난무</b>
               <button aria-label="닫기" onClick={() => show(-1)}>
                 <X />
               </button>
@@ -1655,28 +1665,35 @@ export default function Defense({
                     저장됩니다.
                   </small>
                   <div className="reserves">
-                    {f.owned.map((v, n) => {
-                      if (!v) return null;
-                      const i = f.towers.indexOf(n + 1);
-                      return (
-                        <button
-                          key={n}
-                          disabled={position === i}
-                          onClick={() => {
-                            change(["build", position, String(n)]);
-                            select(position);
-                            sayLine(n);
-                            show(-1);
-                          }}
-                        >
-                          <Portrait id={n} asc={f.asc[n]} />
-                          <b>{names[n]}</b>
-                          <small>
-                            Lv.{f.levels[n]} · {i < 0 ? "대기" : i + 1 + "번"}
-                          </small>
-                        </button>
-                      );
-                    })}
+                    {f.owned
+                      .map((v, n) => (v ? n : -1))
+                      .filter((n) => n >= 0)
+                      .sort((a, b) => tier(b) - tier(a))
+                      .map((n) => {
+                        const i = f.towers.indexOf(n + 1);
+                        return (
+                          <button
+                            key={n}
+                            disabled={position === i}
+                            onClick={() => {
+                              change(["build", position, String(n)]);
+                              select(position);
+                              sayLine(n);
+                              show(-1);
+                            }}
+                          >
+                            <Portrait id={n} asc={f.asc[n]} />
+                            <b>{names[n]}</b>
+                            <small>
+                              <span style={{ color: quality[tier(n)] }}>
+                                {grade[tier(n)]}
+                              </span>{" "}
+                              · Lv.{f.levels[n]} ·{" "}
+                              {i < 0 ? "대기" : i + 1 + "번"}
+                            </small>
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               ) : tab === 16 ? (

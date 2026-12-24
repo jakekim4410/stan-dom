@@ -257,7 +257,7 @@ export default function Game() {
         return (
           <div className="accountCard">
             <small>
-              STAN_DOM　/　{member ? "군주 계정" : "이 기기의 게스트"}
+              삼국지 용장난무　/　{member ? "군주 계정" : "이 기기의 게스트"}
             </small>
             <h2>{member ? "전투 기록" : "이 부대를 다른 기기에서도"}</h2>
             <h3>
@@ -794,9 +794,7 @@ export default function Game() {
         <header>
           <div className="brand hud">
             <Anchor />
-            <span>
-              STAN<i>_</i>DOM
-            </span>
+            <span>삼국지 용장난무</span>
           </div>
           <div className="day hud">
             <Sun />

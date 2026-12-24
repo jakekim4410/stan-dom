@@ -380,3 +380,265 @@
 .campaign aside.saveAsk button:last-child {
   background: #233a4b;
 }
+.campaign .mast strong:has(.dragonMark) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  white-space: nowrap;
+}
+.dragonMark {
+  display: block;
+  background: url(/helm.png) center/contain no-repeat;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  filter: drop-shadow(0 3px 4px #05050888);
+}
+.campaign .mast strong span.dragonName {
+  display: inline;
+  color: #ffe2a0;
+  font:
+    900 23px/1.15 "Pretendard Variable",
+    sans-serif;
+  letter-spacing: -1px;
+  width: auto;
+  height: auto;
+  border: none;
+  transform: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.campaign .storyText .dragonMark {
+  width: clamp(70px, 17vmin, 145px);
+  height: clamp(70px, 17vmin, 145px);
+  margin: 0 auto 8px;
+}
+.campaign .storyText h1.dragonTitle {
+  line-height: 1.16;
+  margin: 0;
+  white-space: nowrap;
+  font-size: clamp(42px, 11vmin, 98px);
+}
+.campaign .dragonTitle small {
+  display: block;
+  letter-spacing: 0.48em;
+  padding-left: 0.48em;
+  font-size: 0.34em;
+  margin: 0 0 0.32em;
+  color: #ffe7bd;
+  -webkit-text-fill-color: #ffe7bd;
+}
+@media (max-width: 700px) {
+  .campaign .mast strong span.dragonName {
+    display: none;
+  }
+  .mast .dragonMark {
+    width: 36px;
+    height: 36px;
+  }
+  .dialogBrand {
+    display: none;
+  }
+}
+@media (max-height: 490px) {
+  .campaign .storyText .dragonMark {
+    display: none;
+  }
+  .campaign .storyText h1.dragonTitle {
+    font-size: 38px;
+  }
+}
+.campaign
+  .warapp
+  .land
+  button:is(.aim, .placeHero):is(:focus, :hover, :focus-visible, :active) {
+  background: transparent !important;
+  box-shadow: none;
+  border: 0;
+  outline: none;
+  filter: none;
+  transform: translate(-50%, -100%);
+  -webkit-tap-highlight-color: transparent;
+}
+.campaign
+  .warapp
+  .land
+  button.placeHero:is(:focus, :hover, :focus-visible, :active) {
+  transform: translate(-50%, -88%);
+}
+.campaign .land button:is(.aim, .placeHero):is(:hover, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  width: 23px;
+  height: 11px;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ff6d4b;
+  clip-path: polygon(0 0, 50% 40%, 100% 0, 50% 100%);
+}
+.campaign .land button.placeHero:is(:hover, :focus-visible)::after {
+  background: #ffdb76;
+}
+.grades {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+}
+.gradeFilters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.campaign .grades .gradeFilters button {
+  padding: 7px 0;
+  min-height: 39px;
+  background: #0c1722;
+  border: 1px solid #ffffff26;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.campaign .grades .gradeFilters button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: #26374b;
+}
+.gradeHeader {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--rank-color);
+  font-weight: 850;
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.gradeHeader:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--rank-color), transparent);
+  opacity: 0.55;
+}
+.gradeHeader small {
+  color: #cbd6df;
+}
+.campaign .grades .gallery {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.campaign .grades .gallery button {
+  background: linear-gradient(
+    color-mix(in srgb, var(--rank-color) 18%, #142231),
+    #0c1522
+  );
+  border: 1px solid color-mix(in srgb, var(--rank-color) 55%, #172432);
+  border-radius: 10px;
+  gap: 5px;
+  position: relative;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+}
+.campaign .grades .gallery button b {
+  font-size: clamp(11px, 3.2vw, 14px);
+  color: white;
+  white-space: nowrap;
+}
+.campaign .grades .gallery button small {
+  font-size: 11px;
+  color: var(--rank-color);
+  margin: 0;
+  white-space: nowrap;
+}
+.campaign .grades .gallery button .portrait {
+  width: 100%;
+  max-width: 88px;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 2px solid var(--rank-color);
+}
+.campaign .grades .gallery button[aria-pressed="true"] {
+  outline: 2px solid var(--rank-color);
+  outline-offset: 2px;
+}
+.grades button em {
+  position: absolute;
+  right: 4px;
+  top: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  font-style: normal;
+  background: #0a1629e6;
+  color: #fff;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.campaign .recruit > .tabs,
+.campaign .tabs:has(> button:nth-child(5):last-child) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.campaign .tabs:has(> button:nth-child(5):last-child) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.campaign .tabs:has(> button:nth-child(5):last-child) button {
+  padding: 6px 1px;
+}
+@media (max-width: 540px) {
+  .campaign .grades .gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .campaign .grades .gallery button {
+    padding: 4px;
+  }
+  .campaign .grades .gallery button b {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  .campaign .grades .gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.campaign .dialogBrand + button {
+  margin-left: auto;
+}
+.campaign .recruit {
+  scroll-margin-top: 8px;
+}
+
+.campaign .mixPanel .muteNotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #ffe2a6;
+  background: #392d20;
+  border: 1px solid #947341;
+  border-radius: 9px;
+  padding: 10px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.muteNotice span {
+  flex: 1 1 155px;
+}
+.campaign .muteNotice button {
+  background: #ffd480;
+  color: #3e210c;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-weight: 800;
+  font-size: 13px;
+  border-radius: 7px;
+}

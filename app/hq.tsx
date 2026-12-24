@@ -9,7 +9,16 @@ import { passive, attributes, explain } from "./doctrine";
 import { previewMove } from "./paint";
 import { unit, chapter, chapters, years } from "./march";
 import { styles } from "./moves";
-import { grade, links, side, tier, crowns, starOf, pools } from "./heroes";
+import {
+  quality,
+  grade,
+  links,
+  side,
+  tier,
+  crowns,
+  starOf,
+  pools,
+} from "./heroes";
 import { names, han, camp, bonds, stats, rankOf, type Fort } from "./siege";
 import { Portrait } from "./portrait";
 import type { Command } from "./engine";
@@ -69,7 +78,7 @@ export function Roll({
     id = ids[idx] ?? ids[0],
     r = tier(id);
   const count = f.owned[id] - ids.slice(idx + 1).filter((v) => v === id).length;
-  const colors = ["#d4f5ff", "#70baff", "#c685ff", "#ffd05a", "#ff6745"];
+  const colors = quality;
   return (
     <div
       className="ceremony"
@@ -191,6 +200,82 @@ export function Roll({
     </div>
   );
 }
+export function GradeGrid({
+  f,
+  faction,
+  picked,
+  pick,
+}: {
+  f: Fort;
+  faction?: number;
+  picked: number;
+  pick: (id: number) => void;
+}) {
+  const [filter, setFilter] = useState(-1);
+  return (
+    <div className="grades">
+      <div className="gradeFilters">
+        {[-1, 4, 3, 2, 1, 0].map((r) => (
+          <button
+            key={r}
+            aria-pressed={filter === r}
+            onClick={() => setFilter(r)}
+            style={{ color: quality[r] || "#fff" }}
+          >
+            {grade[r] || "전체"}
+          </button>
+        ))}
+      </div>
+      {[4, 3, 2, 1, 0].map((r) => {
+        const members = pools[r].filter(
+          (id) => faction === undefined || side(id) === faction,
+        );
+        if (!members.length || (filter >= 0 && filter !== r)) return null;
+        return (
+          <div
+            className="gradeGroup"
+            key={r}
+            style={{ "--rank-color": quality[r] } as React.CSSProperties}
+          >
+            <div className="gradeHeader">
+              {grade[r]}　{"★".repeat(r + 1)} <small>{members.length}명</small>
+            </div>
+            <div className="pool gallery">
+              {members.map((i) => (
+                <button
+                  key={i}
+                  aria-pressed={picked === i}
+                  onClick={(e) => {
+                    pick(i);
+                    if (faction === undefined)
+                      e.currentTarget.closest("article")?.scrollTo({ top: 0 });
+                    else
+                      e.currentTarget
+                        .closest(".recruit")
+                        ?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  <Portrait id={i} asc={f.asc[i]} />
+                  <b>{names[i]}</b>
+                  <small>
+                    {faction === undefined ? camp[side(i)] + " · " : ""}
+                    {grade[r]}
+                  </small>
+                  {f.owned[i] > 0 && <em>보유</em>}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {filter >= 0 &&
+        faction !== undefined &&
+        !pools[filter].some((i) => side(i) === faction) && (
+          <p>이 진영에는 {grade[filter]} 장수가 없습니다.</p>
+        )}
+    </div>
+  );
+}
 function Recruit({
   f,
   change,
@@ -228,6 +313,9 @@ function Recruit({
               {grade[tier(picked)]} · {styles[picked].weapon}
             </small>
             <h2>{names[picked]}</h2>
+            {picked === 59 && (
+              <small>황제에 오른 손권 · 전설 손권과 별도 성장</small>
+            )}
             <p>
               {styles[picked].name} ·{" "}
               {f.owned[picked] ? "합성 ×" + (f.owned[picked] + 1) : "신규"}
@@ -235,23 +323,6 @@ function Recruit({
           </div>
         </div>
       )}
-      <div className="pool gallery">
-        {names
-          .map((_, i) => i)
-          .filter((i) => side(i) === faction)
-          .sort((a, b) => tier(b) - tier(a))
-          .map((i) => (
-            <button
-              className={picked === i ? "marked" : ""}
-              key={i}
-              onClick={() => pick(i)}
-            >
-              <Portrait id={i} />
-              {names[i]}
-              <small>{grade[tier(i)]}</small>
-            </button>
-          ))}
-      </div>
       <button
         className="primary"
         disabled={picked < 0}
@@ -264,6 +335,13 @@ function Recruit({
           ? "장수를 눌러 미리보기"
           : names[picked] + " 선택 확정 · 변경 불가"}
       </button>
+      <GradeGrid
+        key={faction}
+        faction={faction}
+        picked={picked}
+        f={f}
+        pick={pick}
+      />
     </div>
   );
 }
@@ -377,6 +455,12 @@ export function HQ({
               <br />
               승급 {rankOf(owned)}/5 · {passive(detail)}
               <br />
+              {detail === 59 && (
+                <>
+                  황제에 오른 손권 · 전설 손권과 별도 성장
+                  <br />
+                </>
+              )}
               {talents[detail]}
               <br />
               {explain(detail)}
@@ -406,21 +490,7 @@ export function HQ({
           {!canHear(detail) ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
         </button>
         <h3>장수록 · {f.seen.filter(Boolean).length} / 60</h3>
-        <div className="pool gallery">
-          {names.map((n, i) => (
-            <button
-              key={n}
-              onClick={(e) => {
-                inspect(i);
-                e.currentTarget.closest("article")?.scrollTo({ top: 0 });
-              }}
-              className={i === detail ? "marked" : !f.seen[i] ? "unknown" : ""}
-            >
-              <Portrait id={i} />
-              {n}
-            </button>
-          ))}
-        </div>
+        <GradeGrid picked={detail} f={f} pick={inspect} />
         <h3>인연 · 편성하면 발동</h3>
         {links.map(([name, ids, clue, reward], i) => (
           <p key={name}>

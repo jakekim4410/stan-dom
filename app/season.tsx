@@ -11,7 +11,7 @@ import {
   roster,
   metric,
 } from "./contest";
-import { camp, hue, names, type Fort } from "./siege";
+import { nations as camp, hue, names, type Fort } from "./siege";
 import { today, weekOf, bossOf, raidHP, cities, crowns } from "./heroes";
 import type { Command } from "./engine";
 import { Portrait } from "./portrait";

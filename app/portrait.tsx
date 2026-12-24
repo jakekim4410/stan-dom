@@ -1,5 +1,5 @@
-import { side } from "./heroes";
-import { hue } from "./siege";
+import { quality, tier } from "./heroes";
+
 export function Portrait({ id, asc = 0 }: { id: number; asc?: number }) {
   return (
     <span
@@ -10,7 +10,7 @@ export function Portrait({ id, asc = 0 }: { id: number; asc?: number }) {
         backgroundSize: "400% 300%",
         backgroundPosition:
           ((id % 4) * 100) / 3 + "% " + Math.floor((id % 12) / 4) * 50 + "%",
-        borderColor: asc ? "#ffcb61" : hue[side(id)],
+        borderColor: quality[tier(id)],
       }}
     />
   );
@@ -31,7 +31,7 @@ export function Classic({ id }: { id: number }) {
           "% " +
           (Math.floor(n / x) * 100) / (y - 1) +
           "%",
-        borderColor: hue[side(id)],
+        borderColor: quality[tier(id)],
       }}
     />
   );

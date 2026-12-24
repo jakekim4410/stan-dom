@@ -63,6 +63,7 @@ export function roster(day: number) {
 }
 export function scenario(run: Run) {
   const f = defense(run.day);
+  f.fourCamps = run.rules === undefined || run.rules >= 3;
   f.epic = run.rules !== 1;
   f.wave = run.wave;
   f.towers = run.line.slice();
@@ -115,7 +116,7 @@ export function evaluate(
     mode,
     wave,
     line,
-    rules: 2,
+    rules: run.rules === 2 ? 2 : 3,
     bolts: g.events.join(","),
     id: player.id,
     score,
