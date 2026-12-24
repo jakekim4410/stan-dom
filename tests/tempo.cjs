@@ -135,32 +135,20 @@ console.log(
   "PASS: awakening, recruitment, migration, combat resume, guild isolation and daily check-in",
 );
 
-const { motion, crest } = require("../app/signature.ts");
+const { motion, summon } = require("../app/signature.ts");
 const { lines } = require("../app/lines.ts");
+const { recordings } = require("../app/recordings.ts");
+assert.equal(new Set(recordings).size, 57);
+assert.ok(lines[51].includes("태워"));
+for (let i = 0; i <= 6; i++)
+  assert.ok(fs.statSync("public/omen" + i + ".webp").size > 10000);
+
 assert.equal(new Set(lines).size, 60);
 const tracks = new Set(),
   patterns = new Set();
-global.Path2D = class {
-  constructor(s) {
-    this.p = [s];
-  }
-  ellipse(...v) {
-    this.p.push(v);
-  }
-  moveTo(...v) {
-    this.p.push(v);
-  }
-  lineTo(...v) {
-    this.p.push(v);
-  }
-  closePath() {}
-  quadraticCurveTo(...v) {
-    this.p.push(v);
-  }
-};
 for (let id = 0; id < 60; id++) {
-  if (id !== 42)
-    assert.ok(fs.statSync("public/audio/vo" + id + ".mp3").size > 1024);
+  if (recordings.includes(id))
+    assert.ok(fs.statSync("public/audio/cast/" + id + ".mp3").size > 1024);
   tracks.add(
     JSON.stringify(Array.from({ length: 22 }, (_, i) => motion(id, i))),
   );
@@ -191,12 +179,82 @@ for (let id = 0; id < 60; id++) {
       { globalAlpha: 1, createRadialGradient: () => ({ addColorStop() {} }) },
       { get: (obj, k) => obj[k] ?? ((...args) => calls.push([k, ...args])) },
     );
-    crest(c, id, rank, 12, false);
+    for (const phase of [3, 8, 10, 12, 16, 20])
+      summon(
+        c,
+        id,
+        rank,
+        phase,
+        false,
+        { x: 60, y: 300 },
+        { x: 620, y: 300 },
+        [{ x: 680, y: 206 }],
+        (n) => ({ src: n }),
+      );
     patterns.add(JSON.stringify(calls));
   }
 }
 assert.equal(tracks.size, 60);
 assert.equal(patterns.size, 300);
 console.log(
-  "PASS: 60 unique motion tracks, 300 distinct geometry traces, 60 lines, 59 audio files and increasing damage across every awakening",
+  "PASS: 60 unique motion tracks, 300 distinct geometry traces, 60 lines, 57 Korean clips and increasing damage across every awakening",
+);
+
+const local = require("../app/localSpeech.ts");
+const opts = { reader: "", pace: 100, voice: 85 };
+const utterances = [],
+  packets = [];
+global.document = { hidden: false };
+global.window = {
+  speechSynthesis: {
+    getVoices: () => [
+      { name: "English", lang: "en-US", localService: true },
+      { name: "Remote", lang: "ko-KR", localService: false },
+      { name: "기기", lang: "ko-KR", localService: true },
+    ],
+    speak: (a) => utterances.push(a),
+    cancel: () => {},
+  },
+};
+global.SpeechSynthesisUtterance = class {
+  constructor(text) {
+    this.text = text;
+  }
+};
+assert.deepEqual(local.listKorean(), ["기기"]);
+for (let i = 0; i < 60; i++) {
+  if (i === 42) continue;
+  assert.ok(local.sayKorean(i, opts, () => {}));
+  const a = utterances.at(-1);
+  assert.equal(a.text, lines[i]);
+  assert.equal(a.voice.name, "기기");
+  assert.equal(a.lang, "ko-KR");
+  a.onend();
+}
+assert.equal(utterances.length, 59);
+global.window = {
+  STAN_KO_VOICES: ["offline"],
+  ReactNativeWebView: { postMessage: (v) => packets.push(JSON.parse(v)) },
+};
+assert.ok(local.sayKorean(3, opts, () => {}));
+assert.equal(packets[0].action, "say");
+assert.equal(packets[0].line, lines[3]);
+local.cancelLine();
+assert.equal(packets[1].action, "stop");
+global.window = {};
+assert.equal(
+  local.sayKorean(3, opts, () => {}),
+  false,
+);
+local.cancelLine();
+console.log(
+  "PASS: local Korean only, 59 caption matches, Android bridge and offline fallback",
+);
+const mixer = require("../app/mixer.ts");
+assert.equal(mixer.defaults.dialogue, "cast");
+for (let id = 0; id < 60; id++)
+  assert.equal(mixer.canHear(id), recordings.includes(id));
+assert.ok(mixer.canHear(51));
+console.log(
+  "PASS: cast default, no automatic system speech, missing clips have captions",
 );

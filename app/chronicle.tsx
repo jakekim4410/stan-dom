@@ -18,7 +18,7 @@ import {
   might,
 } from "./growth";
 import { attributes } from "./doctrine";
-import { fx, speak } from "./mixer";
+import { fx, speak, canHear } from "./mixer";
 type Props = { f: Fort; change: (a: Command) => void };
 export function PowerDelta({ value }: { value: number }) {
   const old = useRef(value),
@@ -110,7 +110,7 @@ export function Showcase({ id, n }: { id: number; n: number }) {
       </div>
       <small>
         {styles[id].name} · 공격 계수 ×{(1.8 + rank * 0.18).toFixed(2)} ·{" "}
-        {["기본", "별빛 잔상", "황금 진법", "육방 검진", "천상의 날개"][rank]}
+        {["기본", "충격 불꽃", "강화 연출", "광역 연출", "최종 연출"][rank]}
       </small>
       <button
         className="voiceLine"
@@ -119,7 +119,7 @@ export function Showcase({ id, n }: { id: number; n: number }) {
           speak(id, true);
         }}
       >
-        ▷ {id === 42 ? "자막 · " : ""}
+        ▷ {!canHear(id) ? "자막 · " : ""}
         {lines[id]}
       </button>
     </div>

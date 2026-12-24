@@ -1,4 +1,10 @@
+import { recordings } from "./recordings";
+import { cancelLine, sayKorean, warmVoices } from "./localSpeech";
+let talking = false;
 export const defaults = {
+  dialogue: "cast",
+  reader: "",
+  pace: 100,
   music: 46,
   effect: 66,
   voice: 90,
@@ -21,7 +27,9 @@ function play(a: HTMLAudioElement) {
   if (!document.hidden) void a.play().catch(() => {});
 }
 function target() {
-  return ((spoken && !spoken.paused ? 0.22 : 0.68) * mix.music) / 100;
+  return (
+    ((talking || (spoken && !spoken.paused) ? 0.22 : 0.68) * mix.music) / 100
+  );
 }
 function fade(a: HTMLAudioElement) {
   const t = setInterval(() => {
@@ -41,6 +49,13 @@ function fade(a: HTMLAudioElement) {
   }, 32);
 }
 export function configure(m: Mix) {
+  if (
+    m.dialogue !== mix.dialogue ||
+    !m.voice ||
+    mix.reader !== m.reader ||
+    mix.pace !== m.pace
+  )
+    hush();
   mix = m;
   document.documentElement.classList.toggle("lowMotion", m.quiet);
   document.documentElement.classList.toggle("bigType", m.large);
@@ -71,33 +86,55 @@ export function score(name: string) {
 export function unlock() {
   if (unlocked) return;
   unlocked = true;
+  warmVoices();
   score(desired);
 }
 export function hush() {
+  cancelLine();
+  talking = false;
   spoken?.pause();
   spoken = undefined;
   if (current) current.volume = target();
 }
-const cueBank = new Map<number, HTMLAudioElement>();
+const cues = new Map<number, HTMLAudioElement>();
+function lineClip(id: number) {
+  let a = cues.get(id);
+  if (!a) {
+    a = clip("cast/" + id);
+    a.preload = "auto";
+    cues.set(id, a);
+  }
+  return a;
+}
+export function canHear(id: number) {
+  return (
+    id !== 42 &&
+    (mix.dialogue === "device" ||
+      (mix.dialogue === "cast" && recordings.includes(id)))
+  );
+}
 export function prepareSpeech(ids: number[]) {
   if (!mix.voice) return;
-  cueBank.clear();
-  for (const id of new Set(ids)) {
-    if (id < 0 || id === 42) continue;
-    const a = clip("vo" + id);
-    a.preload = "auto";
-    cueBank.set(id, a);
-  }
+  if (mix.dialogue === "device") warmVoices();
+  if (mix.dialogue === "cast")
+    for (const id of ids) if (canHear(id)) lineClip(id);
 }
+
 export function speak(i: number, force = false) {
-  if (i === 42) return false;
   const now = performance.now();
   if (!mix.voice || document.hidden || (!force && now - voiceAt < 3300))
     return false;
+  if (i !== 60 && !canHear(i)) return false;
   hush();
   voiceAt = now;
-  const a = (spoken = cueBank.get(i) ?? clip("vo" + i));
+  if (i !== 60 && mix.dialogue === "device")
+    return sayKorean(i, mix, (active) => {
+      talking = active;
+      if (current) current.volume = target();
+    });
+  const a = (spoken = i === 60 ? clip("vo60") : lineClip(i));
   a.currentTime = 0;
+  talking = true;
   a.volume = mix.voice / 100;
   a.onplaying = () => {
     if (current) current.volume = target();
@@ -105,7 +142,9 @@ export function speak(i: number, force = false) {
   a.onended = a.onerror = () => {
     if (a === spoken) hush();
   };
-  play(a);
+  void a.play().catch(() => {
+    if (a === spoken) hush();
+  });
   return true;
 }
 export function fx(id: string, gain = 1) {
@@ -116,7 +155,7 @@ export function fx(id: string, gain = 1) {
   const a = pool.get(id) || clip(id);
   pool.set(id, a);
   a.currentTime = 0;
-  a.volume = (mix.effect * gain) / 100;
+  a.volume = (mix.effect * gain * (talking ? 0.58 : 1)) / 100;
   play(a);
 }
 export function pulse() {

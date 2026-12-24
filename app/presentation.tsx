@@ -1,3 +1,4 @@
+import { listKorean, warmVoices } from "./localSpeech";
 import { useState, useEffect } from "react";
 import { useText, Language, useLocale } from "./lang";
 import { Wish } from "./chronicle";
@@ -5,6 +6,7 @@ import { Portrait } from "./portrait";
 import { names, type Fort } from "./siege";
 import {
   configure,
+  canHear,
   mix,
   defaults,
   unlock,
@@ -12,7 +14,6 @@ import {
   speak,
   visibility,
   hush,
-  fx,
   type Mix,
 } from "./mixer";
 import { lines } from "./lines";
@@ -73,7 +74,33 @@ export function useStage(
     set(3);
   }
   const id = (f.towers.find(Boolean) || 1) - 1;
-  const sample = id === 42 ? 0 : id;
+  const [listen, selectVoice] = useState<number | null>(null);
+  const sample = canHear(listen ?? id) ? (listen ?? id) : 3;
+  const [voices, setVoices] = useState<string[]>([]);
+  useEffect(() => {
+    const refresh = () => setVoices(listKorean());
+    window.speechSynthesis?.addEventListener("voiceschanged", refresh);
+    window.addEventListener("stanVoices", refresh);
+    window.addEventListener("playReady", warmVoices);
+    window.addEventListener("pagehide", hush);
+    const init = setTimeout(() => {
+      warmVoices();
+      refresh();
+    }, 120);
+    const delayed = setTimeout(() => {
+      warmVoices();
+      refresh();
+    }, 2200);
+    return () => {
+      clearTimeout(init);
+      clearTimeout(delayed);
+      window.speechSynthesis?.removeEventListener("voiceschanged", refresh);
+      window.removeEventListener("stanVoices", refresh);
+      window.removeEventListener("playReady", warmVoices);
+      window.removeEventListener("pagehide", hush);
+      hush();
+    };
+  }, []);
   return {
     intro,
     skip: done,
@@ -99,14 +126,86 @@ export function useStage(
             {options[k]}
           </label>
         ))}
+        <div className="voiceChoice">
+          <strong>장수 대사</strong>
+          <select
+            aria-label="장수 대사 방식"
+            value={options.dialogue}
+            onChange={(e) => save({ ...options, dialogue: e.target.value })}
+          >
+            <option value="cast">장수별 전투 대사</option>
+            <option value="device">기기 한국어 음성</option>
+            <option value="text">자막만</option>
+          </select>
+          {options.dialogue === "cast" && (
+            <p>음성이 없는 장수는 자막으로 표시합니다.</p>
+          )}
+          {options.dialogue === "device" &&
+            (voices.length ? (
+              <>
+                <select
+                  aria-label="한국어 음성 선택"
+                  value={voices.includes(options.reader) ? options.reader : ""}
+                  onChange={(e) => save({ ...options, reader: e.target.value })}
+                >
+                  <option value="">장수별 자동 선택</option>
+                  {voices.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+                <label>
+                  말하기 속도
+                  <input
+                    type="range"
+                    min={85}
+                    max={115}
+                    step={5}
+                    value={options.pace}
+                    onChange={(e) =>
+                      save({ ...options, pace: +e.target.value })
+                    }
+                  />
+                  {options.pace}%
+                </label>
+              </>
+            ) : (
+              <p>
+                한국어 음성이 없어 자막으로 표시합니다. 기기의 음성 설정에서
+                한국어를 설치하고 다시 열어 주세요.
+              </p>
+            ))}
+          {options.dialogue !== "text" && (
+            <select
+              aria-label="대사 미리듣기 장수"
+              value={sample}
+              onChange={(e) => {
+                selectVoice(+e.target.value);
+                hush();
+              }}
+            >
+              {names.map(
+                (n, i) =>
+                  canHear(i) && (
+                    <option key={i} value={i}>
+                      {n} · {lines[i]}
+                    </option>
+                  ),
+              )}
+            </select>
+          )}
+        </div>
         <button
           className="row"
-          onClick={() => {
-            speak(sample, true);
-            fx("hit1", 0.35);
-          }}
+          disabled={
+            options.dialogue === "text" ||
+            (options.dialogue === "device" && !voices.length) ||
+            !options.voice
+          }
+          onClick={() => speak(sample, true)}
         >
-          {names[sample]} 음성 듣기　“{lines[sample]}”
+          {options.dialogue === "text"
+            ? "자막만 표시 중"
+            : "▷ " + names[sample] + " 대사 미리듣기"}
         </button>
         {(["vibration", "quiet", "large"] as const).map((k, i) => (
           <button
@@ -382,7 +481,11 @@ export function Recruit({
       <h3>최근 모집 · 최대 30명</h3>
       <div className="historyGrid">
         {f.pulls.map((id, i) => (
-          <button key={i} disabled={id === 42} onClick={() => speak(id, true)}>
+          <button
+            key={i}
+            disabled={!canHear(id)}
+            onClick={() => speak(id, true)}
+          >
             <Portrait id={id} />
             {names[id]}
             <small>{grade[tier(id)]}</small>

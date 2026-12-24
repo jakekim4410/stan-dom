@@ -1,5 +1,5 @@
 import { side } from "./heroes";
-import { motion, finisher, crest } from "./signature";
+import { motion, finisher, summon, summonReady } from "./signature";
 import { mantle, camera } from "./cinema";
 import { type Match, type Unit, tints } from "./march";
 import { styles } from "./moves";
@@ -24,12 +24,15 @@ const actors = (id: number) => asset("/units/" + Math.floor(id / 6) + ".png");
 const foe = (model: number) => asset(model < 9 ? "/rebel.png" : "/guard.png");
 const impact = () => asset("/impact.png");
 export function loadedArt(g: Match) {
+  const powers = g.heroes
+    .filter((h) => h.id >= 0)
+    .map((h) => summonReady(h.id));
   const list = [
     impact(),
     ...g.heroes.filter((h) => h.id >= 0).map((h) => actors(h.id)),
     ...g.foes.map((u) => foe(enemyModel(g, u))),
   ];
-  return list.every(ready);
+  return list.every(ready) && powers.every(Boolean);
 }
 const contours = new Map<number, Path2D[]>();
 function actor(c: C, id: number, pose: number, scale: number) {
@@ -88,7 +91,15 @@ function disc(c: C, col: string, x: number, y: number, r: number, h = r) {
   c.fillStyle = col;
   c.fill();
 }
-function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
+function fighter(
+  c: C,
+  u: Unit,
+  t: number,
+  g: Match,
+  preview: boolean,
+  low: boolean,
+  sub: number,
+) {
   if (u.id < 0 || (u.enemy && (u.delay > 0 || (!u.hp && !u.dead)))) return;
   const e = u.enemy,
     boss = e && u.k === 5,
@@ -121,6 +132,22 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
   c.save();
   c.translate(u.x, u.y);
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
+  // Only units struck by this cast react. Bosses keep their footing.
+  if (
+    !low &&
+    e &&
+    g.epic &&
+    g.banner > 0 &&
+    g.banner <= 12 &&
+    g.contacts.some((p) => p.i === u.i)
+  ) {
+    const p = (12 - g.banner + (g.freeze ? 0 : sub)) / 12;
+    const arc = 4 * p * (1 - p);
+    const high = [10, 12, 14, 18, 29, 41, 43, 53].includes(g.casterId);
+    const lift = boss ? 6 : high ? 104 : g.casterId === 3 ? 75 : 31;
+    c.translate(arc * (boss ? 4 : high ? 28 : 48), -lift * arc);
+    c.rotate(arc * (boss ? 0.07 : high ? 0.54 : 0.27));
+  }
   if (!live && !e) {
     c.save();
     c.globalAlpha = 0.38;
@@ -330,7 +357,14 @@ function burst(
   );
   c.restore();
 }
-export function paint(c: C, g: Match, t: number, preview = false, low = false) {
+export function paint(
+  c: C,
+  g: Match,
+  t: number,
+  preview = false,
+  low = false,
+  sub = 0,
+) {
   c.clearRect(0, 0, 960, 480);
   c.save();
   camera(c, g, low);
@@ -375,7 +409,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     }
   }
   for (const u of [...g.heroes, ...g.foes].sort((a, b) => a.y - b.y))
-    fighter(c, u, t, g, preview);
+    fighter(c, u, t, g, preview, low, sub);
   for (const s of g.incoming) {
     const p = (s.time - s.left) / (s.time - 1);
     const x = s.b.x,
@@ -455,7 +489,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     if (big && e.style === 0)
       burst(c, row, Math.min(5, 1 + Math.floor(p * 5)), e.u, e.v, 122, -1);
   }
-  finisher(c, g, low);
+  finisher(c, g, low, sub);
   for (const e of g.effects)
     if (e.kind === 0) {
       c.save();
@@ -494,14 +528,14 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
 
 export function previewMove(c: C, u: Unit, t: number, low: boolean, rank = 0) {
   const img = actors(u.id);
-  if (!ready(img)) return false;
-  const phase = low ? 11 : t % 55;
+  if (!ready(img) || !summonReady(u.id)) return false;
+  const phase = low ? 12 : t % 36;
   c.clearRect(0, 0, 360, 180);
   u.skill = phase < 21 ? 21 - phase : 0;
   const pose = poseFor(u, t),
     m = motion(u.id, Math.min(phase, 21));
   c.save();
-  c.translate(93, 154);
+  c.translate(64, 151);
   disc(c, "#08041088", 0, 1, 59, 8);
   c.translate(m.x, -m.y - 52);
   c.rotate(m.angle);
@@ -511,10 +545,10 @@ export function previewMove(c: C, u: Unit, t: number, low: boolean, rank = 0) {
   c.restore();
   if (phase < 22) {
     c.save();
-    c.translate(phase < 10 ? 90 : 229, 92);
-    const zoom = phase < 10 ? 0.46 : 0.45 - rank * 0.032;
+    const zoom = u.id === 43 ? 0.36 : 0.43;
+    c.translate(226, 113);
     c.scale(zoom, zoom);
-    crest(c, u.id, rank, phase, low);
+    summon(c, u.id, rank, phase, low, { x: -350, y: -8 }, { x: 0, y: 0 }, []);
     c.restore();
   }
   return true;

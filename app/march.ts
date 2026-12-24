@@ -393,6 +393,7 @@ export function begin(f: Fort) {
     impactX: 0,
     impactY: 0,
     impactCount: 0,
+    contacts: [] as { i: number; x: number; y: number }[],
     breaks: 0,
     shake: 0,
     freeze: 0,
@@ -721,6 +722,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.cool = g.epic ? (g.boss ? 160 : 120) : g.modern && g.boss ? 92 : 24;
     g.impact = 0;
     g.impactCount = 0;
+    g.contacts = [];
     g.casterId = a.id;
     a.facing = 1;
     g.origin = a.i;
@@ -773,6 +775,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
     if (g.epic && victims.length) {
       g.impactX = victims[0].x;
       g.impactY = victims[0].y - 48;
+      g.contacts = victims.map((e) => ({ i: e.i, x: e.x, y: e.y - 48 }));
       g.impactCount = victims.length;
       g.freeze = 4;
       g.shake = 12;
@@ -822,6 +825,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
     if (has("화") && victims.length)
       for (const e of enemies)
         if (alive(e) && distance(e, victims[0]) < 175) {
+          if (g.epic && !g.contacts.some((p) => p.i === e.i)) {
+            g.contacts.push({ i: e.i, x: e.x, y: e.y - 48 });
+            g.impactCount = g.contacts.length;
+          }
           fx(g, 2, a, e, 9, 1);
           hit(g, a, e, dmg * 2, 1);
         }

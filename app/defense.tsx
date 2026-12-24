@@ -440,8 +440,9 @@ export default function Defense({
     const timer = setInterval(() => {
       if (
         g.epic &&
-        g.banner > 5 &&
-        slowFrame++ % (speed * (g.banner > 12 ? 2 : 1))
+        g.banner > 0 &&
+        slowFrame++ %
+          (speed * (g.banner > 12 || (g.banner < 12 && g.banner >= 6) ? 2 : 1))
       )
         return;
       if (!loadedArt(g)) {

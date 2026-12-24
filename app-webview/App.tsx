@@ -1,3 +1,4 @@
+import {requireOptionalNativeModule} from 'expo-modules-core';
 import {useBilling} from './billing';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, BackHandler, Platform, Alert, Linking, Share } from 'react-native';
@@ -17,6 +18,7 @@ const rewarded = RewardedAd.createForAdRequest(adUnitId, {
   keywords: ['music', 'kpop', 'entertainment'],
 });
 
+const speech = requireOptionalNativeModule<{voices:()=>string[];stop:()=>void;say:(line:string,voice:string,volume:number,rate:number,pitch:number)=>boolean}>("StanSpeech");
 export default function App() {
   const webviewRef = useRef<WebView>(null);
   const billing=useBilling(webviewRef);
@@ -243,7 +245,17 @@ export default function App() {
             // JSON 기반 상태 메세지 파싱
             try {
               const data = JSON.parse(message);
-              if(data.type==='OAUTH_BROWSER'){
+              if(data.type==='STAN_VOICE' && speech && event.nativeEvent.url.startsWith('https://standom.online/')){
+  if(data.action==='list'){
+    const voices=JSON.stringify(speech.voices());
+    webviewRef.current?.injectJavaScript('if(location.origin==="https://standom.online"){window.STAN_KO_VOICES='+voices+'; window.dispatchEvent(new Event("stanVoices"));}true;');
+  }else if(data.action==='stop')speech.stop();
+  else if(data.action==='say' && typeof data.line==='string'&&typeof data.voice==='string'&&[data.volume,data.rate,data.pitch].every(Number.isFinite)){
+    speech.say(data.line,data.voice,data.volume,data.rate,data.pitch);
+  }
+  return;
+}
+if(data.type==='OAUTH_BROWSER'){
  if(!event.nativeEvent.url.startsWith('https://standom.online/')||typeof data.url!=='string'||!data.url.startsWith('https://standom.online/auth/mobile?'))return;
  void Browser.openAuthSessionAsync(data.url,'standom://login').then(res=>{
  if(res.type!=='success'||!res.url.startsWith('standom://login?'))return;

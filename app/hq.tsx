@@ -1,5 +1,5 @@
 import { Awakening, Demo } from "./chronicle";
-import { fx, speak } from "./mixer";
+import { fx, speak, canHear } from "./mixer";
 import { lines } from "./lines";
 import { useEffect, useRef, useState } from "react";
 import { passive, attributes, explain } from "./doctrine";
@@ -376,10 +376,10 @@ export function HQ({
         </button>
         <button
           className="row"
-          disabled={detail === 42}
+          disabled={!canHear(detail)}
           onClick={() => speak(detail, true)}
         >
-          {detail === 42 ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
+          {!canHear(detail) ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
         </button>
         <h3>장수록 · {f.seen.filter(Boolean).length} / 60</h3>
         <div className="pool gallery">

@@ -89,583 +89,643 @@ export function motion(id: number, phase: number) {
     v[3 * i + n] + (v[3 * i + n + 3] - v[3 * i + n]) * ease;
   return { x: at(0), y: at(1), angle: (at(2) * Math.PI) / 180 };
 }
-const paths = new Map<string, Path2D>();
-function shape(s: string) {
-  if (!paths.has(s)) paths.set(s, new Path2D(s));
-  return paths.get(s)!;
+// Sheet 0 contains two six-frame sequences. 1–5 follow immutable hero IDs.
+// Sheet 6 supplies secondary emitters. All are premultiplied by Canvas at draw time.
+const sheets = new Map<number, HTMLImageElement>();
+function sheet(index: number) {
+  let image = sheets.get(index);
+  if (!image) {
+    image = new Image();
+    image.src = "/omen" + index + ".webp";
+    sheets.set(index, image);
+  }
+  return image;
 }
-export function crest(
+export function summonReady(id: number) {
+  const group = [sheet(1 + Math.floor(id / 12)), sheet(6)];
+  if ([3, 10, 12, 14, 18, 29, 41, 43, 53].includes(id)) group.push(sheet(0));
+  return group.every((s) => s.complete && s.naturalWidth > 0);
+}
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+type Point = { x: number; y: number };
+type Source = (n: number) => CanvasImageSource;
+const slash = 0,
+  blast = 1,
+  chips = 2,
+  surf = 3,
+  thunder = 4,
+  petals = 5,
+  arrow = 6,
+  rock = 7,
+  dust = 8,
+  fire = 9,
+  ice = 10,
+  spark = 11;
+
+export function summon(
   c: Pen,
   id: number,
   rank: number,
-  phase: number,
+  frame: number,
   low: boolean,
+  from: Point,
+  to: Point,
+  targets: Point[],
+  source: Source = sheet,
 ) {
-  const color = styles[id].color,
-    gold = "#ffdc87",
-    white = "#fffcec";
-  const wind = phase < 10,
-    p = low ? 0.32 : wind ? phase / 10 : (phase - 10) / 12;
-  const r = wind ? 0.24 + p * 0.37 : 0.82 + Math.sqrt(p) * 0.47;
+  const time = low ? 11 : frame;
+  const hit = time >= 10,
+    charge = clamp(time / 10),
+    tail = clamp((time - 10) / 12);
+  const age = clamp((time - 3) / 7),
+    swell = Math.sin(Math.PI * age);
+  const fade = low ? 1 : clamp((22 - time) / 4) * clamp((time + 1) / 4);
+  const scale = 1 + rank * 0.072;
+  const dir = to.x < from.x ? -1 : 1,
+    dx = Math.abs(to.x - from.x);
+  const sx = -Math.max(dx, 145),
+    sy = from.y - to.y;
+  const lift = 1 - age;
+  const u = lerp(sx, 0, age),
+    v = sy * lift;
+  const color = styles[id].color;
   c.save();
-  c.globalAlpha *= wind ? 0.2 + 0.58 * p : Math.min(1, (1 - p) * 2);
-  c.globalCompositeOperation = "source-over";
-  const size = r * (1 + 0.115 * rank);
-  c.scale(size, size);
-  if (!low && !wind) {
-    const halo = c.createRadialGradient(0, 0, 3, 0, 0, 167);
-    halo.addColorStop(0, color + "bb");
-    halo.addColorStop(0.44, color + "48");
-    halo.addColorStop(1, color + "00");
-    c.fillStyle = halo;
-    c.fillRect(-167, -167, 334, 334);
-    c.fillStyle = color;
-    for (let i = 0; i < 14 + rank * 5; i++) {
-      const angle = i * 2.399 + id * 0.3;
-      const reach = (i % 5) * 25 + 50 + p * 91;
-      c.save();
-      c.rotate(angle);
-      c.translate(reach, 0);
-      c.beginPath();
-      c.moveTo(-9, 0);
-      c.lineTo(3, 2);
-      c.lineTo(23, 0);
-      c.lineTo(0, -2);
-      c.fill();
-      c.restore();
-    }
-  }
-  const spin = wind ? p - 1 : p;
-  function at(x: number, y: number, a: number, fn: () => void) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(a);
-    fn();
-    c.restore();
-  }
-  function repeat(n: number, fn: (i: number) => void) {
-    for (let i = 0; i < n; i++) fn(i);
-  }
-  function trace(path: Path2D, w: number, tint = color) {
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    for (const [v, k] of [
-      [w * 3, tint + "49"],
-      [w, tint],
-      [w * 0.35, white],
-    ] as const) {
-      c.strokeStyle = k;
-      c.lineWidth = v;
-      c.stroke(path);
-    }
-  }
-  function ink(s: string, w = 5, tint = color) {
-    const outline = shape(s);
-    if (s.endsWith("Z")) {
-      c.fillStyle = tint + (wind ? "28" : "66");
-      c.fill(outline);
-    }
-    trace(outline, w, tint);
-  }
-  function ring(rx: number, ry = rx, angle = 0, arc = tau, w = 3) {
-    const h = new Path2D();
-    h.ellipse(0, 0, rx, ry, angle, angle === 0 ? 0 : -0.4, arc);
-    trace(h, w);
-  }
-  function blade(angle: number, l = 140, b = 0, w = 8) {
-    at(0, 0, angle, () => {
-      const h = new Path2D();
-      h.moveTo(-l, b);
-      h.quadraticCurveTo(0, -b, l, b);
-      h.quadraticCurveTo(-l * 0.19, -b + w * 2, -l, b);
-      c.fillStyle = color;
-      c.fill(h);
-      trace(h, w * 0.25, white);
-    });
-  }
-  function wheel(
-    n: number,
-    radius: number,
-    angle: number,
-    fn: (i: number) => void,
+  c.translate(to.x, to.y);
+  c.scale(dir, 1);
+  c.globalAlpha *= fade;
+  c.imageSmoothingEnabled = true;
+  function draw(
+    page: number,
+    key: number,
+    x: number,
+    y: number,
+    width: number,
+    angle = 0,
+    opacity = 1,
+    ratio = 0.5,
   ) {
-    repeat(n, (i) =>
-      at(0, 0, angle + (tau * i) / n, () => at(0, -radius, 0, () => fn(i))),
-    );
-  }
-  function petals(n: number, radius: number, a: number) {
-    wheel(n, radius, a, () => ink("M0 0 Q-32 -29 0 -72 Q32 -29 0 0Z", 4));
-  }
-  function bolt(x: number, y: number, tilt: number) {
-    at(x, y, tilt, () =>
-      ink("M-21 -190 L1 -115 L-20 -85 L12 -96 L-13 -43 L5 -50 L0 0", 8),
-    );
-  }
-  function wave(n: number, a: number) {
-    repeat(n, (i) =>
-      at(0, (i - (n - 1) * 0.5) * 24, a, () =>
-        ink("M-168 24 Q-88 -61 0 0 T168 -24", 6),
-      ),
-    );
-  }
-  function dragon(a: number, scale = 1) {
-    at(0, 0, a, () => {
-      c.scale(scale, scale);
-      ink(
-        "M-156 85 C-33 123 118 41 12 4 S-77 -73 24 -66 L9 -91 L53 -66 L98 -57 L72 -43 L44 -46 L67 -35",
-        10,
-      );
-      ink(
-        "M-100 95 Q50 76 1 20 C-93 -26 -73 -74 -13 -81 M26 -64 Q-20 -111 -57 -91 M56 -59 Q103 -33 127 -74",
-        3,
-        gold,
-      );
-      at(56, -56, -0.16, () => blade(0, 8, 1, 3));
-    });
-  }
-  function rain(n: number, angle: number, step = 31) {
-    repeat(n, (i) =>
-      at(
-        (i - (n - 1) / 2) * step,
-        ((i * 47) % 71) - 31 + spin * 62,
-        angle,
-        () => ink("M0 -138V26 M-10 5L0 32L10 5", 4),
-      ),
-    );
-  }
-  function fort(n: number) {
-    repeat(n, (i) =>
-      at((i - (n - 1) / 2) * 50, -(i % 2) * 18, 0, () =>
-        ink("M-22 -56L0 -70L22 -56V10L0 48L-22 10Z M0 -47V24", 4),
-      ),
-    );
-  }
-  function star(n: number, d: number, a = 0) {
-    wheel(n, d, a, () => blade(Math.PI / 2, 27, 2, 6));
-  }
-  function wings(a: number) {
-    at(0, 0, a, () => {
-      for (const side of [-1, 1]) {
-        c.scale(side, 1);
-        repeat(5, (i) =>
-          at(0, 0, -0.19 * i, () =>
-            ink("M0 32 Q57 -18 151 -35 Q101 8 0 32", 4),
-          ),
-        );
-      }
-    });
-  }
-  function flame(n: number) {
-    repeat(n, (i) =>
-      at(
-        (i - (n - 1) / 2) * 38,
-        35 + (i % 2) * 23,
-        0.14 * Math.sin(i + spin * 6),
-        () => {
-          c.scale(0.9, 0.82 + 0.19 * Math.cos(i * 5 + spin * 7));
-          ink(
-            "M0 0Q-51 -25 -12 -83L-9 -50Q25 -109 3 -141 Q49 -94 23 -43 L35 -58 Q43 -17 0 0Z",
-            6,
-          );
-        },
-      ),
-    );
-  }
-  function seal(n: number, radius: number, a: number) {
-    const h = new Path2D();
-    repeat(n, (i) => {
-      const t = (i * tau) / n + a;
-      h.lineTo(Math.sin(t) * radius, -Math.cos(t) * radius);
-    });
-    h.closePath();
-    trace(h, 4);
-  }
-  const a = spin * 1.7;
-  if (!low) {
+    if (opacity <= 0 || width <= 1) return;
+    const img = source(page);
+    if ("complete" in img && (!img.complete || !img.naturalWidth)) return;
     c.save();
-    c.globalAlpha *= wind ? 0.63 : 0.24;
-    if (rank >= 1) star(8, 124 + spin * 36, a * 0.46);
-    if (rank >= 2) {
-      seal(8, 146, -a * 0.38);
-      ring(151, 151, 0, 5.8);
-    }
-    if (rank >= 3) {
-      wheel(6, 158, -a * 0.55, () => ink("M-7 0L0 -23L7 0L0 19Z", 4, gold));
-    }
-    if (rank >= 4) {
-      at(0, -35, -0.12 + spin * 0.24, () => {
-        c.scale(1.32, 0.95);
-        wings(0);
-      });
-      wheel(12, 172, a * 0.23, () => blade(1.57, 44, 4, 5));
-    }
+    c.globalAlpha *= clamp(opacity);
+    c.translate(x, y);
+    c.rotate(angle);
+    c.drawImage(
+      img,
+      (key % 3) * 512,
+      Math.floor(key / 3) * 256,
+      512,
+      256,
+      -width / 2,
+      (-width * ratio) / 2,
+      width,
+      width * ratio,
+    );
     c.restore();
   }
-  if (rank >= 3 && !wind) c.scale(1.13, 1.13);
-  // One authored composition per immutable roster ID, in moves.ts order.
+  function fx(
+    key: number,
+    x: number,
+    y: number,
+    w: number,
+    angle = 0,
+    alpha = 1,
+    ratio = 0.5,
+  ) {
+    draw(6, key, x, y, w, angle, alpha, ratio);
+  }
+  function main(
+    x: number,
+    y: number,
+    w: number,
+    angle = 0,
+    alpha = 1,
+    ratio = 0.5,
+  ) {
+    draw(
+      1 + Math.floor(id / 12),
+      id % 12,
+      x,
+      y,
+      w * scale,
+      angle,
+      alpha,
+      ratio,
+    );
+  }
+  function batch(n: number, fn: (i: number) => void) {
+    for (let j = 0; j < n; j++) fn(j);
+  }
+  // Lateral rush, following the selected enemy rather than fixed world coordinates.
+  function rush(w: number, h: number, angle = 0) {
+    const left = u - w * 0.19 + tail * 260,
+      top = v - h * swell - 29 - tail * 23;
+    if (!low && rank >= 2) main(left - 81, top + 14, w * 0.94, angle, 0.26);
+    main(left, top, w, angle + 0.17 * Math.sin(age * 5) * lift);
+  }
+  function descend(w: number, angle = 0, offset = 0) {
+    const y = offset - 310 * (1 - age * age) + Math.sin(tail * 4) * 14;
+    main(-lift * 64, y, w, angle * lift, clamp(age * 3));
+  }
+  function rise(w: number, h = 0) {
+    const up = clamp((time - 4) / 6);
+    main(0, h + 100 * (1 - up) - tail * 45, w * (0.5 + 0.5 * up), 0, up);
+  }
+  function quake(w: number) {
+    if (time < 8) return;
+    const key =
+      time < 10
+        ? 6
+        : time < 11
+          ? 7
+          : time < 13
+            ? 8
+            : time < 15
+              ? 9
+              : time < 18
+                ? 10
+                : 11;
+    draw(
+      0,
+      key,
+      0,
+      42,
+      w * scale * (0.62 + 0.38 * clamp((time - 8) / 4)),
+      0,
+      1,
+      0.38,
+    );
+    if (!hit || low) return;
+    batch(8 + rank * 3, (i) => {
+      const x =
+        (i % 2 ? -1 : 1) * (12 + ((i * 43) % 142) + tail * (58 + i * 6));
+      const t = tail + 0.08;
+      const y = 45 - t * (420 + ((i * 157) % 455)) + 720 * t * t;
+      if (y < 60) fx(rock, x, y, 22 + ((i * 29) % 57), t * 9 + i, 0.97, 0.9);
+    });
+  }
+  function salvo(n: number, steep: number, kind = arrow) {
+    if (low) return;
+    batch(n + rank * 2, (i) => {
+      const p = (time - 3 - (i % 5) * 0.51) / 7;
+      if (p < 0 || p > 1.18) return;
+      const x = ((i * 71) % 281) - 140 + (p - 1) * Math.cos(steep) * 493;
+      const y =
+        ((i * 47) % 94) -
+        42 +
+        (p - 1) * Math.sin(steep) * 473 -
+        80 * Math.sin(Math.PI * p);
+      fx(
+        kind,
+        x,
+        y,
+        kind === arrow ? 126 : 172,
+        steep - 0.32 * Math.cos(Math.PI * p),
+        clamp((1.18 - p) * 6),
+      );
+    });
+  }
+  function orbit(kind: number, n: number, r: number, rot = 0) {
+    if (low) return;
+    batch(n, (i) => {
+      const a = (tau * i) / n + time * 0.31 + rot;
+      fx(
+        kind,
+        u + Math.cos(a) * r,
+        v - 24 + Math.sin(a) * r * 0.63,
+        121 + rank * 11,
+        a + 1.57,
+        charge,
+      );
+    });
+  }
+  function storm(n: number) {
+    if (time < 8) return;
+    batch(n, (i) => {
+      const h = clamp((time - 8 - i * 0.47) / 2);
+      const x = (i - (n - 1) / 2) * 94;
+      fx(
+        thunder,
+        x,
+        -174 + (1 - h) * -174,
+        210 + rank * 21,
+        0.18 * Math.sin(time + i),
+        h * (0.7 + 0.3 * Math.sin(time * 3 + i)),
+        1.78,
+      );
+    });
+  }
+  function bloom(kind: number, n: number) {
+    if (low) return;
+    batch(n + rank, (i) => {
+      const a = i * 2.4 + time * 0.13;
+      const r = 60 + (i % 4) * 33 + tail * 120;
+      fx(
+        kind,
+        u + Math.cos(a) * r,
+        v - 27 + Math.sin(a) * r * 0.67,
+        113 + rank * 12,
+        a + 0.85,
+        0.75 * age,
+      );
+    });
+  }
+  function cleave(a: number, w = 332) {
+    if (time >= 8)
+      fx(
+        slash,
+        0,
+        0,
+        w * scale,
+        a + tail * 1.4,
+        clamp((time - 8) / 2) * (1 - tail),
+      );
+  }
+  // Every hero has a different manifestation and timing score.
   switch (id) {
     case 0:
-      blade(-0.53 + a * 0.22, 180, 63);
-      ring(91, 72, -0.5, 4);
+      rise(366);
+      cleave(-0.95);
       break;
     case 1:
-      rain(3, -1.23, 24);
-      seal(6, 62, a);
+      main(sx * 0.65, sy * 0.62 - 10, 308, 0, charge);
+      salvo(9, 0.11);
       break;
     case 2:
-      repeat(3, (i) => ring(58 + i * 40, 36 + i * 27, 0.1, 5.9, 7));
-      star(12, 123, a * 0.25);
+      rush(409, 31);
+      if (hit) fx(dust, tail * 200, 34, 268 + tail * 318);
       break;
-    case 3:
-      dragon(0.32 - a * 0.4);
-      if (rank === 4) dragon(Math.PI + 0.32 - a * 0.4, 0.85);
-      blade(-0.84, 186, 79);
+    case 3: {
+      const index =
+        time < 4
+          ? 0
+          : time < 7
+            ? 1
+            : time < 9
+              ? 2
+              : time < 12
+                ? 3
+                : time < 15
+                  ? 4
+                  : 5;
+      const w = (310 + 171 * age) * scale;
+      const x = lerp(sx - 31, -w * 0.25, age) + tail * 339;
+      const y = v - 47 - 55 * swell + Math.sin(tail * 5) * 45 - tail * 107;
+      if (!low) fx(surf, x - 103, y + 76, w * 0.85, -0.14, 0.83);
+      if (rank === 4 && !low)
+        draw(0, Math.max(0, index - 1), x - 86, y - 62, w * 0.74, -0.15, 0.6);
+      draw(0, index, x, y, w, -0.12 * swell, 1);
+      if (hit) {
+        fx(surf, 58, 75, 352 + tail * 156, -0.12, 0.66);
+        if (tail > 0.28) cleave(-0.89, 370);
+      }
       break;
+    }
     case 4:
-      fort(3);
-      blade(0.14, 157, 34);
+      rush(400, 4);
+      if (hit) fx(chips, 45, 24, 328, -0.24);
       break;
     case 5:
-      ring(99, 99, a, 4.86, 11);
-      wave(2, 0);
-      petals(5, 11, a);
+      rise(365, -70);
+      if (hit) fx(surf, 0, 42, 505, 0, 0.94);
       break;
     case 6:
-      blade(-0.75 + a * 0.25, 159, 52);
-      blade(0.75 - a * 0.25, 159, -52);
-      seal(4, 83, a);
+      main(u, v, 337, lift * 2.7);
+      cleave(-0.88);
+      cleave(0.88);
       break;
     case 7:
-      wings(a * 0.14);
-      seal(6, 62, 0);
-      star(6, 89, a);
+      rise(375, -60);
+      bloom(spark, 4);
       break;
     case 8:
-      repeat(3, (i) =>
-        at(-52 + i * 52, 0, 0.35 + a, () =>
-          ink("M-40 -76Q97 -52 25 46Q-8 89 -27 31L-4 37", 7),
-        ),
-      );
+      main(u, v - 37, 351, Math.sin(time * 0.42) * 0.38);
+      orbit(slash, 3, 118);
       break;
     case 9:
-      wheel(2, 59, a, () => {
-        ring(56);
-        petals(6, 2, -a);
-      });
+      main(u, v - 41 - 56 * swell, 348, time * 0.16);
+      bloom(petals, 6);
       break;
     case 10:
-      flame(3);
-      blade(1.2, 154, 9, 15);
-      wave(1, 0.2);
+      quake(348);
+      descend(340, -1.25);
       break;
     case 11:
-      flame(6);
-      wave(3, -0.47 + a * 0.2);
+      rush(390, 21);
+      if (hit)
+        batch(4, (i) =>
+          fx(
+            blast,
+            -180 + i * 112,
+            10 - tail * 94,
+            182 + 52 * Math.sin(i + time),
+            0,
+            0.79,
+          ),
+        );
       break;
     case 12:
-      ink("M-171 31L-99 -32L-63 -6L4 -93L98 4L139 -24L177 30", 7);
-      blade(1.78, 168, -27, 16);
+      quake(364);
+      descend(309, -0.77, -40);
+      cleave(1.31);
       break;
     case 13:
-      blade(-0.19, 218, 0, 15);
-      star(4, 68, 0.75 + a);
+      rush(343, 77, -0.2);
+      cleave(-0.15, 483);
       break;
     case 14:
-      ring(130, 42);
-      ring(85, 26);
-      repeat(4, (i) => bolt(-81 + i * 54, 14, (i - 2) * 0.5));
+      quake(432);
+      main(-59, -30, 308 + 54 * tail, 0.08, charge);
+      if (hit) fx(dust, 52, 34, 482);
       break;
     case 15:
-      fort(5);
-      ring(155, 74, 0, 3.14);
+      rise(423);
+      if (hit) batch(3, (i) => fx(dust, -111 + 119 * i, 46, 191, 0, 0.65));
       break;
     case 16:
-      rain(4, -0.96);
-      wave(2, -0.87);
+      rush(378, 165, 0.2);
+      salvo(6, 0.69);
       break;
     case 17:
-      bolt(0, 19, 0.85);
-      ink("M-138 67Q-120 -27 -33 0T100 -62L70 -68", 7);
-      blade(-0.4, 176);
+      rush(366, 103);
+      storm(2);
       break;
     case 18:
-      wheel(2, 80, a, () => {
-        seal(8, 34, 0);
-        star(4, 51, 0.5);
-      });
-      blade(1.57 + a, 151);
+      quake(381);
+      descend(358, 0.18);
+      if (hit) fx(blast, 38, 32, 276, 0, 0.68);
       break;
     case 19:
-      fort(2);
-      star(8, 95, a * 0.4);
-      blade(-0.33, 139, 0);
+      main(u - 54, v, 390, 0.07 * swell);
+      salvo(3, -0.05);
       break;
     case 20:
-      wheel(3, 70, a, () => {
-        petals(4, 0, 0.8);
-        blade(1.57, 36);
-      });
+      rush(381, 115);
+      orbit(petals, 6, 118);
       break;
     case 21:
-      ink(
-        "M-110 -93L-52 -49L0 -68L52 -49L110 -93L74 28L0 92L-74 28Z M-72 -22L-18 2L-37 13Z M72 -22L18 2L37 13Z M-23 41L0 29L23 41",
-        7,
-      );
-      blade(-0.39, 181, 57);
+      rise(346, -48);
+      if (hit) fx(fire, 127, 4, 290, 0.15);
+      cleave(0.48);
       break;
     case 22:
-      rain(11, 0.26, 28);
-      ring(144, 28);
+      descend(386, -0.13);
+      salvo(21, 1.08);
       break;
     case 23:
-      seal(3, 84, 1.57);
-      blade(-0.07, 219, 0, 17);
-      wave(1, -0.12);
+      rush(384, 82, -0.07);
+      if (hit) fx(ice, 58, 0, 350, -0.14);
       break;
     case 24:
-      dragon(a, 0.73);
-      dragon(a + Math.PI, 0.73);
-      blade(-0.65, 146);
-      blade(0.65, 146);
+      main(u, v - 43, 395, -0.63 * lift);
+      cleave(0.6, 363);
+      cleave(-0.6, 363);
       break;
     case 25:
-      dragon(-0.5 + a * 0.53, 0.95);
-      repeat(4, (i) => blade(i * 0.38 - 1, 173, 21, 6));
+      rush(438, 151, -0.18);
+      orbit(ice, 3, 126);
+      if (hit) fx(surf, 0, 45, 411);
       break;
     case 26:
-      wheel(5, 74, a, () => {
-        blade(0.38, 54, 12);
-        at(24, 0, 1, () => flame(1));
-      });
+      main(u, v, 321, -2.3 * lift);
+      orbit(fire, 5, 93);
       break;
     case 27:
-      seal(8, 118, a * 0.28);
-      if (rank === 4) wheel(4, 30, a * 0.28, () => bolt(0, 0, 0));
-      wheel(8, 93, a * 0.28, () => {
-        ink("M-21 0H21 M-21 8H-4M4 8H21", 4, gold);
-      });
-      bolt(0, 29, -0.23);
-      bolt(9, 17, 0.42);
+      rise(425, -53);
+      storm(3 + Math.floor(rank / 2));
       break;
     case 28:
-      repeat(3, (i) => blade(-0.29 + i * 0.12, 187, 40 - i * 26));
-      ring(93, 56, -0.21, 4.87);
+      rush(362, 55);
+      if (hit) fx(dust, -55, 36, 455);
+      cleave(-0.31);
       break;
     case 29:
-      bolt(-35, 24, -0.77);
-      bolt(35, 24, 0.77);
-      ink("M-160 33L-89 21L-32 64L-7 37L14 92L35 50L120 26L160 33", 8);
+      quake(476);
+      descend(346, -0.93, -28);
       break;
     case 30:
-      ring(126, 53, -0.2);
-      ring(38, 38, 0, tau, 11);
-      blade(-0.86 + a * 0.17, 182, -24, 13);
+      rise(399, -34);
+      cleave(-0.86, 452);
       break;
     case 31:
-      seal(6, 117, 0);
-      fort(3);
-      seal(6, 130, 0);
+      rise(392);
+      if (hit) fx(spark, 21, 16, 415, 0, 0.69);
       break;
     case 32:
-      wave(4, 0.1);
-      bolt(0, 47, 0.12);
-      blade(-0.98, 159, -25);
+      descend(365, -1.2);
+      storm(1);
+      if (hit) fx(surf, 18, 37, 418);
       break;
     case 33:
-      ring(79);
-      ring(48);
-      star(4, 83);
-      rain(1, -0.54);
+      rush(373, 175, 0.09);
+      salvo(3, 0.82);
       break;
     case 34:
-      wheel(6, 22, a, () => blade(0.86, 96, 28));
-      blade(0.31, 164);
+      rush(413, 35);
+      if (hit) fx(ice, 54, -5, 338, 0.31);
       break;
     case 35:
-      star(6, 89, a);
-      wheel(6, 56, a, () => ink("M-20 -18L0 0L20 -18 M0 0V56", 4));
-      blade(-0.14, 189);
+      rise(347);
+      salvo(4, 0.92, ice);
       break;
     case 36:
-      wave(3, 0.46 + a * 0.4);
-      wheel(3, 58, a, () => ring(48, 29, 0.5, 4.8));
+      main(u, v - 52, 418, Math.sin(time * 0.42) * 0.24);
+      bloom(petals, 3);
       break;
     case 37:
-      rain(7, -0.52, 42);
-      blade(0.33, 146, 56);
+      rise(364, -40);
+      salvo(16, 1.36);
       break;
     case 38:
-      ink(
-        "M-136 -96L-114 -39L-53 -61L-76 -115L-136 -96 M-53 -61L24 -18L77 -44L140 -25",
-        4,
-        gold,
-      );
-      for (const [x, y] of [
-        [-136, -96],
-        [-114, -39],
-        [-53, -61],
-        [-76, -115],
-        [24, -18],
-        [77, -44],
-        [140, -25],
-      ])
-        at(x, y, a, () => star(4, 0));
-      bolt(4, 67, 0.39);
+      main(0, -106, 454, 0, charge);
+      storm(7);
       break;
     case 39:
-      seal(4, 115, 0.785);
-      seal(4, 97, 0.785);
-      ink("M-51 -45H51 M-39 0H39 M-56 45H56 M0 -45V45 M26 21L39 32", 7);
+      descend(311, -0.35, -31);
+      if (hit) fx(chips, 0, 34, 469);
       break;
     case 40:
-      wheel(4, 83, a * 0.3, () => {
-        seal(4, 36, 0.785);
-        blade(0, 24);
-      });
-      ring(120);
-      star(3, 32, -a);
+      rise(398, -50);
+      salvo(8, 0.61);
       break;
     case 41:
-      wheel(2, 45, a * 0.28, () =>
-        ink("M-143 0H105L91 -32L146 0L91 32L105 0 M71 -46V46", 8),
-      );
+      quake(395);
+      descend(373, -0.28, -60);
       break;
     case 42:
-      ring(106, 98, a, 4.68, 13);
-      ring(75, 72, a + 0.76, 4.35, 4);
-      petals(7, 2, -a);
+      rise(374, -47);
+      bloom(petals, 8);
       break;
-    case 43:
-      blade(1.83, 191, -20, 23);
-      if (rank === 4) {
-        blade(0.54, 155, 14, 13);
-        blade(-0.54, 155, 14, 13);
+    case 43: {
+      quake(547);
+      const fall = clamp((time - 6) / 4);
+      if (time <= 14)
+        main(
+          0,
+          -123 - 340 * (1 - fall * fall),
+          338 + rank * 18,
+          0.42 * (1 - fall),
+          clamp((15 - time) / 5),
+          0.84,
+        );
+      if (hit) {
+        fx(chips, 4, -12, 387 * scale, 0, 0.75 * (1 - tail));
+        if (rank >= 3) fx(blast, 0, -45, 369, 0, 0.58 * (1 - tail));
       }
-      ink("M-117 -63Q-66 45 0 8Q67 45 117 -63L85 39L0 71L-85 39Z", 9);
-      flame(4);
       break;
+    }
     case 44:
-      star(9, 116, -a);
-      wheel(3, 36, a, () => blade(0.25, 93, 9));
+      main(u, v - 39, 354, 2.8 * lift);
+      salvo(5, 0.46, ice);
       break;
     case 45:
-      repeat(4, (i) => blade(a + i * 1.25, 142, 68 - i * 19, 8));
-      flame(1);
+      main(u, v, 382, -1.81 * lift);
+      cleave(0.24);
+      if (hit) fx(fire, 46, 20, 355);
       break;
     case 46:
-      rain(1, -1.38);
-      blade(-0.21, 209, 0, 13);
-      ring(74, 39, 1.36);
+      rush(443, 15);
+      salvo(4, 0.03);
       break;
     case 47:
-      wheel(3, 46, a, () => ring(79, 38, 0.73, 5.2, 7));
-      star(6, 139, -a);
+      main(u, v - 54, 328 + 37 * tail, 0.13 * Math.sin(time), 1, 0.79);
+      orbit(rock, 8, 136);
       break;
     case 48:
-      wave(3, 0.08);
-      ink(
-        "M-142 75L82 -45L52 -48L122 -68L66 -19L82 -45 M-4 -29L45 -7L37 47",
-        9,
-      );
+      rush(471, 26);
+      if (hit) fx(surf, 23, 40, 544, -0.17);
       break;
     case 49:
-      flame(7);
-      if (rank === 4) at(0, -45, 0, () => flame(4));
-      ring(176, 51, 0.12);
-      blade(-0.28, 175, 57);
+      rise(442);
+      if (hit)
+        batch(5, (i) =>
+          fx(
+            fire,
+            -193 + i * 94,
+            -19 - tail * 78,
+            194 + 38 * Math.sin(i + time),
+            -1.54,
+            0.79,
+          ),
+        );
       break;
     case 50:
-      petals(9, 45, a);
-      petals(6, 1, -a);
-      wave(1, -0.7);
+      main(u, v - 35, 356, time * 0.13);
+      orbit(petals, 4, 144);
       break;
     case 51:
-      wings(0.16 - a * 0.19);
-      flame(2);
-      blade(-0.9, 167);
+      rush(410, 170, 0.14);
+      salvo(5, 0.67);
+      if (hit) fx(blast, 35, 12, 259);
       break;
     case 52:
-      ink(
-        "M-132 0Q0 -165 132 0Q80 -31 62 0Q0 -39 -62 0Q-88 -24 -132 0 M0 -94V72Q-26 110 -30 64",
-        6,
-      );
-      wheel(5, 94, a * 0.42, () => petals(5, -32, a));
+      main(0, -103 - 66 * lift, 364, 0.18 * Math.sin(time * 0.42), charge);
+      bloom(petals, 5);
+      if (hit) fx(surf, 7, 44, 374, 0, 0.7);
       break;
     case 53:
-      wheel(2, 0, 0.71, () => {
-        wave(1, 0);
-        blade(-1.42, 131, 18);
-      });
-      ring(102, 63, 0.77);
+      quake(381);
+      main(u, v - 35, 339, 0.78 * lift);
+      cleave(-0.51);
       break;
     case 54:
-      wheel(3, 49, a, () => {
-        ring(68);
-        seal(3, 53, -a);
-      });
-      star(3, 129, a);
+      rise(399, -35);
+      orbit(spark, 4, 154);
       break;
     case 55:
-      repeat(3, (i) =>
-        at(-49 + i * 49, 0, 0.51, () => blade(1.57, 130, 28, 12)),
-      );
-      ink(
-        "M-125 -68L-89 -93L-34 -62M125 -68L89 -93L34 -62 M-50 34L0 69L50 34",
-        7,
-      );
+      rush(417, 102, -0.06);
+      if (hit) batch(3, (i) => fx(slash, -61 + i * 67, -14, 213, -0.88, 0.85));
       break;
     case 56:
-      seal(4, 113, 0);
-      ink(
-        "M-112 20L-127 -57L-50 -14L0 -85L50 -14L127 -57L112 20Z M-103 44H103",
-        7,
-      );
-      star(5, 29, a);
+      rise(418, -62);
+      if (hit) fx(dust, 0, 45, 488, 0, 0.71);
       break;
     case 57:
-      blade(-0.63, 189, -38, 16);
-      wheel(5, 67, a, () => ink("M-35 2L8 -54L30 16L0 -10Z", 5));
+      rush(408, 68, -0.19);
+      if (hit) fx(fire, 79, 3, 279, -0.15);
       break;
     case 58:
-      wheel(7, 23, a * 0.22, () => rain(1, 0));
-      ring(118);
+      main(sx * 0.64, sy * 0.6 - 43, 354, 0, charge);
+      salvo(14, 0.31);
       break;
     case 59:
-      dragon(-0.42 - a * 0.24);
-      star(12, 127, a * 0.4);
-      ring(101);
-      blade(1.27, 144);
+      rush(456, 138, -0.15);
+      if (hit) fx(spark, 66, 10, 404);
       break;
+  }
+  if (hit) {
+    // Resolve each additional contact at the original damage position. No living
+    // enemy is selected here after the fact (a unit may already have died).
+    const key = [3, 5, 11, 16, 25, 32, 48, 52].includes(id)
+      ? surf
+      : [10, 12, 14, 18, 29, 41, 43, 53].includes(id)
+        ? chips
+        : [20, 36, 42, 50].includes(id)
+          ? petals
+          : [26, 45, 49, 51, 55].includes(id)
+            ? blast
+            : [34, 35, 44].includes(id)
+              ? ice
+              : spark;
+    for (const enemy of targets) {
+      const x = (enemy.x - to.x) * dir,
+        y = enemy.y - to.y;
+      const near = Math.abs(x) < 22 && Math.abs(y) < 18;
+      if (near || tail > 0.91) continue;
+      fx(key, x, y, scale * (95 + tail * 80), 0, 0.67 * (1 - tail));
+    }
+    if (!low) {
+      c.globalCompositeOperation = "lighter";
+      if (rank >= 1) fx(spark, 0, 22, 260 + tail * 230, 0.2, 0.38 * (1 - tail));
+      batch(13 + rank * 7, (i) => {
+        const theta = i * 2.399 + id * 0.4,
+          radius = 42 + (i % 5) * 14 + tail * (88 + ((i * 13) % 158));
+        const x = radius * Math.cos(theta),
+          y = radius * Math.sin(theta) * 0.79 + tail * tail * 78;
+        c.fillStyle = i % 3 ? color : "#ffdf9d";
+        c.beginPath();
+        c.ellipse(x, y, 3 + (i % 6), 1 + (i % 2), theta, 0, tau);
+        c.fill();
+      });
+    }
   }
   c.restore();
 }
-export function finisher(c: Pen, g: Match, low: boolean) {
+
+export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
   if (!g.epic || !g.banner) return;
   const actor = g.heroes[g.origin],
-    rank = g.attrs[g.origin].asc,
-    phase = 22 - g.banner;
-  if (phase < 10) {
-    if (!actor.hp) return;
-    c.save();
-    c.translate(actor.x, actor.y - 71);
-    crest(c, actor.id, rank, phase, low);
-    c.restore();
-    return;
-  }
-  if (!g.impactCount) return;
-  const x = g.impactX,
-    y = g.impactY;
-  for (const hit of g.effects) {
-    if (hit.kind !== 2 || Math.hypot(hit.u - x, hit.v - y) < 16) continue;
-    c.save();
-    c.translate(hit.u, hit.v);
-    c.scale(0.24, 0.24);
-    c.globalAlpha *= 0.72;
-    crest(c, actor.id, 0, phase, low);
-    c.restore();
-  }
-  c.save();
-  c.translate(x, y);
-  crest(c, actor.id, rank, phase, low);
-  c.restore();
+    id = actor.id,
+    rank = g.attrs[g.origin].asc;
+  const phase = 22 - g.banner;
+  if (phase < 10 && !actor.hp) return;
+  const target =
+    phase < 10
+      ? g.foes
+          .filter((e) => e.hp > 0 && e.delay <= 0)
+          .sort(
+            (b, d) =>
+              Number(d.i === g.focus || (d.k === 5 && d.wind > 0)) -
+                Number(b.i === g.focus || (b.k === 5 && b.wind > 0)) ||
+              Math.hypot(b.x - actor.x, (b.y - actor.y) * 1.35) -
+                Math.hypot(d.x - actor.x, (d.y - actor.y) * 1.35),
+          )[0]
+      : null;
+  if (!target && !g.impactCount) return;
+  const to = target
+    ? { x: target.x, y: target.y - 48 }
+    : { x: g.impactX, y: g.impactY };
+  const victims = g.contacts;
+  summon(
+    c,
+    id,
+    rank,
+    phase + (g.freeze ? 0 : sub),
+    low,
+    { x: actor.x, y: actor.y - 50 },
+    to,
+    victims,
+  );
 }

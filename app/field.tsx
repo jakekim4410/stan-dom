@@ -27,14 +27,24 @@ function mount(
   let disposed = false,
     finish = () => {};
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let lastBanner = -1,
+    changed = 0;
   function render(ctx: CanvasRenderingContext2D, time: number) {
     const { match: g, preview } = current.current;
+    if (lastBanner !== g.banner || g.freeze) {
+      changed = time;
+      lastBanner = g.banner;
+    }
     paint(
       ctx,
       g,
       preview ? time / 50 : g.tick,
       preview,
       low || document.documentElement.classList.contains("lowMotion"),
+      Math.max(
+        0,
+        Math.min(0.98, (time - changed) / (g.banner > 12 ? 100 : 65)),
+      ),
     );
   }
   const fallback = document.createElement("canvas");

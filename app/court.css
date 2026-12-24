@@ -628,3 +628,31 @@
     min-height: 46px;
   }
 }
+
+.voiceChoice {
+  background: #0c1824;
+  border: 1px solid #b5965859;
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin-block: 12px;
+}
+.voiceChoice label {
+  font-size: 13px;
+}
+.voiceChoice select {
+  color: #ffdf9a;
+  background: #1b323f;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid #6991a6;
+  border-radius: 8px;
+  padding: 10px;
+}
+.voiceChoice p {
+  margin: 0;
+  color: #c8d4dd;
+  font-size: 14px;
+}
