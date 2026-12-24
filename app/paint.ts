@@ -58,6 +58,22 @@ function actor(c: C, id: number, pose: number, scale: number) {
   c.drawImage(actors(id), x, y, w, h, x, y, w, h);
   c.restore();
 }
+export function drawCommander(
+  c: C,
+  id: number,
+  walking: boolean,
+  time: number,
+) {
+  if (!ready(actors(id))) return false;
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.save();
+  c.translate(c.canvas.width / 2, c.canvas.height - 5);
+  const step = Math.floor(time / 135) % 4;
+  if (walking) c.translate(0, step % 2 ? -3 : 0);
+  actor(c, id, walking ? [0, 1, 2, 1][step] : 0, 1.12);
+  c.restore();
+  return true;
+}
 function enemyModel(g: Match, u: Unit) {
   if (u.k === 5)
     return g.boss.includes("여포")

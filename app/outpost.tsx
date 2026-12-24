@@ -1,34 +1,52 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Anvil, Wheat, Telescope } from "lucide-react";
+import {
+  ArrowLeft,
+  Anvil,
+  Wheat,
+  TowerControl,
+  ChevronRight,
+  Swords,
+  MapPin,
+  Tent,
+  Clock3,
+  Flag,
+  Check,
+  Castle,
+} from "lucide-react";
 import { begin, chapter, supportNames } from "./march";
 import type { Fort } from "./siege";
 import type { Command } from "./engine";
 import { land, route, steer, type Point } from "./roads";
-import Pixel from "./pixel";
+import { drawCommander } from "./paint";
+import { Portrait } from "./portrait";
+import { names } from "./siege";
 const posts = [
   {
     name: "병기소",
     icon: Anvil,
     x: 24,
-    y: 35,
-    label: 14,
-    tip: "적이 많을 때 빠르게 돌파합니다.",
+    y: 46,
+    left: 18,
+    label: 11,
+    tip: "전군의 무기를 벼려 적진을 빠르게 돌파합니다.",
   },
   {
     name: "군량소",
     icon: Wheat,
-    x: 68,
-    y: 33,
-    label: 13,
-    tip: "전열이 무너질 때 오래 버팁니다.",
+    x: 76,
+    y: 43,
+    left: 81,
+    label: 11,
+    tip: "군량을 보급해 전열이 오래 버티도록 합니다.",
   },
   {
     name: "망루",
-    icon: Telescope,
-    x: 72,
-    y: 65,
-    label: 44,
-    tip: "첫 궁극기를 앞당겨 적장을 압박합니다.",
+    icon: TowerControl,
+    x: 70,
+    y: 72,
+    left: 84,
+    label: 54,
+    tip: "봉화를 올려 첫 궁극기 발동을 앞당깁니다.",
   },
 ];
 const directions: Record<string, number[]> = {
@@ -43,13 +61,11 @@ const directions: Record<string, number[]> = {
 };
 export default function Outpost({
   f,
-  tone,
   change,
   exit,
   town,
 }: {
   f: Fort;
-  tone: number;
   change: (c: Command) => void;
   exit: () => void;
   town: () => void;
@@ -57,6 +73,10 @@ export default function Outpost({
   const [report] = useState(() => begin(f, true)),
     stage = chapter(f.stage);
   const best = report.boss ? 3 : report.foes.some((u) => u.k === 2) ? 2 : 1;
+  const army = f.towers.filter(Boolean).map((v) => v - 1);
+  const [index, cycle] = useState(0);
+  const leader = army[index % army.length] ?? 0;
+  const sprite = useRef<HTMLCanvasElement>(null);
   const player = useRef<HTMLDivElement>(null),
     target = useRef<HTMLSpanElement>(null),
     position = useRef({ x: 49, y: 52 }),
@@ -74,22 +94,25 @@ export default function Outpost({
   }
   function aim(e: React.PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect();
-    go(
-      land(
-        ((e.clientX - box.left) * 100) / box.width,
-        ((e.clientY - box.top) * 100) / box.height,
-      ),
-    );
+    const x = ((e.clientX - box.left) * 100) / box.width,
+      y = ((e.clientY - box.top) * 100) / box.height;
+    if (e.type === "pointerdown") {
+      if (x < 33 && y < 37) return go(posts[0]);
+      if (x > 67 && y < 33) return go(posts[1]);
+      if (x > 81 && y >= 33 && y < 74) return go(posts[2]);
+    }
+    go(land(x, y));
   }
   useEffect(() => {
+    const ctx = sprite.current!.getContext("2d")!;
+    let drawn = -1;
     const unit = player.current!,
       ring = target.current!,
       held = keys.current;
-    let x = 49,
-      y = 52,
-      last = performance.now(),
+    let { x, y } = position.current;
+    let last = performance.now(),
       frame = 0,
-      nearby = -1;
+      nearby = -2;
     function down(e: KeyboardEvent) {
       if (e.key === "Escape") {
         exit();
@@ -125,29 +148,31 @@ export default function Outpost({
       const p = waypoints.current[0];
       if (p) {
         dx = p.x - x;
-        dy = (p.y - y) * 0.625;
+        dy = (p.y - y) * (2 / 3);
       }
       const dist = Math.hypot(dx, dy),
         amount = p ? Math.min(step, dist) : step;
       if (dist) {
         const sx = (dx / dist) * amount,
-          sy = (dy / dist) * amount * 1.6;
+          sy = (dy / dist) * amount * 1.5;
         const next = p ? { x: x + sx, y: y + sy } : steer({ x, y }, sx, sy);
         position.current = next;
         x = next.x;
         y = next.y;
         unit.style.left = x + "%";
         unit.style.top = y + "%";
-        if (dx) unit.style.scale = dx < 0 ? "-1 1" : "1 1";
+        if (Math.abs(dx) > 0.001) unit.style.scale = dx < 0 ? "-1 1" : "1 1";
         const i = posts.findIndex(
-          (s) => Math.hypot(s.x - x, (s.y - y) * 0.625) < 6,
+          (s) => Math.hypot(s.x - x, (s.y - y) * (2 / 3)) < 6,
         );
         if (i !== nearby) {
           nearby = i;
           setNear(i);
         }
       }
-      unit.classList.toggle("walk", dist > 0);
+      const pose = dist > 0 ? Math.floor(t / 135) % 4 : 4;
+      if (pose !== drawn && drawCommander(ctx, leader, dist > 0, t))
+        drawn = pose;
       if (
         p &&
         Math.abs(p.x - x) + Math.abs(p.y - y) < 0.01 &&
@@ -173,9 +198,23 @@ export default function Outpost({
       window.removeEventListener("blur", blur);
       window.removeEventListener("request-app-exit", exit);
     };
-  }, [exit]);
+  }, [exit, leader]);
   const i = destination >= 0 ? destination : near < 0 ? best - 1 : near,
     post = posts[i];
+  const troops = [
+    "보병",
+    "기병",
+    "궁병",
+    "방패병",
+    "창병",
+    report.boss || "적장",
+    "보급병",
+  ]
+    .map((label, k) => ({
+      label,
+      count: report.foes.filter((e) => e.k === k).length,
+    }))
+    .filter((a) => a.count);
   return (
     <div className="outpost">
       <div className="outpostShell">
@@ -183,8 +222,14 @@ export default function Outpost({
           <button onClick={exit}>
             <ArrowLeft size={16} /> 진영
           </button>
-          <b>전초기지</b>
-          <button onClick={town}>후방 마을</button>
+          <b>
+            <Tent size={23} />
+            전초기지
+          </b>
+          <button onClick={town}>
+            <Castle size={16} />
+            후방 마을
+          </button>
         </div>
         <div className="postLayout">
           <div>
@@ -204,88 +249,166 @@ export default function Outpost({
                   aim(e);
               }}
             >
-              {posts.map(({ icon: Icon, x, label, name }, j) => (
+              {[
+                [12, 30],
+                [91, 43],
+                [38, 81],
+                [61, 81],
+                [36, 28],
+                [64, 27],
+              ].map(([x, y], k) => (
+                <i
+                  className="postFire"
+                  key={k}
+                  style={{
+                    left: x + "%",
+                    top: y + "%",
+                    animationDelay: -k * 0.37 + "s",
+                  }}
+                />
+              ))}
+              {posts.map(({ icon: Icon, left, label, name }, j) => (
                 <button
                   key={name}
-                  style={{ left: x + "%", top: label + "%" }}
-                  aria-pressed={j === near}
+                  className="postMarker"
+                  style={{ left: left + "%", top: label + "%" }}
+                  aria-pressed={j === (destination >= 0 ? destination : near)}
                   onClick={() => go(posts[j])}
                 >
-                  <Icon size={15} />
+                  <Icon size={17} />
                   {name}
-                  {f.support === j + 1 ? " ✓" : j + 1 === best ? " ★" : ""}
+                  {f.support === j + 1 ? (
+                    <Check size={16} />
+                  ) : j + 1 === best ? (
+                    <em>★</em>
+                  ) : null}
                 </button>
               ))}
               <span ref={target} hidden />
               <div className="runner" ref={player}>
-                <Pixel tone={tone} />
+                <canvas
+                  width={256}
+                  height={160}
+                  ref={sprite}
+                  aria-label={names[leader]}
+                />
+              </div>
+              <div className="postRoster">
+                <button
+                  disabled={army.length < 2}
+                  onClick={() => cycle((index + 1) % army.length)}
+                  aria-label={
+                    army.length > 1
+                      ? "군영에서 이동할 장수 변경"
+                      : names[leader]
+                  }
+                >
+                  <Portrait id={leader} asc={f.asc[leader]} />
+                  <span>
+                    <small>{army.length > 1 ? "장수 교체" : "출전 장수"}</small>
+                    {names[leader]}
+                  </span>
+                  {army.length > 1 && <ChevronRight size={14} />}
+                </button>
               </div>
             </div>
-            <p>
-              땅을 누르거나 드래그해 이동 · 방향키 / WASD
-              <br />
-              시설을 누르면 입구까지 자동 이동합니다.
-            </p>
+            <div className="postHint">
+              <MapPin size={15} />
+              시설을 누르면 자동 이동　·　바닥 터치 또는 드래그
+              <span>방향키 / WASD</span>
+            </div>
           </div>
           <div className="postReport">
-            <small>정찰 보고　·　{f.stage}전</small>
-            <h2>{stage.name}</h2>
-            <p>
-              적군 {report.foes.length}명　
-              {report.boss
-                ? "적장 " + report.boss
-                : "제한 시간 " + report.limit / 20 + "초"}
-              <br />★ {posts[best - 1].name} 추천 ·{" "}
-              {report.boss
-                ? "적장 출현"
-                : best === 2
-                  ? "원거리 적 확인"
-                  : "일반 병력 중심"}
-            </p>
-            <div className="postChoices">
-              {posts.map((p, j) => (
-                <button
-                  key={p.name}
-                  aria-pressed={near === j}
-                  onClick={() => go(p)}
-                >
-                  {p.name}
-                  <small>{supportNames[j + 1]}</small>
-                </button>
-              ))}
+            <div className="postIntel">
+              <div className="reportLine">
+                <Flag size={15} /> 정찰 보고{" "}
+                <span>
+                  {stage.year}년　·　제{stage.c + 1}장 {stage.j + 1}전
+                </span>
+              </div>
+              <h2>{stage.name}</h2>
+              <div className="enemyLine">
+                <Swords size={17} /> 적군 {report.foes.length}명{" "}
+                <Clock3 size={15} /> {report.limit / 20}초
+              </div>
+              <div className="troopList">
+                {troops.map(({ label, count }) => (
+                  <span key={label}>
+                    {label} <b>{count}</b>
+                  </span>
+                ))}
+              </div>
             </div>
-            <b>
-              {post.name} · {supportNames[i + 1]}
-            </b>
-            <p>{post.tip}</p>
-            <button
-              className="postAction"
-              disabled={destination >= 0 || (near >= 0 && f.support === i + 1)}
-              onClick={() =>
-                near < 0
-                  ? go(post)
-                  : change(["prepare", f.stage, String(i + 1)])
-              }
-            >
-              {destination >= 0
-                ? "이동 중…"
-                : near < 0
-                  ? post.name + " 이동"
-                  : f.support === i + 1
-                    ? "지원 준비 완료"
-                    : f.support
-                      ? "이 지원으로 교체"
-                      : "무료 지원 요청"}
-            </button>
-            <small>일반 전투 1회 · 중복 불가 · 전장 변경 시 해제</small>
-            <button className="postReturn" onClick={exit}>
-              진영 복귀　·　{supportNames[f.support || 0]} ›
-            </button>
-            {!!f.support && (
-              <button onClick={() => change(["prepare", f.stage, "0"])}>
-                지원 취소
+            <div className="postOrders">
+              <div className="reportLine">
+                출전 지원 <span>무료 · 일반 전투 1회</span>
+              </div>
+              <div className="postChoices">
+                {posts.map(({ name, icon: Icon }, j) => (
+                  <button
+                    key={name}
+                    aria-pressed={i === j}
+                    onClick={() => go(posts[j])}
+                  >
+                    <Icon size={23} />
+                    <b>{name}</b>
+                    <small>{supportNames[j + 1]}</small>
+                    {f.support === j + 1 ? (
+                      <Check size={15} />
+                    ) : j + 1 === best ? (
+                      <em>★</em>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              <div className="postTip" aria-live="polite">
+                <b>
+                  {i + 1 === best
+                    ? "★ 추천 · " +
+                      (report.boss
+                        ? "적장 출현"
+                        : best === 2
+                          ? "궁병 배치"
+                          : "일반 병력 중심")
+                    : post.name + " · " + supportNames[i + 1]}
+                </b>
+                <p>{post.tip}</p>
+              </div>
+              <button
+                className="postAction"
+                disabled={
+                  destination >= 0 || (near >= 0 && f.support === i + 1)
+                }
+                onClick={() =>
+                  near < 0
+                    ? go(post)
+                    : change(["prepare", f.stage, String(i + 1)])
+                }
+              >
+                {destination >= 0
+                  ? "이동 중…"
+                  : near < 0
+                    ? post.name + " 이동"
+                    : f.support === i + 1
+                      ? "지원 준비 완료"
+                      : f.support
+                        ? "이 지원으로 교체"
+                        : "무료 지원 요청"}
               </button>
-            )}
+              <small>한 가지 선택 · 전장 변경 시 해제</small>
+              <button className="postReturn" onClick={exit}>
+                {f.support ? supportNames[f.support] + " 적용 · " : ""}진영 복귀{" "}
+                <ChevronRight size={16} />
+              </button>
+              {!!f.support && (
+                <button
+                  className="postCancel"
+                  onClick={() => change(["prepare", f.stage, "0"])}
+                >
+                  지원 취소
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

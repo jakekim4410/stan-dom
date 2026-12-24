@@ -873,7 +873,6 @@ export default function Game() {
       {outpost && (
         <Outpost
           f={s.fort}
-          tone={s.color}
           change={change}
           exit={leaveStation}
           town={() => {

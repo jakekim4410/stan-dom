@@ -82,173 +82,6 @@
 .draft .positions {
   margin-bottom: 8px;
 }
-.outpost {
-  position: fixed;
-  inset: 0;
-  overflow: auto;
-  z-index: 6;
-  background: radial-gradient(ellipse at 25% 35%, #25424b, #0a1621 72%);
-  color: #fff2d9;
-  font-family: "Pretendard Variable", sans-serif;
-  padding: max(14px, env(safe-area-inset-top)) 14px
-    max(16px, env(safe-area-inset-bottom));
-  word-break: keep-all;
-}
-.outpostShell {
-  max-width: 1190px;
-  margin: auto;
-}
-.postTop,
-.postTop button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.postTop {
-  margin: 0 0 14px;
-  font-size: 21px;
-  color: #ffda8b;
-}
-.postTop button {
-  padding: 8px 12px;
-}
-.postLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 336px;
-  gap: 18px;
-}
-.postMap {
-  position: relative;
-  isolation: isolate;
-  aspect-ratio: 1.6;
-  background: url(/harbor.png) center/cover;
-  border: 1px solid #cfa75e;
-  border-radius: 17px;
-  overflow: hidden;
-  touch-action: none;
-  cursor: crosshair;
-  user-select: none;
-}
-.postMap button {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-color: #d7b66b;
-  background: #081725ed;
-  box-shadow: 0 3px 7px #0008;
-  min-height: 38px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.postMap > span {
-  position: absolute;
-  translate: -50% -50%;
-  border: 2px solid #fff6c2;
-  width: 24px;
-  height: 13px;
-  border-radius: 50%;
-  box-shadow: 0 0 6px #632b16;
-}
-.runner {
-  pointer-events: none;
-  position: absolute;
-  left: 49%;
-  top: 52%;
-  translate: -50% -100%;
-  width: clamp(22px, 6%, 46px);
-  line-height: 0;
-  filter: drop-shadow(0 2px 1px #0007);
-}
-.runner:before {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 19%;
-  bottom: -6%;
-  border-radius: 50%;
-  background: #42271096;
-  border: 2px solid #fff7b9;
-  z-index: -1;
-}
-.runner svg {
-  width: 100%;
-  height: auto;
-}
-.postReport {
-  display: grid;
-  gap: 10px;
-  border: 1px solid #436072;
-  border-radius: 16px;
-  padding: 18px;
-  background: linear-gradient(#192e3d, #0a1521);
-  align-self: start;
-}
-.postReport h2,
-.postReport p,
-.postChoices {
-  margin: 0;
-}
-.outpost p,
-.postReport > small {
-  font-size: 14px;
-  line-height: 1.55;
-  color: #bed3e0;
-}
-.postReport > small:first-child,
-.postReport b {
-  color: #ffdb89;
-}
-.postReport .postAction {
-  background: linear-gradient(#ffdf94, #e8a645);
-  color: #351c08;
-  font-size: 16px;
-}
-.postReport .postReturn {
-  color: #99ffdd;
-  border-color: #40857e;
-  background: #103637;
-}
-.postReport button small {
-  font-size: 12px;
-}
-@media (max-width: 850px) {
-  .postLayout {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .outpostShell {
-    max-width: 590px;
-  }
-  .postReport {
-    padding: 13px;
-    gap: 7px;
-  }
-  .postTop {
-    margin-bottom: 9px;
-  }
-  .outpost p,
-  .postReport > small {
-    font-size: 12px;
-  }
-  .postReport h2 {
-    font-size: 20px;
-  }
-  .postMap button {
-    min-height: 33px;
-    font-size: 12px;
-  }
-  .postChoices button {
-    padding: 5px 1px;
-  }
-  .postReport button small {
-    font-size: 11px;
-  }
-}
-
 .draft .draftBar .duo {
   display: grid;
   grid-template-columns: 1fr 2fr;
@@ -287,5 +120,548 @@
   }
   .campaign:not(.fighting) .orders .supplyLink {
     order: -2;
+  }
+}
+.outpost {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  overflow: auto;
+  background:
+    linear-gradient(#120e12ed, #0f1118fa),
+    url(/outpost.png) center/cover;
+  color: #fff0d3;
+  font-family: "Pretendard Variable", sans-serif;
+  padding: max(12px, env(safe-area-inset-top)) clamp(10px, 2vw, 36px)
+    max(16px, env(safe-area-inset-bottom));
+  word-break: keep-all;
+}
+.outpostShell {
+  max-width: 1480px;
+  margin: auto;
+}
+.outpost button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 5px;
+  background: linear-gradient(#30272a, #1e1b20);
+  border-color: #836342;
+  color: #ffe8ba;
+}
+.outpost button:hover:not(:disabled) {
+  border-color: #ffd998;
+  color: #fff5cf;
+  filter: brightness(1.13);
+}
+.postTop,
+.postTop b,
+.postHint,
+.reportLine,
+.enemyLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.postTop {
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+.postTop b {
+  color: #ffdd92;
+  font:
+    bold clamp(19px, 2vw, 27px) "Batang",
+    serif;
+  letter-spacing: 0.08em;
+  flex: 1;
+  justify-content: center;
+  text-shadow: 0 2px 4px #090606;
+}
+.postTop b:before,
+.postTop b:after {
+  content: "";
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b78a50);
+  flex: 1;
+  margin: 0 14px;
+}
+.postTop b:after {
+  transform: rotate(180deg);
+}
+.postTop button {
+  min-width: 108px;
+  font-size: 14px;
+}
+.postLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(338px, 28vw, 400px);
+  gap: 17px;
+}
+.postMap {
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 1.5;
+  background: url(/outpost.png) center/100% 100%;
+  border: 1px solid #d3a263;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 30px #1e0b00a8,
+    0 6px 25px #0007;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.postMap:after,
+.postReport:after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #fad88a55;
+  pointer-events: none;
+  border-radius: 3px;
+}
+.postFire {
+  pointer-events: none;
+  position: absolute;
+  translate: -50% -50%;
+  width: 8%;
+  aspect-ratio: 1;
+  background: radial-gradient(#fffeb565, #ff880044 30%, transparent 68%);
+  mix-blend-mode: screen;
+  animation: brazier 0.72s infinite alternate ease-in-out;
+}
+@keyframes brazier {
+  from {
+    scale: 0.8;
+    opacity: 0.4;
+  }
+  to {
+    scale: 1.35;
+    opacity: 1;
+  }
+}
+.postMap .postMarker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  min-height: 38px;
+  font-size: 15px;
+  border: 1px solid #f3be72;
+  padding: 6px 13px;
+  background: linear-gradient(#382422f7, #150f12f5);
+  box-shadow:
+    0 0 0 2px #2c170ca6,
+    0 5px 12px #130909b3;
+  white-space: nowrap;
+}
+.postMarker:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid #ffe198;
+  border-bottom: 1px solid #ffe198;
+  background: #381e16;
+  transform: rotate(45deg);
+  position: absolute;
+  bottom: -5px;
+}
+.postMap .postMarker[aria-pressed="true"] {
+  background: linear-gradient(#aa4225, #62190f);
+  border-color: #ffde86;
+  box-shadow: 0 0 14px #ffb649;
+}
+.outpost em {
+  position: static;
+  background: none;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  font-style: normal;
+  color: #ffca53;
+}
+.postMap > span {
+  position: absolute;
+  translate: -50% -50%;
+  border: 2px solid #fff6c2;
+  width: 26px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #632b16;
+}
+.runner {
+  pointer-events: none;
+  position: absolute;
+  translate: -50% -100%;
+  left: 49%;
+  top: 52%;
+  width: clamp(76px, 23%, 255px);
+  line-height: 0;
+}
+.runner canvas {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1px 2px 1px #24120980);
+}
+.runner:before {
+  content: "";
+  position: absolute;
+  left: 31%;
+  width: 38%;
+  height: 13%;
+  bottom: -1%;
+  border-radius: 50%;
+  background: #39180480;
+  border: 2px solid #ffdc7a;
+  box-shadow: 0 0 8px #ffb126;
+}
+.postRoster {
+  position: absolute;
+  left: 2%;
+  bottom: 3%;
+}
+.postRoster button {
+  padding: 4px 11px 4px 4px;
+  background: #160f10e6;
+  gap: 9px;
+  border-color: #bc9257;
+  font-size: 16px;
+}
+.postRoster button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.postRoster .portrait {
+  width: 46px;
+  height: 46px;
+  display: block;
+  border: 1px solid;
+  border-radius: 3px;
+}
+.postRoster small {
+  display: block;
+  font-size: 11px;
+  color: #d0bb99;
+  margin-bottom: 3px;
+}
+.postHint {
+  color: #cbbba6;
+  font-size: 14px;
+  padding: 13px 1px;
+}
+.postHint span {
+  margin-left: auto;
+  color: #bca687;
+}
+.postReport {
+  position: relative;
+  align-self: start;
+  border: 1px solid #a07d4b;
+  background: linear-gradient(125deg, #2b2524, #17171d 70%);
+  border-radius: 6px;
+  box-shadow: 0 6px 25px #0006;
+}
+.postIntel {
+  background:
+    linear-gradient(95deg, #361415fa, #461a1ae8 45%, #23100e6b),
+    url(/outpost.png) center 3%/150%;
+  padding: 23px 22px 18px;
+  border-bottom: 1px solid #97754c;
+}
+.reportLine {
+  color: #ffda88;
+  font-size: 15px;
+  font-weight: 800;
+}
+.reportLine span {
+  margin-left: auto;
+  font-size: 13px;
+  color: #f4deba;
+  font-weight: 500;
+}
+.postIntel h2 {
+  font-size: clamp(23px, 2vw, 30px);
+  margin: 13px 0 9px;
+  line-height: 1.2;
+  text-shadow: 0 2px 5px #000;
+  color: #fff0d3;
+}
+.enemyLine {
+  font-size: 14px;
+  font-weight: 700;
+}
+.enemyLine svg:nth-of-type(2) {
+  margin-left: 12px;
+}
+.troopList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+.troopList span {
+  font-size: 13px;
+  color: #ffe7ca;
+  background: #150e12aa;
+  border: 1px solid #fedab33d;
+  padding: 4px 9px;
+  border-radius: 3px;
+}
+.troopList b {
+  color: #ffcd76;
+}
+.postOrders {
+  padding: 19px 21px;
+  display: grid;
+  gap: 11px;
+}
+.postOrders .postChoices {
+  margin: 0;
+  gap: 7px;
+}
+.postOrders .postChoices button {
+  position: relative;
+  padding: 13px 1px 10px;
+  gap: 5px;
+  border-color: #574334;
+  font-size: 15px;
+  color: #f1dfc6;
+}
+.postChoices button[aria-pressed="true"] {
+  border-color: #f2bd62;
+  background: linear-gradient(#754124, #38251e);
+  box-shadow: inset 0 0 12px #e0922938;
+}
+.postChoices button > svg:first-child {
+  color: #ffd687;
+}
+.postChoices button em,
+.postChoices button > svg:last-child {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  font-size: 12px;
+}
+.postChoices button small {
+  color: #ffda91;
+  font-size: 12px;
+}
+.postTip {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid #cd8038;
+  color: #ffda8b;
+}
+.postTip p {
+  margin: 2px 0 0;
+  color: #ecdccc;
+}
+.postOrders .postAction {
+  min-height: 48px;
+  font-size: 16px;
+  background: linear-gradient(#ffda88, #e6a445);
+  border-color: #ffe2a6;
+  box-shadow: inset 0 0 0 2px #8a511440;
+  color: #321807;
+}
+.postOrders .postAction:hover:not(:disabled) {
+  color: #381800;
+}
+.postOrders .postAction:disabled {
+  opacity: 0.85;
+}
+.postOrders > small {
+  text-align: center;
+  color: #c8b59c;
+  font-size: 12px;
+}
+.postOrders .postReturn {
+  background: linear-gradient(#782d20, #521b18);
+  font-size: 15px;
+  border-color: #b87846;
+}
+.postOrders .postCancel {
+  background: none;
+  min-height: 32px;
+  border: none;
+  color: #dfc59d;
+}
+@media (max-width: 960px) {
+  .postLayout {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .outpostShell {
+    max-width: 680px;
+  }
+  .postTop {
+    margin-bottom: 10px;
+  }
+  .postTop button {
+    min-width: 72px;
+    font-size: 12px;
+  }
+  .postTop b:after,
+  .postTop b:before {
+    margin: 0;
+  }
+  .postHint {
+    font-size: 12px;
+    padding: 10px 0;
+    gap: 4px;
+  }
+  .postHint span {
+    display: none;
+  }
+  .postIntel {
+    padding: 15px;
+  }
+  .postIntel h2 {
+    font-size: 22px;
+    margin: 9px 0;
+  }
+  .reportLine span {
+    font-size: 12px;
+  }
+  .postOrders {
+    padding: 13px 15px 16px;
+    gap: 9px;
+  }
+  .postOrders .postChoices button {
+    padding: 8px 0;
+    font-size: 14px;
+    gap: 3px;
+  }
+  .postMap .postMarker {
+    font-size: 12px;
+    gap: 3px;
+    padding: 4px 7px;
+    min-height: 33px;
+  }
+  .postRoster button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 3px 6px 3px 3px;
+    min-height: 36px;
+  }
+  .postRoster .portrait {
+    width: 31px;
+    height: 31px;
+  }
+  .postRoster small {
+    font-size: 9px;
+    margin-bottom: 0;
+  }
+  .troopList {
+    margin-top: 7px;
+  }
+  .postOrders .postAction {
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  .postTop b svg {
+    display: none;
+  }
+  .postMap .postMarker {
+    min-height: 30px;
+  }
+  .postChoices button small {
+    font-size: 11px;
+  }
+  .postHint {
+    font-size: 11px;
+  }
+  .postTip {
+    font-size: 12px;
+  }
+  .postRoster {
+    bottom: 4%;
+    left: 3%;
+  }
+  .postOrders .postChoices button > svg:first-child {
+    height: 19px;
+  }
+  .postTop b {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .postFire {
+    animation: none;
+  }
+}
+
+@media (min-width: 961px) {
+  .outpostShell {
+    max-width: min(
+      1480px,
+      calc(max(690px, 150dvh - 182px) + clamp(338px, 28vw, 400px) + 17px)
+    );
+  }
+  .postHint {
+    padding: 9px 0;
+  }
+}
+@media (min-width: 961px) and (max-height: 720px) {
+  .postOrders {
+    gap: 8px;
+    padding: 15px 19px;
+  }
+  .postIntel {
+    padding: 17px 19px;
+  }
+  .postTop {
+    margin-bottom: 9px;
+  }
+}
+@media (max-width: 480px) {
+  .postIntel {
+    padding: 13px 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 7px;
+  }
+  .postIntel .reportLine,
+  .postIntel .troopList {
+    grid-column: 1/-1;
+  }
+  .postIntel .troopList,
+  .postIntel h2 {
+    margin: 0;
+  }
+  .enemyLine {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .enemyLine svg:nth-of-type(2) {
+    margin-left: 5px;
+  }
+  .postIntel h2 {
+    font-size: 19px;
+  }
+  .postOrders {
+    gap: 7px;
+  }
+  .postOrders .postCancel {
+    min-height: 28px;
+  }
+  .postMap .postMarker {
+    padding: 3px 6px;
+  }
+  .postMarker em {
+    font-size: 10px;
+    min-width: 0;
+  }
+  .postRoster .portrait {
+    width: 28px;
+    height: 28px;
+  }
+  .outpost {
+    padding-top: max(6px, env(safe-area-inset-top));
   }
 }

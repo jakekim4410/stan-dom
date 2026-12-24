@@ -110,14 +110,14 @@ console.log(
   "PASS formation validation, reserves, hero growth, support, replay, checkpoint, win and defeat",
 );
 const { land, route, distance, steer } = require("../app/roads.ts");
-const mine = { x: 24, y: 35 },
-  farm = { x: 68, y: 33 },
-  tower = { x: 72, y: 65 },
-  dock = { x: 49, y: 88 };
-assert(distance(land(19, 55), { x: 19, y: 55 }) > 6);
+const forge = { x: 24, y: 46 },
+  granary = { x: 76, y: 43 },
+  tower = { x: 70, y: 72 },
+  gate = { x: 49, y: 88 };
+assert(distance(land(15, 61), { x: 15, y: 61 }) > 6);
 assert(distance(land(80, 93), { x: 80, y: 93 }) > 6);
-for (const a of [mine, farm, tower, dock])
-  for (const b of [mine, farm, tower, dock]) {
+for (const a of [forge, granary, tower, gate])
+  for (const b of [forge, granary, tower, gate]) {
     const path = route(a, b);
     assert.deepEqual(path.at(-1), b);
     let p = a;
@@ -132,5 +132,5 @@ for (const a of [mine, farm, tower, dock])
   }
 let position = { x: 49, y: 52 };
 for (let i = 0; i < 40; i++) position = steer(position, -1, 0);
-assert(position.x > 32 && position.x < 42);
-console.log("PASS outpost paths and shoreline");
+assert(position.x > 12 && position.x < 26);
+console.log("PASS outpost paths and camp boundaries");

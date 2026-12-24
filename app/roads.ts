@@ -1,31 +1,32 @@
-// Harbor coordinates in percent. Distances use the map's 8:5 aspect ratio.
+// Camp coordinates in percent. Distances use the map's 3:2 aspect ratio.
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) =>
-  Math.hypot(a.x - b.x, (a.y - b.y) * 0.625);
+  Math.hypot(a.x - b.x, (a.y - b.y) * (2 / 3));
 const paths = [
-  [49, 46, 49, 54, 11],
-  [49, 46, 52, 25, 2.8],
-  [43, 45, 24, 35, 3.3],
-  [24, 35, 16, 35, 2.2],
-  [54, 45, 68, 33, 3.2],
-  [68, 33, 74, 29, 2.1],
-  [42, 52, 29, 67, 3.4],
-  [29, 67, 16, 70, 2.2],
-  [55, 49, 72, 65, 3.4],
-  [72, 65, 81, 69, 2.3],
-  [49, 55, 49, 80, 2.8],
-  [49, 80, 49, 89, 1.6],
-  [38, 77, 56, 77, 1.7],
+  [33, 52, 67, 52, 10.5],
+  [40, 47, 61, 47, 9.4],
+  [39, 63, 61, 63, 8.6],
+  [50, 44, 50, 29, 4],
+  [34, 48, 22, 43, 3.1],
+  [28, 50, 17, 46, 2.4],
+  [64, 45, 76, 38, 3.2],
+  [66, 56, 75, 46, 4.8],
+  [64, 61, 70, 72, 4.2],
+  [70, 72, 81, 79, 2.6],
+  [42, 64, 25, 77, 4.4],
+  [25, 77, 16, 78, 2],
+  [37, 74, 63, 74, 3.7],
+  [49, 69, 49, 94, 7],
 ];
 function onRoad(p: Point) {
   return paths.some(([x, y, b, c, r]) => {
     const dx = b - x,
-      dy = (c - y) * 0.625;
+      dy = (c - y) * (2 / 3);
     const t = Math.max(
       0,
       Math.min(
         1,
-        ((p.x - x) * dx + (p.y - y) * 0.625 * dy) / (dx * dx + dy * dy),
+        ((p.x - x) * dx + (p.y - y) * (2 / 3) * dy) / (dx * dx + dy * dy),
       ),
     );
     return distance(p, { x: x + t * dx, y: y + t * (c - y) }) <= r;
@@ -58,12 +59,12 @@ export function land(x: number, y: number) {
   let best = hub;
   for (const [a, b, c, d] of paths) {
     const dx = c - a,
-      dy = (d - b) * 0.625,
+      dy = (d - b) * (2 / 3),
       t = Math.min(
         1,
         Math.max(
           0,
-          ((x - a) * dx + (y - b) * 0.625 * dy) / (dx * dx + dy * dy),
+          ((x - a) * dx + (y - b) * (2 / 3) * dy) / (dx * dx + dy * dy),
         ),
       );
     const q = { x: a + t * dx, y: b + t * (d - b) };
