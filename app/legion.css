@@ -1,0 +1,247 @@
+.campaign .manifestation {
+  position: absolute;
+  z-index: -1;
+  right: 3%;
+  top: -20%;
+  height: 148%;
+  aspect-ratio: 2;
+  background-size: 300% 400%;
+  opacity: 0.83;
+  mask-image: linear-gradient(90deg, transparent 0%, #0006 35%, #000 67%);
+}
+.campaign .limitArt b {
+  text-shadow:
+    0 2px 4px #000,
+    0 0 10px #110a04;
+}
+.campaign .title > .warArt {
+  width: 34px;
+}
+.campaign .worldMenu .row:has(.warArt),
+.campaign .campaignStop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  line-height: 1.5;
+}
+.campaign .worldMenu .row .warArt,
+.campaign .campaignStop .warArt {
+  width: 54px;
+}
+.campaign .campaignStop.marked {
+  border-color: #ffbf67;
+  box-shadow: inset 4px 0 #ffc666;
+}
+.campaign .campaignStop:disabled {
+  filter: saturate(0.42);
+}
+.campaign .leagueArt button,
+.campaign .pool button:has(.warArt),
+.campaign .pool button:has(.portrait) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 6px 2px;
+  min-width: 0;
+  height: auto;
+}
+.campaign .leagueArt .warArt,
+.campaign .pool button > .warArt {
+  width: min(48px, 100%);
+}
+.campaign .leagueArt button.marked {
+  color: #ffe1a5;
+  background: linear-gradient(#362227, #692e1e);
+  box-shadow: inset 0 -3px #eda454;
+}
+.campaign .rivalRow .warArt {
+  width: 26px;
+}
+.rivalRow:nth-child(2 of .rivalRow) .warArt {
+  filter: grayscale(1);
+}
+.rivalRow:nth-child(3 of .rivalRow) .warArt {
+  filter: sepia(0.6) hue-rotate(-16deg) brightness(0.85);
+}
+.campaign :is(h2, h3, summary) > .warArt {
+  display: inline-block;
+  margin-right: 9px;
+  width: 36px;
+  vertical-align: middle;
+}
+.campaign .week span {
+  min-width: 0;
+  gap: 6px;
+}
+.campaign .week .warArt {
+  width: min(46px, 95%);
+}
+.campaign .training > div {
+  grid-template-columns: 46px minmax(0, 1fr) auto 48px;
+  gap: 10px;
+}
+.campaign .training .warArt {
+  width: 100%;
+}
+.campaign .training button {
+  min-width: 0;
+}
+.campaign .journal button > .warArt {
+  width: 32px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.campaign .journal button.row > .warArt {
+  margin: 0 6px 0 0;
+}
+.campaign .pathTree .warArt {
+  width: 64px;
+  max-width: 100%;
+}
+.campaign .row > .portrait {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.campaign .savedFaces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.savedFaces > span {
+  font-size: 12px;
+  text-align: center;
+}
+.campaign .savedFaces .portrait {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  display: block;
+  margin-bottom: 5px;
+}
+.warLessons {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.warLessons > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #c28b5255;
+  background: linear-gradient(120deg, #443022, #151923);
+}
+.warLessons .warArt {
+  width: clamp(68px, 13vw, 100px);
+}
+.warLessons b {
+  font-size: 12px;
+  color: #f0b970;
+}
+.warLessons strong {
+  display: block;
+  font-size: 16px;
+  color: #fff4df;
+}
+.campaign .warLessons p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 4px 0;
+}
+.levelTrack .warArt {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.levelTrack [data-on="false"] .warArt {
+  filter: grayscale(0.85);
+  opacity: 0.62;
+}
+@media (max-width: 500px) {
+  .campaign .title > .warArt {
+    width: 27px;
+  }
+  .campaign .training > div {
+    grid-template-columns: 32px minmax(0, 1fr) auto 42px;
+    padding: 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .campaign .training > div strong {
+    font-size: 12px;
+  }
+  .campaign .training > div small {
+    font-size: 10px;
+  }
+  .campaign .training > div .warArt {
+    display: block;
+  }
+  .campaign .leagueArt button {
+    font-size: 11px;
+    white-space: normal;
+  }
+  .campaign .worldMenu .row .warArt,
+  .campaign .campaignStop .warArt {
+    width: 42px;
+  }
+  .campaign .campaignStop {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .campaign .campaignStop small {
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+
+.campaign .showcase .castRanks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.campaign .showcase .castRanks button {
+  font-size: clamp(10px, 2.6vw, 12px);
+  word-break: keep-all;
+}
+.storyParty {
+  display: flex;
+  gap: 5px;
+  margin-block: 8px;
+  flex-wrap: wrap;
+}
+.storyParty > span {
+  display: grid;
+  justify-items: center;
+  font-size: 11px;
+}
+.campaign .storyParty .portrait {
+  width: 40px;
+  height: 40px;
+}
+
+.marchWait {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translateX(-50%);
+  z-index: 8;
+  background: #211612ef;
+  border: 1px solid #d6a650;
+  padding: 10px 18px;
+  color: #ffe4aa;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.campaign .warapp[inert] * {
+  animation-play-state: paused !important;
+}
+@media (pointer: coarse) {
+  .campaign.fighting .warapp * {
+    backdrop-filter: none !important;
+  }
+}

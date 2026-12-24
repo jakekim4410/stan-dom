@@ -1,8 +1,8 @@
+import { Art } from "./strategy";
 import { useText } from "./lang";
 import { Skills } from "./chronicle";
 import { paths, depth } from "./rewards";
 
-import { Swords, Shield, Heart, Brain } from "lucide-react";
 import { attributes, branches, effects, points, ranks } from "./doctrine";
 import { names, type Fort } from "./siege";
 
@@ -31,13 +31,12 @@ export function Manual({
       <small>수치 예시 · {names[id]} 기준</small>{" "}
       <div className="training">
         {branches.map((label, i) => {
-          const Icon = [Swords, Shield, Heart, Brain][i],
-            n = levels[i] * 4 + i,
+          const n = levels[i] * 4 + i,
             max = levels[i] >= 40;
           const next = values({ ...f, learned: [...f.learned, n] })[i];
           return (
             <div key={i}>
-              <Icon size={23} />
+              <Art tile={40 + i} />
               <span>
                 <b>
                   {tr(label)}　<small>Lv.{levels[i]}</small>
@@ -90,6 +89,7 @@ export function Manual({
               aria-pressed={f.route === i}
               onClick={() => change(["path", f.route === i ? 3 : i])}
             >
+              <Art tile={[40, 41, 43][i]} />
               <b>{name}</b>
               {steps.map((x, k) => (
                 <span key={x} data-open={k < depth(f)}>

@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { names, type Fort } from "./siege";
 import { chapters } from "./march";
 import {
@@ -11,7 +12,7 @@ import {
   goal,
 } from "./campaign";
 import { type Command } from "./engine";
-import { Star, Gift, ChevronRight } from "lucide-react";
+import { Star, ChevronRight } from "lucide-react";
 export const milestones: [
   [number, string, number],
   ...[number, string, number][],
@@ -95,7 +96,7 @@ export function Journal({
               change(c < 0 ? ["seasonChest", i] : ["chest", 3 * c + i])
             }
           >
-            <Gift size={17} />
+            <Art tile={37} />
             {v}★ <b>{done ? "지급 완료" : "모집권 " + (i + 1) + "장"}</b>
           </button>
         );
@@ -126,6 +127,7 @@ export function Journal({
             disabled={total < n || f.collectionPrizes.includes(i)}
             onClick={() => change(["collectionChest", i])}
           >
+            <Art tile={39} />
             <span>{n}명</span>
             <small>{bannerTitle(n)}</small>
             <b>
@@ -161,6 +163,7 @@ export function Journal({
       <h3>진군 길잡이</h3>
       {milestones.map(([n, t, i]) => (
         <button className="row" key={n} onClick={() => show(i)}>
+          <Art tile={i === 4 ? 45 : i === 8 ? 40 : i === 11 ? 37 : 46} />
           {n}전　{t}
           <b>{f.cleared >= n ? "도달" : "미리 보기"} ›</b>
         </button>

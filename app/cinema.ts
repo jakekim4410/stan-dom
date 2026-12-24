@@ -34,20 +34,17 @@ export function mantle(
   const wave = low ? 0 : Math.sin(t * 0.19 + id);
   c.shadowColor = color;
   c.shadowBlur = 6;
-  c.beginPath();
-  c.ellipse(0, 0, 35 + rank * 3, 7 + rank, 0, 0, tau);
-  c.strokeStyle = color;
-  c.lineWidth = 1.6;
-  c.stroke();
+  // The shadow is drawn at ground level by fighter(), never on the moving torso.
+  c.globalAlpha *= 0.68;
   // Segmented silk streamers attached at the shoulder.
   for (let j = 0; j < rank; j++) {
     c.fillStyle = j % 2 ? "#ffc761" : color;
     c.beginPath();
-    c.moveTo(0, -72);
-    const x = -60 - j * 11,
+    c.moveTo(0, -68);
+    const x = -58 - j * 8,
       y = -44 + wave * 9 + j * 8;
-    c.bezierCurveTo(-32, -86, -40, y - 24, x, y);
-    c.quadraticCurveTo(-53, y - 14, -43, y + 2);
+    c.bezierCurveTo(-29, -74, -43, y - 14, x, y);
+    c.quadraticCurveTo(x + 8, y - 5, x + 14, y + 1);
     c.quadraticCurveTo(-18, -65, 0, -62);
     c.fill();
   }

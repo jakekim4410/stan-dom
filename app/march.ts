@@ -1,3 +1,4 @@
+import { scores } from "./choreography";
 import { role, legends } from "./citadel";
 import { stars, storyEvent, chronicle } from "./campaign";
 import { applyContact, technique, bias } from "./talent";
@@ -1109,9 +1110,12 @@ export function advance(f: Fort, g: Match, skill = -1) {
         : g.attrs[a.i].damage) *
         g.attrs[a.i].mind) /
       100;
+    const path = g.modernCamp && f.choreography ? scores[a.id][9] : -1;
     const stagger =
       g.modernCamp &&
-      [2, 3, 25, 43, 60, 27, 38, 11, 49].includes(a.id) &&
+      (path >= 0
+        ? path > 0
+        : [2, 3, 25, 43, 60, 27, 38, 11, 49].includes(a.id)) &&
       !has("화");
     if (g.epic && victims.length) {
       if (g.dynasty && (a.id === 11 || a.id === 49 || g.oath === 3)) {
@@ -1168,11 +1172,19 @@ export function advance(f: Fort, g: Match, skill = -1) {
       if (stagger && e !== victims[0]) {
         const gap = distance(victims[0], e);
         const delay =
-          a.id === 25
-            ? Math.min(6, victims.indexOf(e))
-            : a.id === 43
-              ? 1 + Math.min(3, Math.floor(gap / 110))
-              : Math.min(6, 1 + Math.floor(gap / 75));
+          path === 1
+            ? Math.min(6, 1 + Math.floor(Math.abs(e.x - victims[0].x) / 65))
+            : path === 2
+              ? Math.min(5, 1 + Math.floor(gap / 95))
+              : path === 3
+                ? 1 + Math.min(4, Math.floor(Math.abs(e.y - victims[0].y) / 41))
+                : path === 4
+                  ? Math.min(6, victims.indexOf(e))
+                  : a.id === 25
+                    ? Math.min(6, victims.indexOf(e))
+                    : a.id === 43
+                      ? 1 + Math.min(3, Math.floor(gap / 110))
+                      : Math.min(6, 1 + Math.floor(gap / 75));
         g.waves.push({ due: g.tick + delay, victim: e.i, power, force });
       } else ultimateContact(f, g, a, e, power, force);
     }

@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { useState } from "react";
 import { type Board, type Entry } from "./contest";
 import { company } from "./company";
@@ -58,7 +59,9 @@ export function CompanyPanel({
           >
             출석 보급 · 군량 {50 + level * 10 + (damage >= hp ? 100 : 0)}
           </button>
-          <h3>지원 장수 · 편성 공유</h3>
+          <h3>
+            <Art tile={7} /> 지원 장수 · 편성 공유
+          </h3>
           <select
             value={me.support ?? -1}
             aria-label="지원 장수"
@@ -94,7 +97,9 @@ export function CompanyPanel({
       ) : (
         <p>주간 등록 때 같은 진영에서 동일한 군단명을 입력하면 합류합니다.</p>
       )}
-      <h3>국가 공헌도</h3>
+      <h3>
+        <Art tile={46} /> 국가 공헌도
+      </h3>
       {ranking.slice(0, 5).map(({ p, score }, i) => (
         <p key={p.id}>
           {score ? ["황제", "승상", "대장군", "장군", "장군"][i] : "의병"}　

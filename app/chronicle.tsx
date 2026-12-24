@@ -1,3 +1,4 @@
+import { emblemPage } from "./signature";
 import { Art } from "./strategy";
 import { PactList } from "./council";
 import { oaths } from "./oath";
@@ -54,23 +55,14 @@ export function CutIn({ g }: { g: Match }) {
       className="limitArt"
       style={{ "--tint": s.color } as React.CSSProperties}
     >
-      <Art
-        tile={
-          id >= 60
-            ? id - 40
-            : ((
-                {
-                  3: 13,
-                  43: 14,
-                  27: 15,
-                  11: 8,
-                  38: 22,
-                  25: 20,
-                  2: 24,
-                  49: 21,
-                } as Record<number, number>
-              )[id] ?? [4, 10, 8, 12, 15, 21, 7][g.caster])
-        }
+      <i
+        className="manifestation"
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url(/omen" + emblemPage(id) + ".webp)",
+          backgroundPosition:
+            (id % 3) * 50 + "% " + (Math.floor((id % 12) / 3) * 100) / 3 + "%",
+        }}
       />
       <Portrait id={id} asc={rank} />
       <div>
@@ -113,6 +105,7 @@ export function Showcase({ id, n }: { id: number; n: number }) {
       document.documentElement.classList.contains("lowMotion");
     let phase = 0;
     const timer = setInterval(() => {
+      if (document.hidden || !c.canvas.getClientRects().length) return;
       if (previewMove(c, u, phase, low, rank)) {
         phase++;
         if (low) clearInterval(timer);
@@ -128,7 +121,7 @@ export function Showcase({ id, n }: { id: number; n: number }) {
         ref={ref}
         aria-label={names[id] + " " + styles[id].name + " 시연"}
       />
-      <div className="ranks">
+      <div className="ranks castRanks">
         {titles.map((title, i) => (
           <button
             key={i}
@@ -170,7 +163,7 @@ export function Demo({ id, n }: { id: number; n: number }) {
       className="trySkill"
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
-      <summary>{styles[id].name} · 기본부터 4각까지 시연</summary>
+      <summary>{styles[id].name} · 기본부터 5각까지 시연</summary>
       {visible && <Showcase id={id} n={n} />}
     </details>
   );

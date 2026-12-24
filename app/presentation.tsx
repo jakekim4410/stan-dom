@@ -85,6 +85,7 @@ export function useStage(
   const sample = canHear(listen ?? id) ? (listen ?? id) : 3;
   const [voices, setVoices] = useState<string[]>([]);
   useEffect(() => {
+    if (options.dialogue !== "device") return;
     const refresh = () => setVoices(listKorean());
     window.speechSynthesis?.addEventListener("voiceschanged", refresh);
     window.addEventListener("stanVoices", refresh);
@@ -107,7 +108,7 @@ export function useStage(
       window.removeEventListener("pagehide", hush);
       hush();
     };
-  }, []);
+  }, [options.dialogue]);
   return {
     intro,
     overlay:
@@ -132,7 +133,9 @@ export function useStage(
       <div className="mixPanel">
         <Language />
         <QuickStart />
-        <h3>음량 조절</h3>
+        <h3>
+          <Art tile={44} /> 음량 조절
+        </h3>
         {(["music", "effect", "voice"] as const).map((k, i) => (
           <label key={k}>
             {["배경 음악", "전투 효과음", "장수 음성"][i]}
@@ -508,6 +511,7 @@ export function Mail({
       <div className="week">
         {attendance.map((gift, i) => (
           <span key={i} data-active={i === f.days.length}>
+            <Art tile={i === 6 ? 37 : 6} />
             {i + 1}일<b>{i < f.days.length ? "✓" : gift || "3장"}</b>
           </span>
         ))}
@@ -535,6 +539,7 @@ export function Mail({
           key={title}
           onClick={() => change(["feat", i])}
         >
+          <Art tile={[34, 7, 33, 39, 43, 32][i]} />
           {title}　{Math.min(n, goal)}/{goal}
           <b>{f.claims.includes(i) ? "완료" : "군량 " + gift}</b>
         </button>
@@ -559,7 +564,8 @@ export function Recruit({
     <>
       <Wish f={f} change={change} />
       <div className="recruitBanner">
-        <Art tile={27}/><small>인재를 찾아 천하로</small>
+        <Art tile={27} />
+        <small>인재를 찾아 천하로</small>
         <h2>군웅 모집</h2>
         <p>전설 이상 확정까지 {10 - f.pity}회</p>
         <progress max={10} value={f.pity} />

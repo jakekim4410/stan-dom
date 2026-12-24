@@ -1,3 +1,4 @@
+import { compact } from "./mobileArt";
 import { recordings } from "./recordings";
 import { cancelLine, sayKorean, warmVoices } from "./localSpeech";
 let talking = false;
@@ -46,7 +47,16 @@ function target() {
     ((talking || (spoken && !spoken.paused) ? 0.22 : 0.68) * mix.music) / 100
   );
 }
+const fades = new WeakMap<HTMLAudioElement, ReturnType<typeof setInterval>>();
+function release(a: HTMLAudioElement) {
+  clearInterval(fades.get(a));
+  a.pause();
+  a.removeAttribute("src");
+  a.load();
+}
 function fade(a: HTMLAudioElement) {
+  clearInterval(fades.get(a));
+  let count = 0;
   const t = setInterval(() => {
     const v = current === a ? target() : 0;
     a.volume = Math.max(
@@ -57,11 +67,13 @@ function fade(a: HTMLAudioElement) {
           Math.sign(v - a.volume) * Math.min(0.04, Math.abs(v - a.volume)),
       ),
     );
-    if (Math.abs(a.volume - v) < 0.001) {
+    if (++count >= 26 || Math.abs(a.volume - v) < 0.001) {
       clearInterval(t);
-      if (a !== current || !v) a.pause();
+      if (a !== current) release(a);
+      else if (!v) a.pause();
     }
   }, 32);
+  fades.set(a, t);
 }
 export function configure(m: Mix) {
   if (
@@ -90,7 +102,10 @@ export function score(name: string) {
   desired = name;
   if (!unlocked || !mix.music || !name) return;
   if (current?.dataset.track === name) return;
-  if (current) fade(current);
+  if (current) {
+    if (compact) release(current);
+    else fade(current);
+  }
   const a = (current = clip(name));
   a.dataset.track = name;
   a.volume = 0;
@@ -101,7 +116,7 @@ export function score(name: string) {
 export function unlock() {
   if (unlocked) return;
   unlocked = true;
-  warmVoices();
+  if (mix.dialogue === "device") warmVoices();
   score(desired);
 }
 export function hush() {

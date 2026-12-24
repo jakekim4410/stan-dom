@@ -63,6 +63,7 @@ export function defense(seed = 12345) {
     expanded: true,
     dynasty: false,
     campRules: false,
+    choreography: false,
     plan: 0,
     officer: 0,
     sortieHero: 0,

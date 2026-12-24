@@ -1,3 +1,5 @@
+import { artImage, assetDraw, compact } from "./mobileArt";
+import { scores } from "./choreography";
 import { ground, contact } from "./ground";
 import { styles } from "./moves";
 import type { Match } from "./march";
@@ -106,16 +108,15 @@ const sheets = new Map<number, HTMLImageElement>();
 function sheet(index: number) {
   let image = sheets.get(index);
   if (!image) {
-    image = new Image();
-    image.src = "/omen" + index + ".webp";
+    image = artImage("/omen" + index + ".webp");
     sheets.set(index, image);
   }
   return image;
 }
-const emblem = (id: number) =>
-  [25, 49, 38, 41, 23, 54, 31, 24, 30, 48][id - 60] ?? id;
+export const emblemPage = (id: number) =>
+  id >= 60 ? 7 : 1 + Math.floor(id / 12);
 export function summonReady(id: number) {
-  const group = [sheet(1 + Math.floor(emblem(id) / 12)), sheet(6)];
+  const group = [sheet(emblemPage(id)), sheet(6)];
   if ([3, 10, 12, 14, 18, 29, 41, 43, 53].includes(id)) group.push(sheet(0));
   return group.every((s) => s.complete && s.naturalWidth > 0);
 }
@@ -185,7 +186,8 @@ export function summon(
     c.globalAlpha *= clamp(opacity);
     c.translate(x, y);
     c.rotate(angle);
-    c.drawImage(
+    assetDraw(
+      c,
       img,
       (key % 3) * 512,
       Math.floor(key / 3) * 256,
@@ -217,16 +219,7 @@ export function summon(
     alpha = 1,
     ratio = 0.5,
   ) {
-    draw(
-      1 + Math.floor(emblem(id) / 12),
-      emblem(id) % 12,
-      x,
-      y,
-      w * scale,
-      angle,
-      alpha,
-      ratio,
-    );
+    draw(emblemPage(id), id % 12, x, y, w * scale, angle, alpha, ratio);
   }
   function batch(n: number, fn: (i: number) => void) {
     for (let j = 0; j < n; j++) fn(j);
@@ -355,6 +348,87 @@ export function summon(
         a + tail * 1.4,
         clamp((time - 8) / 2) * (1 - tail),
       );
+  }
+  // Keep the secondary manifestation on the same contact clock as the weapon.
+  if (!low && time > 1 && time < 20) {
+    const [, , , , , motif, route, count, range] = scores[id];
+    const n = count + (rank >= 4 ? 2 : rank >= 2 ? 1 : 0);
+    const rangePx = range * (1 + rank * 0.034);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    batch(n, (j) => {
+      const side = j % 2 ? -1 : 1,
+        fraction = j / Math.max(1, n - 1),
+        offset = 2 * fraction - 1;
+      const sweep = clamp((time - 1 - fraction * 3) / (9 - fraction * 3));
+      const travel = 1 - sweep,
+        drift = tail * tail;
+      const theta = (tau * j) / n + time * 0.17;
+      let x = 0,
+        y = 0,
+        rotation = 0;
+      switch (route) {
+        case "wheel":
+          x = Math.cos(theta) * rangePx * (0.42 + travel + tail);
+          y = Math.sin(theta) * rangePx * 0.55 - 25;
+          rotation = theta + 1.57;
+          break;
+        case "fall":
+          x = offset * rangePx;
+          y = -270 * (1 - sweep * sweep) + tail * 34;
+          rotation = 1.57 + 0.23 * offset;
+          break;
+        case "flank":
+          x = side * rangePx * 1.65 * (travel - drift);
+          y = offset * 59 - 56 * Math.sin(sweep * Math.PI);
+          rotation = side > 0 ? Math.PI : 0;
+          break;
+        case "spring":
+          x = offset * rangePx * (0.6 + tail);
+          y = 38 - 120 * tail * (1 + fraction) - 12 * sweep;
+          rotation = -1.57 + offset * 0.58;
+          break;
+        case "lance":
+          x = sx * travel + tail * 230;
+          y = sy * travel + offset * rangePx * (travel + 0.2 + tail);
+          rotation = Math.atan2(-sy - offset * rangePx, -sx);
+          break;
+        case "cross":
+          x = -rangePx * (travel - tail) * 1.55;
+          y = side * x * 0.7 + offset * 35;
+          rotation = side * 0.63;
+          break;
+        case "tide":
+          x = -rangePx * travel + offset * rangePx * (tail + 0.26);
+          y = 26 - 85 * tail * Math.sin(fraction * Math.PI);
+          rotation = offset * 0.6;
+          break;
+        case "vault":
+          x = sx * travel + offset * rangePx * sweep;
+          y = sy * travel - 185 * Math.sin(Math.PI * sweep);
+          rotation = 1.25 * (2 * sweep - 1);
+          break;
+        case "spiral":
+          x = Math.cos(theta) * rangePx * (travel + tail + 0.22);
+          y = Math.sin(theta) * rangePx * (travel + tail + 0.22) - tail * 90;
+          rotation = theta;
+          break;
+        case "wall":
+          x = offset * rangePx;
+          y = 35 - 95 * sweep + 36 * offset * offset - 30 * tail;
+          rotation = offset * 0.36;
+          break;
+      }
+      fx(
+        motif,
+        x,
+        y,
+        (74 + rank * 7 + 26 * sweep) * (0.94 + 0.13 * Math.cos(theta)),
+        rotation,
+        0.5 * clamp(sweep * 4) * (1 - tail),
+      );
+    });
+    c.restore();
   }
   // Every hero has a different manifestation and timing score.
   switch (id) {
@@ -741,7 +815,7 @@ export function summon(
     if (!low) {
       c.globalCompositeOperation = "lighter";
       if (rank >= 1) fx(spark, 0, 22, 260 + tail * 230, 0.2, 0.38 * (1 - tail));
-      batch(13 + rank * 7, (i) => {
+      batch(compact ? 6 + rank * 3 : 13 + rank * 7, (i) => {
         const theta = i * 2.399 + id * 0.4,
           radius = 42 + (i % 5) * 14 + tail * (88 + ((i * 13) % 158));
         const x = radius * Math.cos(theta),

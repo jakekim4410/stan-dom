@@ -134,12 +134,22 @@ export function Formation({
         <summary>진형 저장 · 불러오기</summary>
         {Array.from({ length: f.paid.includes("lord") ? 5 : 1 }, (_, i) => (
           <div key={i}>
-            <p>
-              {f.formations[i]
-                ?.filter(Boolean)
-                .map((v) => names[v - 1])
-                .join(" · ") || "빈 진형"}
-            </p>
+            <div className="savedFaces">
+              {f.formations[i]?.some(Boolean)
+                ? f.formations[i].map((v, k) => (
+                    <span key={k}>
+                      {v ? (
+                        <>
+                          <Portrait id={v - 1} />
+                          {names[v - 1]}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </span>
+                  ))
+                : "빈 진형"}
+            </div>
             <div className="duo">
               <button onClick={() => change(["lineup", i + 1, slots.join()])}>
                 {i + 1}번에 저장

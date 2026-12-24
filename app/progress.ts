@@ -39,6 +39,10 @@ export function modernize(f: Fort) {
     f.dynasty = true;
     f.history.push("dynasty:0:1");
   }
+  if (!f.choreography) {
+    f.choreography = true;
+    f.history.push("choreography:0:1");
+  }
   if (!f.campRules) {
     f.campRules = true;
     f.history.push("citadel:0:1");
@@ -440,6 +444,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "choreography" && arg === "1") {
+      f.choreography = true;
+      continue;
+    }
     if (name === "citadel" && arg === "1") {
       f.campRules = true;
       continue;

@@ -165,8 +165,15 @@ export function Weekly({ f, change, now }: Props & { now: number }) {
           <summary>가상 열전 · {scenario.name}</summary>
           <p>{scenario.story}</p>
           <p>
-            {scenario.ids.map((i) => names[i]).join(" · ")} 전원 생존으로 5의
-            배수 전투 승리
+            <span className="storyParty">
+              {scenario.ids.map((i) => (
+                <span key={i}>
+                  <Portrait id={i} asc={f.asc[i]} />
+                  {names[i]}
+                </span>
+              ))}
+            </span>{" "}
+            전원 생존으로 5의 배수 전투 승리
           </p>
           <strong>
             {f.alternateSeason === season
@@ -270,7 +277,7 @@ function Practice({ f }: { f: Fort }) {
     [turn, step] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!loadedArt(g)) return;
+      if (document.hidden || (!g.tick && !loadedArt(g))) return;
       if (g.end) {
         clearInterval(timer);
         return;
@@ -344,9 +351,9 @@ export function Headquarters({
             style={
               rank
                 ? {
-                    backgroundImage: "url(/atlas2.webp)",
-                    backgroundSize: "400% auto",
-                    backgroundPosition: ((rank - 1) * 100) / 3 + "% 5%",
+                    backgroundImage: "url(/citadel" + rank + ".webp)",
+                    backgroundSize: "cover",
+                    backgroundPosition: "50% 8%",
                   }
                 : {}
             }
@@ -358,6 +365,7 @@ export function Headquarters({
           <div className="levelTrack">
             {stages.map((v, k) => (
               <span key={k} data-on={rank >= k}>
+                <Art tile={k ? 15 + k : 0} />
                 {v}
                 <small>{levels[k]}전</small>
               </span>

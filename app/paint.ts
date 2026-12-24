@@ -1,3 +1,6 @@
+import { artImage, assetDraw, compact } from "./mobileArt";
+import championFrames from "./champions.json";
+import { flourish } from "./choreography";
 import { originalSide } from "./heroes";
 import { motion, finisher, summon, summonReady } from "./signature";
 import { mantle } from "./cinema";
@@ -14,35 +17,61 @@ const cache = new Map<string, HTMLImageElement>();
 function asset(path: string) {
   let img = cache.get(path);
   if (!img) {
-    img = new Image();
-    img.src = path;
+    img = artImage(path);
     cache.set(path, img);
   }
   return img;
 }
 const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
-// Reuse matching weapon rigs, with separate costume palettes and motion tracks.
-const rig = (id: number) =>
-  [25, 27, 38, 29, 23, 54, 31, 24, 30, 55][id - 60] ?? id;
 const actors = (id: number) =>
-  asset("/units/" + Math.floor(rig(id) / 6) + ".png");
+  asset(
+    id >= 60
+      ? "/champions" + Math.floor((id - 60) / 2) + ".webp"
+      : "/units/" + Math.floor(id / 6) + ".png",
+  );
 const foe = (model: number) => asset(model < 9 ? "/rebel.png" : "/guard.png");
 const impact = () => asset("/impact.png");
 export function loadedArt(g: Match) {
-  const powers = g.heroes
-    .filter((h) => h.id >= 0)
-    .map((h) => summonReady(h.id));
   const list = [
-    impact(),
     ...g.heroes.filter((h) => h.id >= 0).map((h) => actors(h.id)),
     ...g.foes.map((u) => foe(enemyModel(g, u))),
   ];
-  return list.every(ready) && powers.every(Boolean);
+  // Only the fighters block the clock. Decorative layers join when decoded.
+  if (!list.every(ready)) return false;
+  impact();
+  if (!compact) for (const h of g.heroes) if (h.id >= 0) summonReady(h.id);
+  return true;
+}
+export function retryArt() {
+  for (const [path, img] of cache) if (!ready(img)) cache.delete(path);
 }
 const contours = new Map<number, Path2D[]>();
 function actor(c: C, id: number, pose: number, scale: number) {
-  const hero = id;
-  id = rig(id);
+  if (id >= 60) {
+    const src = actors(id),
+      box = championFrames[(id - 60) * 10 + pose];
+    const [x, y, w, h, feet, center, path] = box as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      string,
+    ];
+    const z = (scale * 109) / feet;
+    c.save();
+    c.scale(z, z);
+    c.translate(-center, -y - h);
+    if (path) {
+      const key = id * 10 + pose;
+      if (!contours.has(key)) contours.set(key, [new Path2D(path)]);
+      c.clip(contours.get(key)![0]);
+    }
+    assetDraw(c, src, x, y, w, h, x, y, w, h);
+    c.restore();
+    return;
+  }
   const idx = id * 10 + pose;
   const [x, y, w, h, paths] = frames[idx] as [
     number,
@@ -58,25 +87,10 @@ function actor(c: C, id: number, pose: number, scale: number) {
     contours.set(idx, clips);
   }
   c.save();
-  if (hero >= 60)
-    c.filter =
-      (c.filter === "none" ? "" : c.filter + " ") +
-      [
-        "saturate(.55) brightness(1.22)",
-        "hue-rotate(-28deg) saturate(1.3)",
-        "hue-rotate(-20deg) brightness(1.2)",
-        "saturate(.65) contrast(1.3)",
-        "hue-rotate(101deg)",
-        "hue-rotate(208deg)",
-        "saturate(.4)",
-        "hue-rotate(128deg)",
-        "saturate(.85) brightness(1.16)",
-        "hue-rotate(-15deg) saturate(.68)",
-      ][hero - 60];
   c.scale(size, size);
   c.translate(-x - w / 2, -y - h);
   for (const clip of clips) c.clip(clip);
-  c.drawImage(actors(id), x, y, w, h, x, y, w, h);
+  assetDraw(c, actors(id), x, y, w, h, x, y, w, h);
   c.restore();
 }
 export function drawCommander(
@@ -112,13 +126,7 @@ export function poseFor(u: Unit, t: number) {
     const phase = Math.max(0, 21 - u.skill);
     return phase === 10 ? 7 : move.poses[Math.min(9, Math.floor(phase / 2))];
   }
-  if (u.wind) {
-    const p = 1 - u.wind / u.motion;
-    if (p < 0.22) return 1;
-    if (p < 0.52) return 5;
-    return 6;
-  }
-  if (u.shot) return [1, 2, 3, 4, 8, 8, 7, 7, 7][u.shot];
+  if (u.wind || u.shot) return flourish(u.id, u.wind, u.motion, u.shot).pose;
   if (u.flash) return 5;
   if (u.walk) return [0, 1, 2, 1][Math.floor(t / 3) % 4];
   return 0;
@@ -212,7 +220,7 @@ function fighter(
   c.scale(u.facing, 1);
   if (u.flash) {
     c.rotate(-u.flash * 0.042);
-    c.filter = "brightness(1.9)";
+    if (!compact) c.filter = "brightness(1.9)";
     c.translate(-u.flash * 1.8, 0);
   }
   c.scale(1, 1 + bob / 145);
@@ -221,7 +229,8 @@ function fighter(
       row = (model % 3) * 6;
     const [x, y, w, h] = atlas[bank][row + pose];
     const size = (scale * 110) / atlas[bank][row][3];
-    c.drawImage(
+    assetDraw(
+      c,
       sheet,
       x,
       y,
@@ -236,7 +245,9 @@ function fighter(
     const phase = 21 - u.skill;
     const choreo = u.skill
       ? motion(u.id, Math.min(21, phase + (low || g.freeze ? 0 : sub)))
-      : null;
+      : (u.wind || u.shot) && !low
+        ? flourish(u.id, u.wind, u.motion, u.shot, g.freeze ? 0 : sub)
+        : null;
     const lift = choreo?.y ?? 0;
     const step =
       choreo?.x ??
@@ -252,8 +263,10 @@ function fighter(
       c.rotate(choreo.angle);
       c.translate(-step, lift + 50);
     }
-    const pull = u.wind ? Math.sin((Math.PI * u.wind) / u.motion) : 0;
-    const follow = u.shot && u.k < 4 ? Math.sin((u.shot * Math.PI) / 16) : 0;
+    const pull =
+      !choreo && u.wind ? Math.sin((Math.PI * u.wind) / u.motion) : 0;
+    const follow =
+      !choreo && u.shot && u.k < 4 ? Math.sin((u.shot * Math.PI) / 16) : 0;
     c.translate(step - pull * 9 + follow * 12, -lift);
     c.rotate(-pull * 0.09 + follow * 0.065);
     if (u.walk) {
@@ -263,11 +276,11 @@ function fighter(
 
     if (u.skill) {
       c.shadowColor = move.color;
-      c.shadowBlur = 13;
+      c.shadowBlur = compact ? 0 : 13;
     }
     if (g.costume && live) {
       c.shadowColor = g.costume === 1 ? "#84eaff" : "#ff803a";
-      c.shadowBlur = u.skill ? 25 : 10;
+      c.shadowBlur = compact ? 0 : u.skill ? 25 : 10;
       if (!u.flash)
         c.filter =
           g.costume === 1
@@ -293,7 +306,7 @@ function fighter(
         rank,
         document.documentElement.classList.contains("lowMotion"),
       );
-      if (!u.flash && !g.costume)
+      if (!compact && !u.flash && !g.costume)
         c.filter =
           "saturate(" +
           (1.15 + rank * 0.1) +
@@ -317,7 +330,8 @@ function fighter(
               ? "grayscale(1) brightness(1.6)"
               : "hue-rotate(245deg) saturate(1.5)";
         c.translate(-5, 0);
-        c.drawImage(
+        assetDraw(
+          c,
           steed,
           362 * index,
           362 * row,
@@ -417,7 +431,8 @@ function burst(
   c.translate(x, y);
   c.scale(dir, 1);
   c.globalCompositeOperation = "screen";
-  c.drawImage(
+  assetDraw(
+    c,
     img,
     l,
     row * 256,
@@ -533,7 +548,8 @@ export function paint(
         if (ready(horse)) {
           c.translate(34 - (low ? 0 : p * 155), 0);
           c.scale(-1, 1);
-          c.drawImage(
+          assetDraw(
+            c,
             horse,
             (Math.floor(t / 2) % 4) * 362,
             0,
@@ -562,7 +578,7 @@ export function paint(
         if (ready(spark)) {
           c.globalCompositeOperation = "lighter";
           c.shadowColor = g.plan === 1 ? "#ff5000" : "#fff7a2";
-          c.shadowBlur = 16;
+          c.shadowBlur = compact ? 0 : 16;
           for (let k = 0; k < 5; k++) {
             const x = (k - 2) * 12,
               y = -24 - (low ? 18 : p * 65) * (1 + (k % 2) * 0.45);
@@ -788,16 +804,18 @@ export function previewMove(
   costume = 0,
 ) {
   const img = actors(u.id);
-  if (!ready(img) || !summonReady(u.id)) return false;
+  if (!ready(img)) return false;
+  summonReady(u.id);
   const phase = low ? 12 : t % 36;
   c.clearRect(0, 0, 360, 180);
   u.skill = phase < 21 ? 21 - phase : 0;
   const pose = poseFor(u, t),
     m = motion(u.id, Math.min(phase, 21));
   c.save();
-  c.translate(64, 151);
-  disc(c, "#08041088", 0, 1, 59, 8);
-  c.translate(m.x, -m.y - 52);
+  c.translate(59, 153);
+  disc(c, "#08041088", 0, 1, 44, 6);
+  c.scale(0.88, 0.88);
+  c.translate(m.x * 0.72, -m.y * 0.67 - 52);
   c.rotate(m.angle);
   c.translate(0, 52);
   if (costume === 1)
@@ -808,8 +826,10 @@ export function previewMove(
   c.restore();
   if (phase < 22) {
     c.save();
-    const zoom = u.id === 43 ? 0.36 : 0.43;
-    c.translate(226, 113);
+    const zoom =
+      (u.id === 43 || u.id === 3 || u.id === 27 || u.id === 38 ? 0.346 : 0.39) /
+      (1 + rank * 0.032);
+    c.translate(239, 115);
     c.scale(zoom, zoom);
     summon(c, u.id, rank, phase, low, { x: -350, y: -8 }, { x: 0, y: 0 }, []);
     c.restore();

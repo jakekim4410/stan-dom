@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { compact } from "./mobileArt";
 import { paint } from "./paint";
 import type { Match } from "./march";
 
@@ -6,10 +7,12 @@ export default function Field({
   match,
   selected,
   preview,
+  suspended = false,
 }: {
   selected: number;
   match: Match;
   preview: boolean;
+  suspended?: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null),
     current = useRef({ match, preview, selected });
@@ -17,14 +20,15 @@ export default function Field({
     current.current = { match, preview, selected };
   }, [match, preview, selected]);
   useEffect(() => {
-    return mount(stage.current!, current);
-  }, []);
+    return mount(stage.current!, current, suspended);
+  }, [suspended]);
   return <div className="theatre" ref={stage} />;
 }
 
 function mount(
   host: HTMLDivElement,
   current: { current: { match: Match; selected: number; preview: boolean } },
+  suspended: boolean,
 ) {
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let lastBanner = -1,
@@ -53,22 +57,63 @@ function mount(
     );
   }
   const canvas = document.createElement("canvas");
-  canvas.width = 960;
-  canvas.height = 480;
+  canvas.width = compact ? 720 : 960;
+  canvas.height = canvas.width / 2;
   host.append(canvas);
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(canvas.width / 960, canvas.width / 960);
   let raf = 0,
-    last = -100;
+    last = -Infinity,
+    tick = -1,
+    lastSeen = -1,
+    task = 0;
+  function cancel() {
+    cancelAnimationFrame(raf);
+    window.clearTimeout(task);
+  }
   function frame(time: number) {
-    if (!document.hidden && (!current.current.preview || time - last >= 32)) {
+    if (document.hidden) return;
+    const { match: g, preview } = current.current;
+    const wait = preview ? (compact ? 165 : 65) : compact ? 32 : 15;
+    if (
+      time - last >= wait &&
+      (preview || g.tick > 0) &&
+      (preview ||
+        tick !== g.tick ||
+        lastSeen !== g.banner ||
+        !!g.banner ||
+        g.end ||
+        !g.tick)
+    ) {
       render(ctx, time);
       last = time;
+      tick = g.tick;
+      lastSeen = g.banner;
     }
-    raf = requestAnimationFrame(frame);
+    if (suspended || (g.end && !g.banner && g.effects.length === 0)) return;
+    if (preview)
+      task = window.setTimeout(() => {
+        raf = requestAnimationFrame(frame);
+      }, wait - 8);
+    else raf = requestAnimationFrame(frame);
   }
-  frame(0);
+  function restart() {
+    cancel();
+    if (!document.hidden) {
+      last = -Infinity;
+      tick = -1;
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  document.addEventListener("visibilitychange", restart);
+  window.addEventListener("pagehide", cancel);
+  window.addEventListener("pageshow", restart);
+  restart();
   return () => {
-    cancelAnimationFrame(raf);
+    cancel();
+    document.removeEventListener("visibilitychange", restart);
+    window.removeEventListener("pagehide", cancel);
+    window.removeEventListener("pageshow", restart);
     canvas.remove();
   };
 }

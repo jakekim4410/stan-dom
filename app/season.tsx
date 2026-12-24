@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { useState, useEffect } from "react";
 import { CompanyPanel } from "./companyPanel";
 import { client } from "./cloud";
@@ -133,7 +134,7 @@ export function Season({
             : r.wave + "전";
   return (
     <>
-      <div className="tabs">
+      <div className="tabs leagueArt">
         {["명예의 전당", "국가전", "월드 보스", "일일 도전"].map((t, i) => (
           <button
             className={tab === i ? "marked" : ""}
@@ -143,6 +144,7 @@ export function Season({
               periodSet(1);
             }}
           >
+            <Art tile={[32, 33, 34, 36][i]} />
             {t}
           </button>
         ))}
@@ -252,7 +254,7 @@ export function Season({
                   })
                 }
               >
-                {i + 1} · {person(r.id)?.name}{" "}
+                {i < 3 && <Art tile={32} />} {i + 1} · {person(r.id)?.name}{" "}
                 <small>{crowns[person(r.id)?.title || 0]}</small>
                 <b>{rankText(r)} ▶</b>
               </button>
@@ -369,7 +371,9 @@ export function Season({
           )}
           {tab === 1 ? (
             <>
-              <h3>천하통일 · 전장을 고르세요</h3>
+              <h3>
+                <Art tile={45} /> 천하통일 · 전장을 고르세요
+              </h3>
               {member && (
                 <button
                   className="row"
@@ -519,7 +523,10 @@ export function Season({
             </>
           ) : tab === 2 ? (
             <>
-              <h2>{bossOf(day)} 토벌 · 20초</h2>
+              <h2>
+                <Art tile={34} />
+                {bossOf(day)} 토벌 · 20초
+              </h2>
               <progress value={w.remaining} max={raidHP} />
               <p>
                 남은 체력 {w.remaining.toLocaleString()} /{" "}
@@ -550,7 +557,9 @@ export function Season({
             </>
           ) : (
             <>
-              <h3>같은 조건에서 겨루기</h3>
+              <h3>
+                <Art tile={36} /> 같은 조건에서 겨루기
+              </h3>
               <p>
                 오늘의 공용 장수로 진형을 짜세요. 높은 난도, 성문 체력, 빠른
                 승리가 유리합니다. 장비와 계정 강화는 적용되지 않아요.
@@ -593,6 +602,7 @@ export function Season({
                   deploy(n);
                 }}
               >
+                <Portrait id={v - 1} />
                 {names[v - 1]}
               </button>
             ))}

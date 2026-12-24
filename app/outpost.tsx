@@ -254,6 +254,11 @@ export default function Outpost({
             <div
               className="postMap"
               data-rank={rank}
+              style={{
+                backgroundImage: rank
+                  ? "url(/citadel" + rank + ".webp)"
+                  : "url(/outpost.png)",
+              }}
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as Element).closest("button"))
                   return;
@@ -286,13 +291,22 @@ export default function Outpost({
                   }}
                 />
               ))}
-              {[
-                [1, 18, 15],
-                [0, 50, 13],
-                [6, 81, 15],
-                [2, 16, 62],
-                [5, 86, 53],
-              ].map(([j, x, y]) => (
+              {(rank
+                ? [
+                    [1, 15, 16],
+                    [0, 50, 11],
+                    [6, 81, 15],
+                    [2, 12, 56],
+                    [5, 88, 48],
+                  ]
+                : [
+                    [1, 18, 15],
+                    [0, 50, 13],
+                    [6, 81, 15],
+                    [2, 16, 62],
+                    [5, 86, 53],
+                  ]
+              ).map(([j, x, y]) => (
                 <button
                   key={j}
                   className="postMarker"

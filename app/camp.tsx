@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import type { Fort } from "./siege";
 
 import { today } from "./heroes";
@@ -21,13 +22,19 @@ export function Camp({
     idle = idleFood(f, now);
   return (
     <div className="barracks">
-      <h2>군량 {f.coins.toLocaleString()}</h2>
+      <h2>
+        <Art tile={6} />
+        군량 {f.coins.toLocaleString()}
+      </h2>
       <p>
         본편 진도와 별개로 이미 정복한 전장을 반복 소탕합니다. 소탕 중에는 휴식
         보급이 쌓이지 않습니다.
       </p>
       <div className="depot">
-        <h3>반복 소탕　·　30초에 {supply(f, now)} 군량</h3>
+        <h3>
+          <Art tile={7} />
+          반복 소탕　·　30초에 {supply(f, now)} 군량
+        </h3>
         {f.patrolAt > 0 ? (
           <>
             <p>
@@ -68,7 +75,10 @@ export function Camp({
         )}
       </div>
       <div className="depot">
-        <h3>휴식 보급 · 분당 2</h3>
+        <h3>
+          <Art tile={37} />
+          휴식 보급 · 분당 2
+        </h3>
         <p>
           첫 승리 후 최대 {capMinutes(f) / 60}시간 적립 · 접속하지 않아도
           쌓입니다.

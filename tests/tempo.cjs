@@ -365,3 +365,13 @@ assert.ok(mixer.canHear(51));
 console.log(
   "PASS: subtitle default and opt-in voice, no automatic system speech, missing clips have captions",
 );
+
+{
+  const { scores, flourish } = require("../app/choreography.ts");
+  assert.equal(scores.length,70);
+  const tracks=scores.map((_,id)=>JSON.stringify(Array.from({length:16},(_,i)=>flourish(id,Math.max(0,8-i),8,16-i))));
+  assert.equal(new Set(tracks).size,70);
+  assert.equal(require("../app/champions.json").length,100);
+  for(let i=1;i<=4;i++)assert.ok(fs.existsSync("public/citadel"+i+".webp"));
+  console.log("PASS: 70 different attack sequences, 100 extra poses and four camp upgrades");
+}

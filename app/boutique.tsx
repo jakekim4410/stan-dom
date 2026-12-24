@@ -439,6 +439,7 @@ function CostumePreview({
         document.documentElement.classList.contains("lowMotion");
     let step = 0;
     const t = setInterval(() => {
+      if (document.hidden || !ctx.canvas.getClientRects().length) return;
       if (previewMove(ctx, u, step, low, rank, costume)) {
         step++;
         if (low) clearInterval(t);

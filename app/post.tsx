@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { useEffect, useState } from "react";
 import { client } from "./cloud";
 import type { Notice } from "./operations/store";
@@ -26,7 +27,9 @@ export function Inbox({
   }, []);
   return (
     <details className="dispatch">
-      <summary>공지 · 이벤트 우편함 {mail.length}</summary>
+      <summary>
+        <Art tile={38} /> 공지 · 이벤트 우편함 {mail.length}
+      </summary>
       {status && <p>{status}</p>}
       {mail.map((n) => (
         <form

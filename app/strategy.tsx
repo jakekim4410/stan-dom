@@ -8,7 +8,7 @@ export function Art({ tile, alt = "" }: { tile: number; alt?: string }) {
       aria-hidden={!alt}
       aria-label={alt || undefined}
       style={{
-        backgroundImage: "url(/atlas" + (tile < 16 ? 1 : 2) + ".webp)",
+        backgroundImage: "url(/atlas" + (1 + Math.floor(tile / 16)) + ".webp)",
         backgroundPosition:
           ((tile % 4) * 100) / 3 +
           "% " +

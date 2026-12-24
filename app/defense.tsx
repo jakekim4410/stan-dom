@@ -39,7 +39,6 @@ import {
   MapIcon,
   Trophy,
   Swords,
-  ScrollText,
   BookOpen,
   Pause,
   Play,
@@ -49,7 +48,6 @@ import {
   Coins,
   HelpCircle,
   Crown,
-  Skull,
   Flame,
   ChevronRight,
   Undo2,
@@ -105,7 +103,9 @@ import { Camp } from "./camp";
 import { idleFood, sweepFood } from "./logistics";
 import { Manual } from "./manual";
 import { ground } from "./ground";
-import { loadedArt } from "./paint";
+import { summonReady } from "./signature";
+import { compact } from "./mobileArt";
+import { loadedArt, retryArt } from "./paint";
 
 import { SessionDialog } from "./sessionDialog";
 import Field from "./field";
@@ -166,23 +166,6 @@ const labels = [
   "장수 성장",
   "전공과 시즌",
   "본진",
-];
-const icons = [
-  Trophy,
-  Swords,
-  Skull,
-  Flame,
-  ScrollText,
-  BookOpen,
-  Crown,
-  HelpCircle,
-  Shield,
-  Coins,
-  Flame,
-  Users,
-  Settings,
-  Gift,
-  MapIcon,
 ];
 type Play = { trial?: boolean; f: Fort; g: Match; duel?: Duel };
 function starPlayer(g: Match) {
@@ -261,6 +244,7 @@ export default function Defense({
   const [session, setSession] = useState<"reset" | "exit" | null>(null);
   const audio = true;
   const free = encounter(f.stage) === "자유전투";
+  const [loadingArt, setLoadingArt] = useState(false);
   const [play, setPlay] = useState<Play | null>(null),
     [result, end] = useState<Result | null>(null),
     [commit, posted] = useState(""),
@@ -290,6 +274,7 @@ export default function Defense({
   }, [f]);
   const outlook = useMemo(() => {
     if (!loaded || free || f.choice) return "";
+    if (compact) return "군영 연병장에서 모의전 가능";
     const trial = begin(f, true);
     while (!trial.end) advance(f, trial, automatic(trial));
     if (trial.won)
@@ -454,7 +439,11 @@ export default function Defense({
   }, [change]);
   useEffect(() => {
     function stop() {
-      if (document.hidden) pause(true);
+      if (document.hidden) {
+        pause(true);
+        setChain(false);
+        proceed(false);
+      }
     }
     document.addEventListener("visibilitychange", stop);
     return () => {
@@ -506,7 +495,13 @@ export default function Defense({
   }, [loaded, play, f]);
   useEffect(() => {
     if (!play || play.trial || play.duel) return;
-    const flush = () => checkpoint(play.f, play.g);
+    let written = -1;
+    const flush = () => {
+      if (play.g.tick !== written) {
+        checkpoint(play.f, play.g);
+        written = play.g.tick;
+      }
+    };
     const id = setInterval(flush, 1200);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flush);
@@ -554,6 +549,7 @@ export default function Defense({
   useEffect(() => {
     if (!continuing || play || tab >= 0 || !chain || !loaded) return;
     const timer = window.setTimeout(() => {
+      if (document.hidden) return;
       if (f.choice) {
         callback.current(["perk", draft(f)[0]]);
         return;
@@ -606,7 +602,9 @@ export default function Defense({
       waiting = 0,
       linger = 0;
     let slowFrame = 0;
+    let waitingForUnits = true;
     const timer = setInterval(() => {
+      if (document.hidden) return;
       if (
         g.epic &&
         g.banner > 0 &&
@@ -615,13 +613,25 @@ export default function Defense({
       )
         return;
       if (g.finalBlow > 0 && !g.end && slowFrame++ % 2) return;
-      if (!loadedArt(g)) {
-        if (++waiting > 400 * speed) {
+      if (waitingForUnits && !loadedArt(g)) {
+        if (++waiting === 6 * speed) setLoadingArt(true);
+        if (waiting > 160 * speed) {
+          retryArt();
+          setLoadingArt(false);
+          setChain(false);
           clearInterval(timer);
           setPlay(null);
-          hintFor("전투 그림을 불러오지 못했어요. 새로고침해 주세요.");
+          hintFor("전투 그림을 불러오지 못했어요. 다시 출진해 주세요.");
         }
         return;
+      }
+      if (waitingForUnits) {
+        waitingForUnits = false;
+        setLoadingArt(false);
+      }
+      if (compact && g.tick >= 10 && g.tick <= 60 && g.tick % 10 === 0) {
+        const fighter = g.heroes[g.tick / 10 - 1];
+        if (fighter && fighter.id >= 0) summonReady(fighter.id);
       }
       if (g.freeze > 0) {
         g.freeze--;
@@ -673,7 +683,17 @@ export default function Defense({
         else if (g.hits !== before && frames++ % 2 === 0)
           fx("hit" + g.strike, 0.55);
       }
-      update(readout(g));
+      if (
+        !compact ||
+        g.end ||
+        !g.tick ||
+        g.tick % 2 === 0 ||
+        g.banner ||
+        g.warning ||
+        boonReady(g) ||
+        g.hits !== before
+      )
+        update(readout(g));
       if (!g.end) return;
       if (g.banner > 12) {
         g.banner = 0;
@@ -955,7 +975,27 @@ export default function Defense({
                 } as React.CSSProperties
               }
             >
-              <Field match={g} preview={!play} selected={slot} />
+              {play && !paused && !g.tick && loadingArt && (
+                <span className="marchWait" role="status">
+                  전투 병력 준비 중…
+                </span>
+              )}
+              <Field
+                match={g}
+                preview={!play}
+                selected={slot}
+                suspended={
+                  !!(
+                    stageUI.intro < 3 ||
+                    tab >= 0 ||
+                    session ||
+                    (play && paused) ||
+                    purchased ||
+                    result ||
+                    (!isReplay && boonReady(g) && play && !auto)
+                  )
+                }
+              />
               {!play &&
                 g.heroes.map(
                   (h, i) =>
@@ -1628,6 +1668,14 @@ export default function Defense({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="title">
+              <Art
+                tile={
+                  [
+                    32, 33, 34, 36, 45, 25, 39, 38, 4, 37, 6, 3, 44, 38, 46, 27,
+                    13, 7, 40, 47, 0,
+                  ][tab] ?? 0
+                }
+              />
               {tr(labels[tab])}
               <b className="dialogBrand">용장난무</b>
               <button aria-label="닫기" onClick={() => show(-1)}>
@@ -1751,7 +1799,7 @@ export default function Defense({
                     disabled={f.cleared < 3 || f.floor >= 32}
                     onClick={() => launch(undefined, true)}
                   >
-                    <Swords />
+                    <Art tile={35} />
                     시련의 탑
                     <b>
                       {f.floor >= 32
@@ -1766,10 +1814,9 @@ export default function Defense({
                     {60 + f.floor * 10} · 짝수 층 모집권 1장
                   </p>
                   {[0, 1, 2, 3].map((i) => {
-                    const Icon = icons[i];
                     return (
                       <button className="row" key={i} onClick={() => show(i)}>
-                        <Icon />
+                        <Art tile={[32, 33, 34, 36][i]} />
                         {tr(labels[i])}
                         <b>
                           {
@@ -1826,6 +1873,7 @@ export default function Defense({
                     <div className="commandGrid">
                       {f.rareOrders > 0 && (
                         <button onClick={() => special("rareOrder")}>
+                          <Art tile={37} />
                           희귀 이상 모집 ×{f.rareOrders}
                         </button>
                       )}
@@ -1834,6 +1882,7 @@ export default function Defense({
                           disabled={f.banner < 0}
                           onClick={() => special("campOrder")}
                         >
+                          <Art tile={46} />
                           {f.banner < 0
                             ? "아래 국가 선택"
                             : camp[f.banner] + " 모집 ×" + f.campOrders}

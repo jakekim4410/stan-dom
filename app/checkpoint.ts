@@ -18,6 +18,7 @@ function signature(f: Fort) {
     epic,
   } = f;
   return JSON.stringify({
+    ...(f.choreography ? { choreography: true } : {}),
     ...(f.campRules
       ? {
           campRules: true,
