@@ -8,6 +8,9 @@ const reduced = new WeakSet<HTMLImageElement>();
 export function artImage(path: string) {
   const img = new Image();
   img.decoding = "async";
+  img.fetchPriority = /^\/(units|champions|guard|rebel)/.test(path)
+    ? "high"
+    : "low";
   if (compact) {
     reduced.add(img);
     img.onerror = () => {

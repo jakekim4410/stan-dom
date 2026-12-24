@@ -214,7 +214,7 @@
   width: 100%;
   aspect-ratio: 2;
   position: relative;
-  background: url(/yellow.png) center/cover;
+  background: url(/lite/yellow.webp) center/cover;
 }
 .campDesk .theatre canvas {
   width: 100%;

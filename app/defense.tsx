@@ -1220,7 +1220,7 @@ export default function Defense({
                           ) : u.energy >= 100 ? (
                             styles[n]?.name
                           ) : (
-                            Math.floor(u.energy) + "%"
+                            "기력 " + Math.floor(u.energy) + "%"
                           )
                         ) : (
                           "전사"

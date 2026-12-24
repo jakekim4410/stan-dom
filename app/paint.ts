@@ -22,6 +22,30 @@ function asset(path: string) {
   }
   return img;
 }
+import standbyUrl from "./standby.json";
+let standby: HTMLImageElement | undefined;
+function backup() {
+  if (!standby) {
+    standby = new Image();
+    standby.src = standbyUrl;
+  }
+  return standby;
+}
+function basicPose(c: C, index: number, scale: number) {
+  const height = 109 * scale,
+    width = (height * 60) / 44;
+  c.drawImage(
+    backup(),
+    (index % 10) * 60,
+    Math.floor(index / 10) * 44,
+    60,
+    44,
+    -width / 2,
+    -height,
+    width,
+    height,
+  );
+}
 const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
 const actors = (id: number) =>
   asset(
@@ -37,7 +61,7 @@ export function loadedArt(g: Match) {
     ...g.foes.map((u) => foe(enemyModel(g, u))),
   ];
   // Only the fighters block the clock. Decorative layers join when decoded.
-  if (!list.every(ready)) return false;
+  if (!list.every(ready) && !ready(backup())) return false;
   impact();
   if (!compact) for (const h of g.heroes) if (h.id >= 0) summonReady(h.id);
   return true;
@@ -47,6 +71,10 @@ export function retryArt() {
 }
 const contours = new Map<number, Path2D[]>();
 function actor(c: C, id: number, pose: number, scale: number) {
+  if (!ready(actors(id))) {
+    if (ready(backup())) basicPose(c, id, scale);
+    return;
+  }
   if (id >= 60) {
     const src = actors(id),
       box = championFrames[(id - 60) * 10 + pose];
@@ -152,7 +180,7 @@ function fighter(
     live = u.hp > 0;
   const model = e ? enemyModel(g, u) : u.id;
   const sheet = e ? foe(model) : actors(model);
-  if (!ready(sheet)) return;
+  if (!ready(sheet) && !ready(backup())) return;
   const scale = boss
     ? 1.3
     : e
@@ -224,7 +252,9 @@ function fighter(
     c.translate(-u.flash * 1.8, 0);
   }
   c.scale(1, 1 + bob / 145);
-  if (e) {
+  if (e && !ready(sheet)) {
+    basicPose(c, 70 + model - 6, scale);
+  } else if (e) {
     const bank = Math.floor(model / 3),
       row = (model % 3) * 6;
     const [x, y, w, h] = atlas[bank][row + pose];

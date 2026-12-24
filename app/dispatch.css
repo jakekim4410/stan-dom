@@ -79,7 +79,7 @@
 .scrollArt {
   background:
     linear-gradient(90deg, #091521f5, #1217269e),
-    url(/yellow.png) center 50% / cover;
+    url(/lite/yellow.webp) center 50% / cover;
   padding: 13px 15px;
   border-left: 3px solid #d9a859;
   line-height: 1.6;
@@ -303,7 +303,7 @@
 }
 .campaign .chapterScene.ending {
   background-image:
-    linear-gradient(90deg, #091521ee, #1818289c), url(/palace.png);
+    linear-gradient(90deg, #091521ee, #1818289c), url(/lite/palace.webp);
 }
 .campaign .ace {
   font-size: 13px;

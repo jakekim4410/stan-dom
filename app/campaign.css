@@ -4,7 +4,7 @@
   z-index: 1;
   background:
     radial-gradient(ellipse at top, #302342ab, #100e1bf2 70%),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
   color: #f8edd5;
   overflow: auto;
   display: flex;
@@ -112,8 +112,9 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url(/yellow.png) center/cover;
+  background: url(/lite/yellow.webp) center/cover, url(data:image/webp;base64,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) center/cover;
   filter: hue-rotate(var(--sky));
+  background-color:#8e5436;
 }
 .theatre,
 .theatre canvas {
@@ -1127,7 +1128,7 @@ button.ritual:hover:enabled {
 
 .palaceView,
 .palace .land:before {
-  background: url(/palace.png) center/cover;
+  background: url(/lite/palace.webp) center/cover;
   filter: none;
 }
 .palaceView {
@@ -1157,7 +1158,7 @@ button.ritual:hover:enabled {
 .palace .ceremony {
   background:
     linear-gradient(#1e0b2e80, #301208a0),
-    url(/palace.png) center/cover;
+    url(/lite/palace.webp) center/cover;
 }
 .palace .ceremony .rays,
 .palace .ritual .seal {

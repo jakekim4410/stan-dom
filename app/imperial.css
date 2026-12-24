@@ -4,7 +4,7 @@
   --night: #121929;
   background:
     linear-gradient(160deg, #142436ee, #141527f8 56%, #291a26ee),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
 }
 .campaign button:focus-visible,
 .accountCard button:focus-visible {
@@ -300,7 +300,7 @@
   padding: 24px;
   background:
     linear-gradient(90deg, #160f1cf0, #160f1c55),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
   color: white;
   border-radius: 10px;
 }
@@ -387,7 +387,7 @@
   height: 315px;
   background:
     linear-gradient(145deg, #122333ad, #172233ea),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
   border: 1px solid #796446;
   border-radius: 12px;
 }
@@ -691,7 +691,7 @@
 .chapterEvent {
   background:
     linear-gradient(100deg, #121426f5, #19192ab3),
-    url(/palace.png) center/cover;
+    url(/lite/palace.webp) center/cover;
   padding: 16px;
   margin: 15px 0;
   border: 1px solid #ac8450;
@@ -719,13 +719,13 @@
   --light: #e8bb74;
   background:
     radial-gradient(ellipse, #281833bb, #090816 79%),
-    url(/palace.png) center/cover;
+    url(/lite/palace.webp) center/cover;
 }
 .ceremony[data-tier="4"] {
   --light: #ff603b;
   background:
     radial-gradient(ellipse, #88361ccc, #160818 80%),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
 }
 .ceremony[data-tier="3"] {
   --light: #ffe599;

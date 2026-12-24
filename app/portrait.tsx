@@ -8,8 +8,8 @@ export function Portrait({ id, asc = 0 }: { id: number; asc?: number }) {
       style={{
         backgroundImage:
           id >= 60
-            ? "url(/legends.png)"
-            : "url(/ascend" + Math.floor(id / 12) + ".webp)",
+            ? "url(/lite/legends.webp)"
+            : "url(/lite/ascend" + Math.floor(id / 12) + ".webp)",
         backgroundSize: id >= 60 ? "500% 200%" : "400% 300%",
         backgroundPosition:
           id >= 60
@@ -33,7 +33,7 @@ export function Classic({ id }: { id: number }) {
     <span
       className="portrait"
       style={{
-        backgroundImage: "url(/" + (big ? "generals" : "heroes") + ".png)",
+        backgroundImage: "url(/lite/" + (big ? "generals" : "heroes") + ".webp)",
         backgroundSize: x * 100 + "% " + y * 100 + "%",
         backgroundPosition:
           ((n % x) * 100) / (x - 1) +

@@ -346,9 +346,9 @@ function Prologue({
         key={line}
         style={{
           backgroundImage:
-            "url(/" +
+            "url(/lite/" +
             (line === 1 ? "yellow" : line === 2 ? "palace" : "palace") +
-            ".png)",
+            ".webp)",
         }}
       />
       {step === 0 && <Language />}

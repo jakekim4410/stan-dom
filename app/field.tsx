@@ -77,7 +77,7 @@ function mount(
     const wait = preview ? (compact ? 165 : 65) : compact ? 32 : 15;
     if (
       time - last >= wait &&
-      (preview || g.tick > 0) &&
+      (preview || g.tick > 0 || tick < 0) &&
       (preview ||
         tick !== g.tick ||
         lastSeen !== g.banner ||

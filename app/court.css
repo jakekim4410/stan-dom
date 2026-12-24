@@ -15,7 +15,7 @@
   background:
     radial-gradient(ellipse at top, #26465393, transparent 72%),
     linear-gradient(#0c1823ed, #08101afa),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
 }
 .campaign button,
 .accountCard button,
@@ -946,7 +946,7 @@
   padding: 12px;
   background:
     linear-gradient(#07152570, #06131feb),
-    url(/palace.png) center/cover;
+    url(/lite/palace.webp) center/cover;
 }
 .firstDraft:after {
   display: none;
@@ -1180,12 +1180,12 @@
 .outcomeBanner {
   background:
     linear-gradient(180deg, #08111fb8, #150d1b85 48%, #0e1a27 100%),
-    url(/yellow.png) center 32% / cover;
+    url(/lite/yellow.webp) center 32% / cover;
   padding: 20px 12px 12px;
   text-shadow: 0 2px 5px #180907;
 }
 .outcome[data-won="false"] .outcomeBanner {
-  background-image: linear-gradient(#230c19a8, #0e1a27), url(/palace.png);
+  background-image: linear-gradient(#230c19a8, #0e1a27), url(/lite/palace.webp);
 }
 .outcomeBanner small {
   display: flex;
@@ -1616,7 +1616,7 @@
   place-items: center;
   background:
     linear-gradient(#07131caf, #06121bee),
-    url(/yellow.png) center/cover;
+    url(/lite/yellow.webp) center/cover;
   text-align: center;
 }
 .gameRest button {

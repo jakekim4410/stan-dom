@@ -4,7 +4,7 @@
   z-index: 1;
   background:
     linear-gradient(#08172ac7, #051425e8),
-    url(/coast.png) center/cover;
+    url(/lite/coast.webp) center/cover;
   overflow: auto;
   display: flex;
   align-items: safe center;
@@ -22,7 +22,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  background: url(/coast.png) center/cover;
+  background: url(/lite/coast.webp) center/cover;
   border-radius: 16px;
   box-shadow:
     0 0 0 4px #101c2b,
@@ -87,7 +87,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  background-image: url(/heroes.png);
+  background-image: url(/lite/heroes.webp);
   background-size: 400% 300%;
   border: 3px solid;
   border-radius: 14%;
