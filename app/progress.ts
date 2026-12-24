@@ -5,6 +5,7 @@ import {
   thresholds,
   seasonGoals,
 } from "./campaign";
+import { legends, unlocked } from "./citadel";
 import { evolve, gearCost } from "./growth";
 import { attendance, feats, depth } from "./rewards";
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
@@ -37,6 +38,10 @@ export function modernize(f: Fort) {
   if (!f.dynasty) {
     f.dynasty = true;
     f.history.push("dynasty:0:1");
+  }
+  if (!f.campRules) {
+    f.campRules = true;
+    f.history.push("citadel:0:1");
   }
   f.expanded = true;
   if (!f.history.includes("roster:0:70")) f.history.push("roster:0:70");
@@ -71,7 +76,40 @@ export function perkAction(
     f.history.push([name, i, path, now].join(":"));
     return true;
   }
-  if (f.dynasty && name === "visitor") {
+  if (f.campRules && name === "plan") {
+    if (i > 5 || i === f.plan) return false;
+    f.plan = i;
+  } else if (f.campRules && name === "appoint") {
+    if (i > heroCount || (i && !f.owned[i - 1]) || f.officer === i)
+      return false;
+    f.officer = i;
+  } else if (f.campRules && name === "steed") {
+    if (i > 2 || f.cleared < [5, 10, 20][i] || i === f.steed) return false;
+    f.steed = i;
+  } else if (f.campRules && name === "sendScout") {
+    if (
+      f.sortieHero ||
+      i >= heroCount ||
+      !f.owned[i] ||
+      f.towers.includes(i + 1) ||
+      now < f.sentAt
+    )
+      return false;
+    f.sortieHero = i + 1;
+    f.sentAt = now;
+  } else if (f.campRules && name === "receiveScout") {
+    if (!f.sortieHero || now - f.sentAt < 1800000) return false;
+    f.merits[f.sortieHero - 1] += 2;
+    f.coins += 60;
+    f.sortieHero = 0;
+    f.sentAt = now;
+  } else if (f.campRules && name === "chronicleGift") {
+    const tale = legends[i];
+    if (!tale || !unlocked(f, i)) return false;
+    f.relicMask |= 1 << i;
+    f.weaponOrders++;
+    for (const id of tale.ids) f.merits[id] += 3;
+  } else if (f.dynasty && name === "visitor") {
     if (i !== f.historyQuest || i >= 3 || f.cleared < [3, 7, 10][i])
       return false;
     f.historyQuest++;
@@ -402,6 +440,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "citadel" && arg === "1") {
+      f.campRules = true;
+      continue;
+    }
     if (name === "dynasty" && arg === "1") {
       f.dynasty = true;
       continue;
@@ -445,7 +487,9 @@ export function restoreFort(input: Fort, now: number) {
       name === "campaign" ||
       name === "spotlight" ||
       name === "weeklyGuest" ||
-      name === "seasonChest"
+      name === "seasonChest" ||
+      name === "sendScout" ||
+      name === "receiveScout"
     ) {
       if (f.reform && +stamp > 0 && +stamp <= now + 60000)
         perkAction(f, name, +id, arg, Math.min(now, +stamp));

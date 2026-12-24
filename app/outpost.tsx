@@ -11,8 +11,9 @@ import {
   Clock3,
   Flag,
   Check,
-  Castle,
 } from "lucide-react";
+import { Art, Plans } from "./strategy";
+import { postRank, stages, levels } from "./citadel";
 import { Headquarters } from "./council";
 import { begin, chapter, supportNames } from "./march";
 import type { Fort } from "./siege";
@@ -21,34 +22,30 @@ import { land, route, steer, type Point } from "./roads";
 import { drawCommander } from "./paint";
 import { Portrait } from "./portrait";
 import { names } from "./siege";
+const buildings = [
+  "대장군부",
+  "대장간",
+  "마구간",
+  "주막",
+  "연병장",
+  "군사부",
+  "군량고",
+  "원정대",
+];
+const purposes = [
+  "관직 임명",
+  "무기 강화",
+  "명마 배정",
+  "영입 · 열전",
+  "모의전",
+  "계략 선택",
+  "군량 수령",
+  "장수 파견",
+];
 const posts = [
-  {
-    name: "병기소",
-    icon: Anvil,
-    x: 24,
-    y: 46,
-    left: 18,
-    label: 11,
-    tip: "전군의 무기를 벼려 적진을 빠르게 돌파합니다.",
-  },
-  {
-    name: "군량소",
-    icon: Wheat,
-    x: 76,
-    y: 43,
-    left: 81,
-    label: 11,
-    tip: "군량을 보급해 전열이 오래 버티도록 합니다.",
-  },
-  {
-    name: "망루",
-    icon: TowerControl,
-    x: 70,
-    y: 72,
-    left: 84,
-    label: 54,
-    tip: "봉화를 올려 첫 궁극기 발동을 앞당깁니다.",
-  },
+  { name: "병기소", icon: Anvil },
+  { name: "군량소", icon: Wheat },
+  { name: "망루", icon: TowerControl },
 ];
 const directions: Record<string, number[]> = {
   arrowup: [0, -1],
@@ -64,13 +61,18 @@ export default function Outpost({
   f,
   change,
   exit,
-  town,
+  now,
 }: {
   f: Fort;
   change: (c: Command) => void;
   exit: () => void;
-  town: () => void;
+  now: number;
 }) {
+  const [facility, open] = useState(-1);
+  const rank = postRank(f);
+  const selectSupport = (i: number) => {
+    if (f.support !== i + 1) change(["prepare", f.stage, String(i + 1)]);
+  };
   const [report] = useState(() => begin(f, true)),
     stage = chapter(f.stage);
   const best = report.boss ? 3 : report.foes.some((u) => u.k === 2) ? 2 : 1;
@@ -83,10 +85,7 @@ export default function Outpost({
     position = useRef({ x: 49, y: 52 }),
     waypoints = useRef<Point[]>([]),
     keys = useRef(new Set<string>());
-  const [near, setNear] = useState(-1),
-    [destination, seek] = useState(-1);
   function go(p: { x: number; y: number }) {
-    seek(posts.findIndex((s) => s === p));
     waypoints.current = route(position.current, p);
     const el = target.current!;
     el.style.left = p.x + "%";
@@ -98,9 +97,11 @@ export default function Outpost({
     const x = ((e.clientX - box.left) * 100) / box.width,
       y = ((e.clientY - box.top) * 100) / box.height;
     if (e.type === "pointerdown") {
-      if (x < 33 && y < 37) return go(posts[0]);
-      if (x > 67 && y < 33) return go(posts[1]);
-      if (x > 81 && y >= 33 && y < 74) return go(posts[2]);
+      if (x < 33 && y < 37) return open(1);
+      if (x > 67 && y < 33) return open(6);
+      if (x > 81 && y >= 33 && y < 74) return open(5);
+      if (x < 30 && y > 48 && y < 80) return open(2);
+      if (x > 36 && x < 63 && y < 27) return open(0);
     }
     go(land(x, y));
   }
@@ -112,9 +113,12 @@ export default function Outpost({
       held = keys.current;
     let { x, y } = position.current;
     let last = performance.now(),
-      frame = 0,
-      nearby = -2;
+      frame = 0;
     function down(e: KeyboardEvent) {
+      if (facility >= 0) {
+        if (e.key === "Escape") open(-1);
+        return;
+      }
       if (e.key === "Escape") {
         exit();
         return;
@@ -124,7 +128,7 @@ export default function Outpost({
         return;
       e.preventDefault();
       held.add(key);
-      seek(-1);
+
       waypoints.current = [];
       ring.hidden = true;
     }
@@ -133,7 +137,7 @@ export default function Outpost({
     }
     function blur() {
       held.clear();
-      seek(-1);
+
       waypoints.current = [];
       ring.hidden = true;
     }
@@ -163,13 +167,6 @@ export default function Outpost({
         unit.style.left = x + "%";
         unit.style.top = y + "%";
         if (Math.abs(dx) > 0.001) unit.style.scale = dx < 0 ? "-1 1" : "1 1";
-        const i = posts.findIndex(
-          (s) => Math.hypot(s.x - x, (s.y - y) * (2 / 3)) < 6,
-        );
-        if (i !== nearby) {
-          nearby = i;
-          setNear(i);
-        }
       }
       const pose = dist > 0 ? Math.floor(t / 135) % 4 : 4;
       if (pose !== drawn && drawCommander(ctx, leader, dist > 0, t))
@@ -180,7 +177,6 @@ export default function Outpost({
         waypoints.current.shift() &&
         !waypoints.current.length
       ) {
-        seek(-1);
         waypoints.current = [];
         ring.hidden = true;
       }
@@ -190,18 +186,17 @@ export default function Outpost({
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
-    window.addEventListener("request-app-exit", exit);
+    const back = () => (facility >= 0 ? open(-1) : exit());
+    window.addEventListener("request-app-exit", back);
     return () => {
       cancelAnimationFrame(frame);
       held.clear();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
-      window.removeEventListener("request-app-exit", exit);
+      window.removeEventListener("request-app-exit", back);
     };
-  }, [exit, leader]);
-  const i = destination >= 0 ? destination : near < 0 ? best - 1 : near,
-    post = posts[i];
+  }, [exit, leader, facility]);
   const troops = [
     "보병",
     "기병",
@@ -218,24 +213,47 @@ export default function Outpost({
     .filter((a) => a.count);
   return (
     <div className="outpost">
-      <div className="outpostShell">
+      {facility >= 0 && (
+        <div
+          className="campShade"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) open(-1);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={buildings[facility]}
+          >
+            <header>
+              <Art tile={facility} />
+              <h2>{buildings[facility]}</h2>
+              <button onClick={() => open(-1)}>닫기 ✕</button>
+            </header>
+            <Headquarters f={f} change={change} facility={facility} now={now} />
+          </section>
+        </div>
+      )}
+      <div className="outpostShell" inert={facility >= 0}>
         <div className="postTop">
           <button onClick={exit}>
             <ArrowLeft size={16} /> 진영
           </button>
           <b>
-            <Tent size={23} />
-            전초기지
+            {rank ? <Art tile={15 + rank} /> : <Tent size={23} />}
+            군영 · {stages[rank]}
           </b>
-          <button onClick={town}>
-            <Castle size={16} />
-            후방 마을
-          </button>
+          <small>
+            {levels[rank + 1]
+              ? levels[rank + 1] + "전 돌파 시 " + stages[rank + 1]
+              : "최고 단계"}
+          </small>
         </div>
         <div className="postLayout">
           <div>
             <div
               className="postMap"
+              data-rank={rank}
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as Element).closest("button"))
                   return;
@@ -268,21 +286,20 @@ export default function Outpost({
                   }}
                 />
               ))}
-              {posts.map(({ icon: Icon, left, label, name }, j) => (
+              {[
+                [1, 18, 15],
+                [0, 50, 13],
+                [6, 81, 15],
+                [2, 16, 62],
+                [5, 86, 53],
+              ].map(([j, x, y]) => (
                 <button
-                  key={name}
+                  key={j}
                   className="postMarker"
-                  style={{ left: left + "%", top: label + "%" }}
-                  aria-pressed={j === (destination >= 0 ? destination : near)}
-                  onClick={() => go(posts[j])}
+                  style={{ left: x + "%", top: y + "%" }}
+                  onClick={() => open(j)}
                 >
-                  <Icon size={17} />
-                  {name}
-                  {f.support === j + 1 ? (
-                    <Check size={16} />
-                  ) : j + 1 === best ? (
-                    <em>★</em>
-                  ) : null}
+                  {buildings[j]}
                 </button>
               ))}
               <span ref={target} hidden />
@@ -313,9 +330,18 @@ export default function Outpost({
                 </button>
               </div>
             </div>
+            <div className="facilityGrid">
+              {buildings.map((name, j) => (
+                <button key={j} onClick={() => open(j)}>
+                  <Art tile={j} />
+                  <b>{name}</b>
+                  <small>{purposes[j]}</small>
+                </button>
+              ))}
+            </div>
             <div className="postHint">
               <MapPin size={15} />
-              시설을 누르면 자동 이동　·　바닥 터치 또는 드래그
+              건물 터치 · 즉시 이용　·　바닥 터치 또는 드래그
               <span>방향키 / WASD</span>
             </div>
           </div>
@@ -348,8 +374,8 @@ export default function Outpost({
                 {posts.map(({ name, icon: Icon }, j) => (
                   <button
                     key={name}
-                    aria-pressed={i === j}
-                    onClick={() => go(posts[j])}
+                    aria-pressed={f.support === j + 1}
+                    onClick={() => selectSupport(j)}
                   >
                     <Icon size={23} />
                     <b>{name}</b>
@@ -362,46 +388,16 @@ export default function Outpost({
                   </button>
                 ))}
               </div>
-              <div className="postTip" aria-live="polite">
-                <b>
-                  {i + 1 === best
-                    ? "★ 추천 · " +
-                      (report.boss
-                        ? "적장 출현"
-                        : best === 2
-                          ? "궁병 배치"
-                          : "일반 병력 중심")
-                    : post.name + " · " + supportNames[i + 1]}
-                </b>
-                <p>{post.tip}</p>
-              </div>
-              <button
-                className="postAction"
-                disabled={
-                  destination >= 0 || (near >= 0 && f.support === i + 1)
-                }
-                onClick={() =>
-                  near < 0
-                    ? go(post)
-                    : change(["prepare", f.stage, String(i + 1)])
-                }
-              >
-                {destination >= 0
-                  ? "이동 중…"
-                  : near < 0
-                    ? post.name + " 이동"
-                    : f.support === i + 1
-                      ? "지원 준비 완료"
-                      : f.support
-                        ? "이 지원으로 교체"
-                        : "무료 지원 요청"}
-              </button>
-              <small>한 가지 선택 · 전장 변경 시 해제</small>
+              <Plans
+                f={f}
+                change={change}
+                archers={report.foes.some((e) => e.k === 2)}
+              />
               <button className="postReturn" onClick={exit}>
                 {f.support ? supportNames[f.support] + " 적용 · " : ""}진영 복귀{" "}
                 <ChevronRight size={16} />
               </button>
-              <Headquarters f={f} change={change} />
+
               {!!f.support && (
                 <button
                   className="postCancel"

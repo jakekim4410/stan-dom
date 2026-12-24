@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { previewMove } from "./paint";
 import { unit } from "./march";
 import { useRef, useEffect, useState, useEffectEvent } from "react";
@@ -295,7 +296,24 @@ export function Boutique({
             item.id === "legend_skin" ? 1 : item.id === "war_god" ? 2 : 0;
           return (
             <div className="depot" key={item.id}>
-              <strong>{item.name}</strong>
+              <strong className="shopItemTitle">
+                <Art
+                  tile={
+                    skin === 1
+                      ? 24
+                      : skin === 2
+                        ? 14
+                        : item.id === "season"
+                          ? 19
+                          : item.id === "supply"
+                            ? 6
+                            : item.id === "lord"
+                              ? 0
+                              : 7
+                  }
+                />
+                {item.name}
+              </strong>
               <p>{item.info}</p>
               {owned ? (
                 skin ? (

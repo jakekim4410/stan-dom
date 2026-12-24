@@ -113,6 +113,8 @@ import { HQ, Roll } from "./hq";
 import { checkpoint, resumeBattle, savedTurn } from "./checkpoint";
 import { PowerDelta, CutIn, Awakening, Chronicle } from "./chronicle";
 import { threshold, gearCost, strength, titles } from "./growth";
+import { Art, Plans } from "./strategy";
+import { plans } from "./citadel";
 import { Portrait } from "./portrait";
 const tactics = [
   [Swords, "맹공", "피해 +40%", "모든 아군의 공격 강화", "지속", "#ff936e"],
@@ -645,10 +647,24 @@ export default function Defense({
       if (audio && !linger) {
         if (g.lantern === 24 || (g.banner === 12 && g.impactCount)) {
           cue("skill", 0.45);
-          fx("sunder", 0.68);
+          fx(
+            [3, 25, 60].includes(g.casterId)
+              ? "slice"
+              : [27, 38, 11, 49].includes(g.casterId)
+                ? "thunder"
+                : "sunder",
+            0.68,
+          );
+          if ([2, 43].includes(g.casterId)) fx("heavy", 0.58);
           if (g.caster === 5 || g.caster === 6) fx("thunder", 0.33);
           pulse();
-        } else if (g.banner === 22) {
+        } else if (
+          g.banner > 0 &&
+          g.banner < 12 &&
+          g.contacts.some((v) => v.at === g.banner)
+        )
+          fx(g.casterId === 43 ? "heavy" : "slice", 0.39);
+        else if (g.banner === 22) {
           fx("unsheathe", 0.44);
         } else if (g.parries > blocked) fx("parry", 0.52);
         else if (g.vanguard && g.crits > critical) fx("heavy", 0.52);
@@ -659,6 +675,10 @@ export default function Defense({
       }
       update(readout(g));
       if (!g.end) return;
+      if (g.banner > 12) {
+        g.banner = 0;
+        g.freeze = 0;
+      }
       if (!duel && !trial) checkpoint(initial, g);
       if (linger++ < (g.epic && g.impactCount && g.banner ? 12 : 8)) {
         if (g.epic && g.banner > 0 && g.banner <= 12)
@@ -1245,9 +1265,15 @@ export default function Defense({
               </b>
             </div>
             <h2>{mission}</h2>
+            {play && g.planTick > 0 && g.tick - g.planTick < 32 && (
+              <div className="planCast">
+                <Art tile={7 + g.plan} />
+                {plans[g.plan]} 발동
+              </div>
+            )}
             {play && !!g.support && (
               <small className="supportActive">
-                전초기지 · {supportNames[g.support]}
+                군영 · {supportNames[g.support]}
               </small>
             )}
             {play ? (
@@ -1300,13 +1326,7 @@ export default function Defense({
                       onClick={() => cast(8 + i)}
                     >
                       <span>
-                        {i === 0 ? (
-                          <Swords />
-                        ) : i === 1 ? (
-                          <Shield />
-                        ) : (
-                          <Crosshair />
-                        )}
+                        <Art tile={[20, 10, 4][i]} />
                         {g.warning && i === 1 ? tr("사수") + "!" : tr(s)}
                       </span>
                       <small>
@@ -1419,7 +1439,7 @@ export default function Defense({
                 )}
                 {!!saved && (
                   <small>
-                    진형·성장·전초기지 지원을 변경하면 중단한 전투를 이어갈 수
+                    진형·성장·군영 지원을 변경하면 중단한 전투를 이어갈 수
                     없습니다.
                   </small>
                 )}
@@ -1431,9 +1451,16 @@ export default function Defense({
                     중단한 전투 이어하기 · {Math.floor(saved / 20)}초
                   </button>
                 )}
+                {!saved && !f.choice && (
+                  <Plans
+                    f={f}
+                    change={change}
+                    archers={begin(f, true).foes.some((e) => e.k === 2)}
+                  />
+                )}
                 <button className="supplyLink" onClick={village}>
-                  전초기지　
-                  {f.support ? supportNames[f.support] : "정찰 · 무료 지원"} ›
+                  <Art tile={0} /> 군영　
+                  {f.support ? supportNames[f.support] : "장비 · 무료 지원"} ›
                 </button>
                 <div className="expControls">
                   {(f.cleared >= 8 || !!f.patrolAt) && (
@@ -1790,7 +1817,7 @@ export default function Defense({
                   {stageUI.settings}
                   {member && <Operations />}
                   <button className="row" onClick={village}>
-                    전초기지 · 정찰과 보급
+                    군영 · 장비와 원정
                   </button>
                 </>
               ) : tab === 11 ? (
@@ -1883,6 +1910,7 @@ export default function Defense({
                         style={{ "--tone": tone } as React.CSSProperties}
                         onClick={() => cast(11 + i)}
                       >
+                        <Art tile={[14, 10, 15, 6, 9][i]} />
                         <span>
                           <Icon />
                         </span>
@@ -2029,7 +2057,7 @@ export default function Defense({
                   <div className="spoils">
                     {result.food !== null && (
                       <div>
-                        <Wheat />
+                        <Art tile={6} />
                         군량 <b>+{result.food.toLocaleString()}</b>
                       </div>
                     )}

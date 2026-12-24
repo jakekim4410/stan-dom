@@ -1,4 +1,18 @@
-import { useState } from "react";
+import { Art, Plans } from "./strategy";
+import {
+  legends,
+  unlocked,
+  role,
+  appointments,
+  steeds,
+  postRank,
+  stages,
+  levels,
+} from "./citadel";
+import { idleFood } from "./logistics";
+import Field from "./field";
+import { loadedArt } from "./paint";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Shield,
@@ -57,6 +71,8 @@ export function Council({
       if (f.seasonMarks >= n && !f.seasonTaken.includes(i))
         grants.push(["seasonChest", i]);
     });
+  if (idleFood(f, now) > 0) grants.push(["idle"]);
+  if (f.sortieHero && now - f.sentAt >= 1800000) grants.push(["receiveScout"]);
   const next = f.towers.find((v) => v && threshold(f, v - 1).ok);
   return (
     <div className="council">
@@ -74,7 +90,7 @@ export function Council({
       >
         <Gift />
         {grants.length
-          ? "출석·공적·전공 " + grants.length + "건 한 번에 받기"
+          ? "군영 보상 " + grants.length + "건 한 번에 받기"
           : "일괄 수령 완료"}
       </button>
       <div className="commandGrid">
@@ -83,14 +99,15 @@ export function Council({
             ["출정 지도", 4, MapIcon],
             ["진형 편성", 17, Users],
             ["전군 훈련", 8, Shield],
-            ["전초기지", -2, Castle],
+            ["군영", -2, Castle],
             ["합동기 · 열전", 16, Swords],
             ["전공 · 시즌", 19, Trophy],
             ["우편 · 보급", 13, Gift],
             ["군주 · 가입 선물", 6, BookOpen],
           ] as const
-        ).map(([t, i, I]) => (
+        ).map(([t, i, I], j) => (
           <button key={i} onClick={() => (i === -2 ? visit() : show(i))}>
+            <Art tile={[5, 7, 4, 0, 13, 19, 6, 3][j]} />
             <I size={18} />
             {t}
           </button>
@@ -247,8 +264,68 @@ export function Triage({ f, change, show }: Omit<Menu, "now">) {
     </div>
   );
 }
-export function Headquarters({ f, change }: Props) {
-  const [result, report] = useState(""),
+function Practice({ f }: { f: Fort }) {
+  const [g] = useState(() => begin(f, true)),
+    skill = useRef(-1),
+    [turn, step] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!loadedArt(g)) return;
+      if (g.end) {
+        clearInterval(timer);
+        return;
+      }
+      if (g.freeze > 0) {
+        g.freeze--;
+        return;
+      }
+      advance(f, g, skill.current < 0 ? automatic(g) : skill.current);
+      skill.current = -1;
+      step(g.tick);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [f, g]);
+  return (
+    <>
+      <Field match={g} selected={-1} preview={false} />
+      <p>
+        {g.end
+          ? g.won
+            ? "모의전 승리"
+            : "모의전 패배"
+          : "연습 중 · 장수를 눌러 궁극기 발동"}{" "}
+        · {(turn / 20).toFixed(1)}초 · 성문 {g.life}%
+      </p>
+      <div className="heroRail">
+        {g.heroes.map(
+          (h) =>
+            h.id >= 0 && (
+              <button
+                key={h.i}
+                disabled={g.end || !!g.banner || !h.hp}
+                onClick={() => {
+                  g.cool = 0;
+                  h.lock = 0;
+                  h.energy = 100;
+                  skill.current = h.i;
+                }}
+              >
+                <Portrait id={h.id} asc={f.asc[h.id]} />
+                {names[h.id]}
+              </button>
+            ),
+        )}
+      </div>
+    </>
+  );
+}
+export function Headquarters({
+  f,
+  change,
+  facility: j,
+  now,
+}: Props & { facility: number; now: number }) {
+  const [session, restart] = useState(0),
     [sel, pick] = useState(f.towers.find(Boolean) || 1);
   const id = sel - 1,
     cost = gearCost(f, id),
@@ -256,104 +333,251 @@ export function Headquarters({ f, change }: Props) {
     a = attributes(f, id),
     upgrade = { ...f, gear: [...f.gear] };
   upgrade.gear[id]++;
-  function drill() {
-    const g = begin(f, true);
-    while (!g.end) advance(f, g, automatic(g));
-    report(
-      (g.won ? "승리" : "패배") +
-        " · " +
-        (g.tick / 20).toFixed(1) +
-        "초 · 성문 " +
-        g.life +
-        "% · " +
-        g.fallen.length +
-        "명 전사",
-    );
-  }
+  const rank = postRank(f),
+    remain = Math.ceil((f.sentAt + 1800000 - now) / 60000);
   return (
-    <details className="edictList">
-      <summary>군영 · 대장간 · 주막 · 연병장</summary>
-      <select
-        value={sel}
-        aria-label="군영 장수 선택"
-        onChange={(e) => pick(+e.target.value)}
-      >
-        {f.owned.map((v, i) =>
-          v ? (
-            <option key={i} value={i + 1}>
-              {names[i]} · Lv.{stats(i + 1, f).lv}
-            </option>
-          ) : null,
-        )}
-      </select>
-      <p>
-        무훈 {f.merits[id]} ·{" "}
-        {(
-          {
-            3: "청룡언월도",
-            2: "장팔사모",
-            43: "방천화극",
-            24: "쌍고검",
-            60: "호두금창",
-            27: "백우선",
-          } as Record<number, string>
-        )[id] || "무기"}{" "}
-        +{f.gear[id]} · 군량 {f.coins}
-      </p>
-      <button
-        disabled={stats(sel, f).lv >= 15 || stats(sel, f).cost > f.coins}
-        onClick={() => change(["levelHero", id])}
-      >
-        {stats(sel, f).lv >= 15
-          ? "군영 · 최고 레벨"
-          : "군영 훈련 · Lv." +
-            (stats(sel, f).lv + 1) +
-            " · 군량 " +
-            stats(sel, f).cost}
-      </button>
-      <button
-        disabled={f.gear[id] >= 5 || (!f.weaponOrders && f.coins < cost)}
-        onClick={() => change([f.weaponOrders ? "equipOrder" : "gear", id])}
-      >
-        {f.gear[id] >= 5
-          ? "무기 최고 단계"
-          : "대장간 · 공격 " +
-            a.attack +
-            " → " +
-            attributes(upgrade, id).attack +
-            (f.weaponOrders ? " · 강화권 1장" : " · 군량 " + cost)}
-      </button>
-      <button
-        disabled={f.cleared < 5}
-        onClick={() => change(["mount", f.horse === sel ? 0 : sel])}
-      >
-        {f.cleared < 5
-          ? "마구간 · 5전 돌파 시 개방"
-          : (f.horse ? names[f.horse - 1] + " 탑승 · " : "") +
-            (f.horse === sel ? "하마" : "적토마 배정 · 체력 +8%")}
-      </button>
-      <button onClick={drill}>연병장 · 이번 전투 자동 모의전</button>
-      <p role="status">{result || "지원 소모 및 전적 반영 없음"}</p>
-      <strong>주막　삼고초려 {f.historyQuest}/3</strong>
-      <p>
-        {
-          [
-            "융중에서 와룡의 소문을 들었다. 초당으로 찾아가자.",
-            "눈 내리는 초당에서 공명의 동생을 만났다. 편지를 남기자.",
-            "세 번째 방문에 공명이 천하삼분의 계책을 펼친다.",
-            "제갈량이 출사했다. 방통과 함께 와룡봉추를 완성해 보자.",
-          ][f.historyQuest]
-        }
-      </p>
-      {need && (
+    <div className="campDesk">
+      {j === 0 && (
+        <>
+          <div
+            className="campView"
+            style={
+              rank
+                ? {
+                    backgroundImage: "url(/atlas2.webp)",
+                    backgroundSize: "400% auto",
+                    backgroundPosition: ((rank - 1) * 100) / 3 + "% 5%",
+                  }
+                : {}
+            }
+          >
+            <b>
+              {stages[rank]} · {f.cleared}전 돌파
+            </b>
+          </div>
+          <div className="levelTrack">
+            {stages.map((v, k) => (
+              <span key={k} data-on={rank >= k}>
+                {v}
+                <small>{levels[k]}전</small>
+              </span>
+            ))}
+          </div>
+          <p>
+            {f.officer
+              ? names[f.officer - 1] + " · " + appointments[role(f.officer - 1)]
+              : "장수를 임명하면 일반 전투마다 전군에 적용됩니다."}
+          </p>
+        </>
+      )}
+      {[0, 1, 2, 7].includes(j) && (
+        <div className="heroRail">
+          {f.owned.map(
+            (v, k) =>
+              v > 0 && (
+                <button
+                  key={k}
+                  aria-pressed={k === id}
+                  onClick={() => pick(k + 1)}
+                >
+                  <Portrait id={k} asc={f.asc[k]} />
+                  {names[k]}
+                  <small>{f.towers.includes(k + 1) ? "출전" : "대기"}</small>
+                </button>
+              ),
+          )}
+        </div>
+      )}
+      {j === 0 && (
         <button
-          disabled={f.cleared < need}
-          onClick={() => change(["visitor", f.historyQuest])}
+          onClick={() => change(["appoint", f.officer === sel ? 0 : sel])}
         >
-          {need}전 돌파 ·{" "}
-          {["군량 80", "모집권 1장", "신화 제갈량 영입"][f.historyQuest]}
+          {names[id]}{" "}
+          {f.officer === sel ? "해임" : "임명 · " + appointments[role(id)]}
         </button>
       )}
-    </details>
+      {j === 1 && (
+        <>
+          <p>
+            무훈 {f.merits[id]} ·{" "}
+            {(
+              {
+                3: "청룡언월도",
+                2: "장팔사모",
+                43: "방천화극",
+                24: "쌍고검",
+                60: "호두금창",
+                27: "백우선",
+              } as Record<number, string>
+            )[id] || "무기"}{" "}
+            +{f.gear[id]} · 군량 {f.coins}
+          </p>
+          <button
+            disabled={stats(sel, f).lv >= 15 || stats(sel, f).cost > f.coins}
+            onClick={() => change(["levelHero", id])}
+          >
+            {stats(sel, f).lv >= 15
+              ? "군영 · 최고 레벨"
+              : "군영 훈련 · Lv." +
+                (stats(sel, f).lv + 1) +
+                " · 군량 " +
+                stats(sel, f).cost}
+          </button>
+          <button
+            disabled={f.gear[id] >= 5 || (!f.weaponOrders && f.coins < cost)}
+            onClick={() => change([f.weaponOrders ? "equipOrder" : "gear", id])}
+          >
+            {f.gear[id] >= 5
+              ? "무기 최고 단계"
+              : "대장간 · 공격 " +
+                a.attack +
+                " → " +
+                attributes(upgrade, id).attack +
+                (f.weaponOrders ? " · 강화권 1장" : " · 군량 " + cost)}
+          </button>
+        </>
+      )}
+      {j === 2 && (
+        <>
+          <div className="steedGrid">
+            {steeds.map((name, k) => (
+              <button
+                key={name}
+                disabled={f.cleared < [5, 10, 20][k]}
+                aria-pressed={f.steed === k}
+                onClick={() => change(["steed", k])}
+              >
+                <Art tile={[2, 31, 30][k]} />
+                {name}
+                <small>
+                  {f.cleared < [5, 10, 20][k]
+                    ? [5, 10, 20][k] + "전 개방"
+                    : ["체력 +8%", "공격 +8%", "기력 +25"][k]}
+                </small>
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={f.cleared < 5}
+            onClick={() => change(["mount", f.horse === sel ? 0 : sel])}
+          >
+            {f.cleared < 5
+              ? "마구간 · 5전 돌파 시 개방"
+              : (f.horse ? names[f.horse - 1] + " 탑승 · " : "") +
+                (f.horse === sel
+                  ? "하마"
+                  : steeds[f.steed] + " → " + names[id] + " 배정")}
+          </button>
+        </>
+      )}
+      {j === 4 && (
+        <>
+          <Practice key={session} f={f} />
+          <button onClick={() => restart(session + 1)}>
+            다시 연습 · 지원 소모 및 전적 반영 없음
+          </button>
+        </>
+      )}
+      {j === 5 && (
+        <Plans
+          f={f}
+          change={change}
+          archers={begin(f, true).foes.some((e) => e.k === 2)}
+        />
+      )}
+      {j === 6 && (
+        <>
+          <h3>
+            군량 {f.coins} · 비축 +{idleFood(f, now)}
+          </h3>
+          <p>
+            {f.patrolAt
+              ? "소탕 중에는 비축이 중단됩니다."
+              : "첫 출전 후 30초마다 군량 +1 · " +
+                (f.paid.includes("lord") ? 16 : 8) +
+                "시간까지 비축"}
+          </p>
+          <button disabled={!idleFood(f, now)} onClick={() => change(["idle"])}>
+            군량 수령
+          </button>
+        </>
+      )}
+      {j === 7 && (
+        <>
+          <p>대기 장수 1명 · 30분 정찰 · 무훈 +2 · 군량 +60</p>
+          {f.sortieHero ? (
+            <button
+              disabled={remain > 0}
+              onClick={() => change(["receiveScout"])}
+            >
+              {names[f.sortieHero - 1]} ·{" "}
+              {remain > 0 ? remain + "분 후 복귀" : "원정 보상 수령"}
+            </button>
+          ) : (
+            <button
+              disabled={f.towers.includes(sel)}
+              onClick={() => change(["sendScout", id])}
+            >
+              {names[id]} ·{" "}
+              {f.towers.includes(sel)
+                ? "출전 중 · 대기 장수를 선택하세요"
+                : "정찰 파견"}
+            </button>
+          )}
+        </>
+      )}
+      {j === 3 && (
+        <>
+          <Portrait id={27} asc={f.asc[27]} />
+          <strong>주막　삼고초려 {f.historyQuest}/3</strong>
+          <p>
+            {
+              [
+                "융중에서 와룡의 소문을 들었다. 초당으로 찾아가자.",
+                "눈 내리는 초당에서 공명의 동생을 만났다. 편지를 남기자.",
+                "세 번째 방문에 공명이 천하삼분의 계책을 펼친다.",
+                "제갈량이 출사했다. 방통과 함께 와룡봉추를 완성해 보자.",
+              ][f.historyQuest]
+            }
+          </p>
+          {need && (
+            <button
+              disabled={f.cleared < need}
+              onClick={() => change(["visitor", f.historyQuest])}
+            >
+              {need}전 돌파 ·{" "}
+              {["군량 80", "모집권 1장", "신화 제갈량 영입"][f.historyQuest]}
+            </button>
+          )}
+          <h3>인연 열전</h3>
+          <p>
+            등장 장수 전원 보유 시 무훈 +3 · 강화권 1장 · 해당 장수 궁극기 +10%
+            (중첩 없음)
+          </p>
+          {legends.map((l, i) => (
+            <button
+              key={i}
+              disabled={!unlocked(f, i)}
+              onClick={() => change(["chronicleGift", i])}
+            >
+              <span className="legendFaces">
+                {l.ids.map((k) => (
+                  <span key={k} style={{ opacity: f.owned[k] ? 1 : 0.45 }}>
+                    <Portrait id={k} asc={f.asc[k]} />
+                    {names[k]}
+                  </span>
+                ))}
+              </span>
+              {l.name} ·{" "}
+              {f.relicMask & (1 << i)
+                ? "완료"
+                : unlocked(f, i)
+                  ? "보상 수령"
+                  : l.need + "전 돌파"}
+            </button>
+          ))}
+        </>
+      )}
+    </div>
   );
 }

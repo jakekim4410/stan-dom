@@ -43,7 +43,11 @@ function mount(
       low || document.documentElement.classList.contains("lowMotion"),
       Math.max(
         0,
-        Math.min(0.98, (time - changed) / (g.banner > 12 ? 100 : 65)),
+        Math.min(
+          0.98,
+          (time - changed) /
+            (g.banner > 12 || (g.banner < 12 && g.banner >= 6) ? 100 : 50),
+        ),
       ),
       current.current.selected,
     );

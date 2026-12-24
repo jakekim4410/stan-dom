@@ -119,7 +119,7 @@ export default function Game() {
   const others = useWorld(
     pos,
     s.color,
-    defending ? "방어전" : outpost ? "전초기지" : names[panel] || "마을",
+    defending ? "방어전" : outpost ? "군영" : names[panel] || "마을",
   );
   const q = chapters[s.chapter],
     task = order(s),
@@ -711,7 +711,7 @@ export default function Game() {
   }
   return (
     <main>
-      <div
+      {!defending && !outpost && <div
         hidden={defending || outpost}
         aria-hidden={defending || outpost}
         inert={outpost || defending || panel >= 0}
@@ -863,23 +863,20 @@ export default function Game() {
         <div className="return">
           <button className="hud" onClick={() => station(true)}>
             <Swords size={17} />
-            전초기지
+            군영
           </button>
           <button className="hud" onClick={() => open(15)}>
             <Cloud size={17} />
             {status}
           </button>
         </div>
-      </div>
+      </div>}
       {outpost && (
         <Outpost
           f={s.fort}
           change={change}
           exit={leaveStation}
-          town={() => {
-            station(false);
-            requestAnimationFrame(() => center(pos[0], pos[1]));
-          }}
+          now={now}
         />
       )}
       {defending && (

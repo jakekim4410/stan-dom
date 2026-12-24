@@ -180,7 +180,8 @@ function fighter(
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
   // Only units struck by this cast react. Bosses keep their footing.
   if (!low && strike) {
-    const p = (12 - g.banner + (g.freeze ? 0 : sub)) / 12;
+    const beat = strike.at ?? 12;
+    const p = Math.min(1, (beat - g.banner + (g.freeze ? 0 : sub)) / beat);
     const arc = 4 * p * (1 - p);
     const high = [10, 12, 14, 18, 29, 41, 43, 53].includes(g.casterId);
     const lift = boss ? 6 : high ? 104 : g.casterId === 3 ? 75 : 31;
@@ -233,7 +234,9 @@ function fighter(
     );
   } else {
     const phase = 21 - u.skill;
-    const choreo = u.skill ? motion(u.id, phase) : null;
+    const choreo = u.skill
+      ? motion(u.id, Math.min(21, phase + (low || g.freeze ? 0 : sub)))
+      : null;
     const lift = choreo?.y ?? 0;
     const step =
       choreo?.x ??
@@ -308,6 +311,11 @@ function fighter(
         const index = Math.floor(t / 2.6 + u.i) % 4;
         const row = originalSide(u.id);
         c.save();
+        if (g.mount === u.id + 1 && g.mountStyle)
+          c.filter =
+            g.mountStyle === 1
+              ? "grayscale(1) brightness(1.6)"
+              : "hue-rotate(245deg) saturate(1.5)";
         c.translate(-5, 0);
         c.drawImage(
           steed,
@@ -514,6 +522,57 @@ export function paint(
   }
   for (const u of [...g.heroes, ...g.foes].sort((a, b) => a.y - b.y))
     fighter(c, u, t, g, preview, low, sub);
+  if (g.planTick && g.tick - g.planTick < 15 && !preview) {
+    const p = (g.tick - g.planTick) / 15;
+    for (const mark of g.planMarks) {
+      c.save();
+      c.translate(mark.x, ground(mark.y));
+      c.globalAlpha = low ? 0.42 : Math.min(0.85, (1 - p) * 1.6);
+      if (g.plan === 2) {
+        const horse = asset("/steeds.webp");
+        if (ready(horse)) {
+          c.translate(34 - (low ? 0 : p * 155), 0);
+          c.scale(-1, 1);
+          c.drawImage(
+            horse,
+            (Math.floor(t / 2) % 4) * 362,
+            0,
+            362,
+            362,
+            -76,
+            -119,
+            144,
+            144,
+          );
+        }
+      } else if (g.plan === 3) {
+        c.strokeStyle = "#a6ebff";
+        c.fillStyle = "#3482c859";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(13, -87);
+        c.lineTo(45, -94);
+        c.lineTo(76, -87);
+        c.quadraticCurveTo(78, -44, 45, -27);
+        c.quadraticCurveTo(13, -44, 13, -87);
+        c.fill();
+        c.stroke();
+      } else {
+        const spark = impact();
+        if (ready(spark)) {
+          c.globalCompositeOperation = "lighter";
+          c.shadowColor = g.plan === 1 ? "#ff5000" : "#fff7a2";
+          c.shadowBlur = 16;
+          for (let k = 0; k < 5; k++) {
+            const x = (k - 2) * 12,
+              y = -24 - (low ? 18 : p * 65) * (1 + (k % 2) * 0.45);
+            disc(c, g.plan === 1 ? "#ff7026" : "#ffe787", x, y, 8, 18);
+          }
+        }
+      }
+      c.restore();
+    }
+  }
   const target = g.foes[g.focus];
   if (target?.hp && g.order === 10) {
     c.save();
@@ -658,6 +717,32 @@ export function paint(
     c.restore();
   }
   finisher(c, g, low, sub);
+  if (!low && g.banner && g.banner <= 12) {
+    for (const p of g.contacts) {
+      const age = (p.at ?? 12) - g.banner + (g.freeze ? 0 : sub);
+      if (age < 0 || age > 3.5) continue;
+      const x = p.x,
+        y = contact(p.y, 48);
+      c.save();
+      c.translate(x, y);
+      c.globalCompositeOperation = "lighter";
+      const fade = 1 - age / 3.5,
+        r = (p.i === g.contacts[0].i ? 96 : 46) * (1 + age * 0.32);
+      const light = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      light.addColorStop(0, "#fff8dc");
+      light.addColorStop(0.25, styles[g.casterId].color);
+      light.addColorStop(1, "#ff993300");
+      c.globalAlpha = fade * 0.7;
+      c.fillStyle = light;
+      c.fillRect(-r, -r, r * 2, r * 2);
+      c.strokeStyle = "#ffe7b1";
+      c.lineWidth = 3 * fade;
+      c.beginPath();
+      c.ellipse(0, 35, r, 0.29 * r, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+  }
   for (const e of g.effects)
     if (e.kind === 0) {
       c.save();

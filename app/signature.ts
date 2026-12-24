@@ -147,7 +147,7 @@ export function summon(
   targets: Point[],
   source: Source = sheet,
 ) {
-  const time = low ? 11 : frame;
+  const time = low ? (frame < 10 ? 6 : 11) : frame;
   const hit = time >= 10,
     charge = clamp(time / 10),
     tail = clamp((time - 10) / 12);
@@ -770,6 +770,7 @@ export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
           .filter((e) => e.hp > 0 && e.delay <= 0)
           .sort(
             (b, d) =>
+              Number(d.i === g.aimId) - Number(b.i === g.aimId) ||
               Number(d.i === g.focus || (d.k === 5 && d.wind > 0)) -
                 Number(b.i === g.focus || (b.k === 5 && b.wind > 0)) ||
               Math.hypot(b.x - actor.x, (b.y - actor.y) * 1.35) -
@@ -781,19 +782,23 @@ export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
     ? { x: target.x, y: ground(target.y) - 48 }
     : { x: g.impactX, y: contact(g.impactY, 48) };
   if (g.oath >= 0 && !low) {
-    const partner = g.heroes.find(
+    const partner = g.heroes.filter(
       (h) => h.id !== id && oaths[g.oath].ids.includes(h.id) && h.hp > 0,
     );
-    if (partner) {
+    for (const [i, ally] of partner.entries()) {
       c.save();
-      c.globalAlpha = 0.65;
+      c.globalAlpha = 0.55 / Math.sqrt(partner.length);
+      c.translate(to.x, to.y);
+      c.rotate((i % 2 ? 1 : -1) * (0.16 + Math.floor(i / 2) * 0.16));
+      c.scale(0.77, 0.77);
+      c.translate(-to.x, -to.y);
       summon(
         c,
-        partner.id,
-        g.attrs[partner.i].asc,
-        Math.max(0, phase - 1),
-        true,
-        { x: partner.x, y: ground(partner.y) - 50 },
+        ally.id,
+        g.attrs[ally.i].asc,
+        Math.max(0, phase + (g.freeze ? 0 : sub)),
+        false,
+        { x: ally.x, y: ground(ally.y) - 50 },
         to,
         [],
       );

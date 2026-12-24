@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { PactList } from "./council";
 import { oaths } from "./oath";
 import { talents } from "./talent";
@@ -53,6 +54,24 @@ export function CutIn({ g }: { g: Match }) {
       className="limitArt"
       style={{ "--tint": s.color } as React.CSSProperties}
     >
+      <Art
+        tile={
+          id >= 60
+            ? id - 40
+            : ((
+                {
+                  3: 13,
+                  43: 14,
+                  27: 15,
+                  11: 8,
+                  38: 22,
+                  25: 20,
+                  2: 24,
+                  49: 21,
+                } as Record<number, number>
+              )[id] ?? [4, 10, 8, 12, 15, 21, 7][g.caster])
+        }
+      />
       <Portrait id={id} asc={rank} />
       <div>
         <small>
@@ -259,6 +278,7 @@ export function Skills({ f, change }: Props) {
                 disabled={f.cleared < 1 + i * 3}
                 onClick={() => change(["art", 2 * i + j])}
               >
+                <Art tile={[28, 14, 10, 6, 8, 26, 6, 1, 25, 7][2 * i + j]} />{" "}
                 {x}
               </button>
             ))}
@@ -314,7 +334,7 @@ export function Chronicle({ f, change }: Props) {
                 key={title}
                 onClick={() => change(["decision", k, String(j)])}
               >
-                {title}
+                <Art tile={[6, 7, 4][j]} /> {title}
               </button>
             ))
           )}

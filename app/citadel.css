@@ -1,0 +1,451 @@
+.warArt {
+  display: block;
+  flex: none;
+  width: 48px;
+  aspect-ratio: 1;
+  background-size: 400% 400%;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 1px #ffdf9877,
+    inset 0 -5px 14px #0f070898;
+  overflow: hidden;
+}
+.council .commandGrid button:has(.warArt) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px;
+  background: linear-gradient(110deg, #3f2b22, #18171d);
+  font-size: 14px;
+}
+.commandGrid button:has(.warArt) svg {
+  display: none;
+}
+.facilityGrid,
+.planRow,
+.steedGrid,
+.levelTrack {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.facilityGrid {
+  margin-top: 10px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.facilityGrid button,
+.planRow button,
+.campDesk button,
+.campShade header button {
+  color: #ffedc7;
+  position: relative;
+  min-width: 0;
+  border: 1px solid #916b426e;
+  background: linear-gradient(145deg, #3c2c21, #17151b);
+  padding: 5px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 800;
+}
+.facilityGrid .warArt,
+.planRow .warArt,
+.steedGrid .warArt {
+  width: 100%;
+  margin: 0 auto 4px;
+}
+.facilityGrid b,
+.planRow b,
+.campDesk small,
+.facilityGrid small,
+.planBook small,
+.levelTrack small {
+  display: block;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.facilityGrid b {
+  font-size: 14px;
+}
+.facilityGrid small,
+.planBook small,
+.levelTrack small,
+.campDesk small {
+  font-size: 11px;
+  color: #d9c5a7;
+}
+.planBook {
+  width: 100%;
+  padding: 6px 0;
+  color: #ffe8a3;
+}
+.planRow,
+.levelTrack {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.planRow button {
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1;
+}
+.planBook small {
+  margin-top: 5px;
+  text-align: center;
+  font-size: 12px;
+}
+.planRow em {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: #ffd365;
+  text-shadow: 0 1px 3px black;
+}
+.planRow button[aria-pressed="true"],
+.campDesk button[aria-pressed="true"],
+.facilityGrid button:hover,
+.planRow button:hover,
+.campDesk button:not(:disabled):hover {
+  background: #60301e;
+  border-color: #ffd56d;
+  box-shadow:
+    inset 0 0 0 1px #ffdb7e,
+    0 0 10px #f8ad3440;
+  color: #ffdc79;
+}
+.planRow button[aria-pressed="true"]:before {
+  content: "✓";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  color: #232018;
+  background: #ffdb7e;
+  border-radius: 50%;
+  padding: 3px;
+}
+.campShade {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  background: #050910bc;
+  padding: 12px;
+  backdrop-filter: blur(5px);
+}
+.campShade section {
+  width: min(560px, 100%);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #be8b4d;
+  background: linear-gradient(#31211b, #13151c 300px);
+  border-radius: 13px;
+  box-shadow: 0 20px 80px #0009;
+  color: #fff1d9;
+}
+.campShade header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 15px;
+  border-bottom: 1px solid #906136;
+  background: #281919;
+  z-index: 3;
+}
+.campShade h2,
+.campDesk h3,
+.campDesk p {
+  margin: 0;
+}
+.campShade header button {
+  margin-left: auto;
+  padding: 0 15px;
+}
+.campDesk {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.campDesk button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.campDesk > .portrait {
+  width: 95px;
+  margin: auto;
+}
+.heroRail,
+.legendFaces {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  max-width: 100%;
+  padding: 3px;
+}
+.heroRail button,
+.legendFaces > span {
+  flex: none;
+  width: 72px;
+  font-size: 13px;
+}
+.campDesk .portrait {
+  display: block;
+  aspect-ratio: 1;
+}
+.heroRail .portrait,
+.legendFaces .portrait {
+  width: 100%;
+  height: auto;
+}
+.legendFaces {
+  justify-content: center;
+}
+.legendFaces > span {
+  width: 17%;
+  font-size: 11px;
+}
+.campDesk .theatre {
+  width: 100%;
+  aspect-ratio: 2;
+  position: relative;
+  background: url(/yellow.png) center/cover;
+}
+.campDesk .theatre canvas {
+  width: 100%;
+  height: 100%;
+}
+.steedGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.campView {
+  height: 155px;
+  background: url(/outpost.png) center/cover;
+  display: flex;
+  align-items: end;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.campView b {
+  background: linear-gradient(transparent, #090715);
+  padding: 30px 12px 10px;
+  width: 100%;
+  font-size: 20px;
+}
+.levelTrack span {
+  border-top: 3px solid #524842;
+  padding-top: 5px;
+  text-align: center;
+  font-size: 12px;
+}
+.levelTrack [data-on="true"] {
+  border-color: #ffca65;
+  color: #ffca65;
+}
+.tacticCards button .warArt {
+  width: min(100%, 130px);
+  margin: auto;
+}
+.tacticCards button:has(.warArt) span {
+  display: none;
+}
+.planCast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: absolute;
+  top: 14%;
+  left: 2%;
+  pointer-events: none;
+  padding: 4px 10px 4px 4px;
+  background: #16121be0;
+  border: 1px solid #b28a50;
+  color: #ffda85;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.planCast .warArt,
+.supplyLink .warArt {
+  width: 32px;
+}
+@media (max-width: 1100px) {
+  .facilityGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .facilityGrid .warArt {
+    max-width: 80px;
+  }
+}
+@media (max-width: 600px) {
+  .facilityGrid {
+    gap: 4px;
+  }
+  .facilityGrid button {
+    padding: 3px;
+  }
+  .facilityGrid b {
+    font-size: 12px;
+  }
+  .facilityGrid small {
+    font-size: 10px;
+  }
+  .planRow .warArt {
+    max-width: 52px;
+  }
+  .campDesk {
+    padding: 10px;
+  }
+  .council .commandGrid button:has(.warArt) {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .commandGrid .warArt {
+    width: 37px;
+  }
+  .tacticCards button .warArt {
+    width: 58px;
+  }
+  .postTop small {
+    max-width: 90px;
+    font-size: 10px;
+  }
+  .postMap button.postMarker {
+    font-size: 11px;
+    padding: 4px;
+    min-height: 30px;
+  }
+}
+
+.limitArt .warArt {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40%;
+  z-index: -1;
+  align-self: center;
+  mask-image: linear-gradient(90deg, transparent, #0009 60%, black);
+}
+.limitArt {
+  isolation: isolate;
+}
+.commands .warArt,
+.spoils .warArt,
+.row .warArt {
+  width: 32px;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+@media (max-width: 600px) {
+  .commands .warArt {
+    width: 20px;
+  }
+}
+
+.outpost :is(.facilityGrid, .steedGrid, .heroRail, .planRow) button,
+.outpost .campDesk > button {
+  display: block;
+}
+.outpost .campDesk > button {
+  padding: 10px;
+}
+.outpost .campDesk > button:disabled {
+  cursor: default;
+}
+
+.campaign .orders .planBook {
+  order: -2;
+  width: 100%;
+  min-width: 0;
+}
+.campaign .orders .planRow button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  padding: 3px;
+  border-radius: 7px;
+}
+.campaign .orders .planRow button b {
+  font-size: 12px;
+  color: inherit;
+  white-space: nowrap;
+}
+.campaign .orders .planRow button .warArt {
+  display: block;
+  margin: 0;
+  width: 100%;
+  max-width: 60px;
+}
+.campaign .orders .planRow button[aria-pressed="true"] {
+  border-color: #ffc759;
+  background: #62361e;
+  color: #ffd176;
+}
+.campaign .orders .planRow button em {
+  font-size: 11px;
+  background: transparent;
+  color: #ffd475;
+}
+.campaign .orders .planBook small {
+  line-height: 1.45;
+  white-space: normal;
+  font-size: 11px;
+}
+.campaign .school .duo button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  word-break: keep-all;
+  white-space: normal;
+  height: auto;
+  padding: 5px;
+}
+.campaign .school .duo .warArt {
+  width: clamp(30px, 9vw, 54px);
+}
+.campaign .shopItemTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.recruitBanner > .warArt {
+  float: right;
+  width: 74px;
+  margin: 0 0 5px 6px;
+}
+.postTop .warArt {
+  width: 40px;
+}
+.postMap[data-rank="1"] {
+  box-shadow: inset 0 0 50px #542612;
+}
+.postMap[data-rank="2"] {
+  border: 3px double #bcb5ae;
+}
+.postMap[data-rank="3"] {
+  border: 4px double #ffbd61;
+}
+.postMap[data-rank="4"] {
+  border: 5px double #ffda81;
+  box-shadow:
+    inset 0 0 44px #ffa51b44,
+    0 0 16px #ffa51b55;
+}
+@media (max-width: 480px) {
+  .postTop .warArt {
+    width: 27px;
+  }
+  .postTop b {
+    gap: 4px;
+    font-size: 14px;
+  }
+}

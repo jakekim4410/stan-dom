@@ -18,6 +18,15 @@ function signature(f: Fort) {
     epic,
   } = f;
   return JSON.stringify({
+    ...(f.campRules
+      ? {
+          campRules: true,
+          plan: f.plan,
+          officer: f.officer,
+          steed: f.steed,
+          relicMask: f.relicMask,
+        }
+      : {}),
     ...(f.dynasty ? { dynasty: true, horse: f.horse } : {}),
     ...(f.support ? { support: f.support } : {}),
     stage,

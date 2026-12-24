@@ -134,3 +134,57 @@ let position = { x: 49, y: 52 };
 for (let i = 0; i < 40; i++) position = steer(position, -1, 0);
 assert(position.x > 12 && position.x < 26);
 console.log("PASS outpost paths and camp boundaries");
+
+const camp = modernize(upgrade(defense(1000003), true));
+const doCamp = (name, i, t = now) => perkAction(camp, name, i, "", t);
+assert(perkAction(camp, "firstOfficer", id, String(slot), now));
+assert(doCamp("appoint", id + 1));
+assert(!doCamp("plan", 6));
+for (let j = 1; j <= 5; j++) {
+  assert(doCamp("plan", j));
+  const test = begin(camp, true);
+  assert.equal(begin(camp, false).plan, 0);
+  for (const b of test.foes) {
+    b.hp = b.max = 100000;
+    b.delay = 0;
+  }
+  test.heroes[slot].hp = 100000;
+  for (let t = 0; t < 165; t++) advance(camp, test, -1);
+  assert(test.planTick > 0);
+  if (j === 2) assert.equal(test.planTick, 160);
+}
+const restored = restoreFort(camp, now);
+assert(
+  restored.campRules && restored.plan === 5 && restored.officer === id + 1,
+);
+assert(!doCamp("sendScout", id));
+camp.owned[3] = 1;
+assert(doCamp("sendScout", 3));
+assert(!doCamp("receiveScout", 0, now + 1799999));
+assert(doCamp("receiveScout", 0, now + 1800000));
+assert(!doCamp("receiveScout", 0, now + 1800000));
+camp.cleared = 20;
+assert(doCamp("chronicleGift", 0));
+assert(!doCamp("chronicleGift", 0));
+for (const hero of [3, 43, 25, 27, 60]) {
+  const f = modernize(upgrade(defense(878)));
+  f.owned[hero] = 1;
+  f.towers = [hero + 1, 0, 0, 0, 0, 0];
+  const g = begin(f, true);
+  for (const b of g.foes) {
+    b.hp = b.max = 100000;
+    b.delay = 0;
+  }
+  g.heroes[0].energy = 100;
+  advance(f, g, 0);
+  const aim = g.aimId;
+  while (g.banner > 12) advance(f, g, -1);
+  assert.equal(g.contacts[0].i, aim);
+  assert(g.waves.length > 0, "missing wave " + hero);
+  const firstDamage = g.impact;
+  for (let i = 0; i < 6; i++) advance(f, g, -1);
+  assert(g.impact > firstDamage && g.contacts.length > 1 && !g.waves.length);
+}
+console.log(
+  "PASS citadel tactics, appointments, save restoration, expedition, relics and successive impacts",
+);

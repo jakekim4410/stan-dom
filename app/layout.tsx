@@ -28,3 +28,4 @@ import "./court.css";
 import "./dispatch.css";
 import "./outpost.css";
 import "./council.css";
+import "./citadel.css";

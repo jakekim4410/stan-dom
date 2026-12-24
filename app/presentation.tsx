@@ -1,3 +1,4 @@
+import { Art } from "./strategy";
 import { listKorean, warmVoices } from "./localSpeech";
 import { useState, useEffect, useEffectEvent } from "react";
 import { useText, Language, useLocale } from "./lang";
@@ -558,7 +559,7 @@ export function Recruit({
     <>
       <Wish f={f} change={change} />
       <div className="recruitBanner">
-        <small>인재를 찾아 천하로</small>
+        <Art tile={27}/><small>인재를 찾아 천하로</small>
         <h2>군웅 모집</h2>
         <p>전설 이상 확정까지 {10 - f.pity}회</p>
         <progress max={10} value={f.pity} />
