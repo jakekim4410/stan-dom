@@ -83,6 +83,17 @@ export async function POST(req: Request) {
       registered: board.players.length,
       records: board.records.length,
       sampled: 0,
+      orders: 0,
+      ults: 0,
+      returned: 0,
+      spent: 0,
+      started: 0,
+      opening: {} as Record<string, number>,
+      pull: {} as Record<string, number>,
+      plays: Array<number>(160).fill(0),
+      wins: Array<number>(160).fill(0),
+      used: Array<number>(60).fill(0),
+      victories: Array<number>(60).fill(0),
       stages: {} as Record<string, number>,
       draws: 0,
       owned: {} as Record<string, number>,
@@ -106,6 +117,22 @@ export async function POST(req: Request) {
           if (Date.parse(latest.created_at ?? "") > Date.now() - 86400000)
             stats.recent++;
           stats.draws += f.draws;
+          stats.spent += f.spent || 0;
+          const data = f.reportCard;
+          if (data) {
+            if (data.starter >= 0)
+              stats.opening[data.starter] =
+                (stats.opening[data.starter] || 0) + 1;
+            if (data.firstPull >= 0)
+              stats.pull[data.firstPull] =
+                (stats.pull[data.firstPull] || 0) + 1;
+            stats.started += Number(!!data.firstDay);
+            stats.returned += Number(data.returned);
+            stats.orders += data.orders;
+            stats.ults += data.ults;
+            for (const key of ["plays", "wins", "used", "victories"] as const)
+              data[key].forEach((count, i) => (stats[key][i] += count));
+          }
           const stage = String(f.cleared + 1);
           stats.stages[stage] = (stats.stages[stage] || 0) + 1;
           for (const v of f.towers) if (v) stats.heroes[v - 1]++;

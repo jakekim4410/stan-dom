@@ -32,7 +32,11 @@ export function act(d: Save, cmd: Command, now: number, bonus = false) {
   if (typeof path !== "string") return "";
   const previous = d.fort.cleared;
   if (perkAction(d.fort, name, i, path, now)) {
-    if (name === "march" && i > previous && d.fort.stage === i + 1) {
+    if (
+      (name === "march" || name === "campaign") &&
+      i > previous &&
+      d.fort.stage === i + 1
+    ) {
       d.gold += 20;
       d.xp += 30;
       give(d, 0, 2);
@@ -46,6 +50,7 @@ export function act(d: Save, cmd: Command, now: number, bonus = false) {
     case "clear": {
       if (name === "clear" && d.fort.army) return "";
       const n = defend(d.fort, name, i, path);
+
       if (n > 0 && name === "clear") {
         d.gold += 20;
         d.xp += 30;

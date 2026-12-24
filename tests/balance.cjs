@@ -29,7 +29,7 @@ assert(Number.isInteger(N) && N > 0);
 // Independent snapshots with guaranteed recruitment and base rations, no extra loot or store benefits.
 // Each formation plays each checkpoint with automatic skills, then guard, then additional manual finishers.
 function battle(f, mode) {
-  const g = begin(f);
+  const g = begin(f, true);
   let next = 45;
   while (!g.end) {
     let key = automatic(g);
@@ -50,9 +50,14 @@ function battle(f, mode) {
 }
 for (let s = 1; s <= N; s++) {
   const f = defense((s * 1000003) % 2147483647);
-  enlist(f);
+  const { firstOfficers } = require("../app/heroes.ts");
+  const { modernize, perkAction } = require("../app/progress.ts");
+  enlist(f, true);
+  modernize(f);
+  const { id, slot } = firstOfficers[(s - 1) % 3];
+  assert(perkAction(f, "firstOfficer", id, String(slot), 1));
   for (let i = 1; i <= W; i++) {
-    const g = begin(f);
+    const g = begin(f, true);
     if (
       [
         1, 4, 5, 8, 10, 15, 18, 20, 25, 30, 39, 40, 50, 60, 80, 100, 120, 140,

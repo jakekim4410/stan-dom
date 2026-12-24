@@ -61,6 +61,24 @@ export function defense(seed = 12345) {
     cleared: 0,
     army: false,
     choosingFirst: false,
+    chapterPrizes: [] as number[],
+    collectionPrizes: [] as number[],
+    campaignSeason: -1,
+    seasonTaken: [] as number[],
+    seasonMarks: 0,
+    reportCard: {
+      plays: Array<number>(160).fill(0),
+      wins: Array<number>(160).fill(0),
+      used: Array<number>(60).fill(0),
+      victories: Array<number>(60).fill(0),
+      orders: 0,
+      ults: 0,
+      firstDay: 0,
+      returned: false,
+      starter: -1,
+      firstPull: -1,
+    },
+
     expedition: false,
     reform: false,
     campAt: 0,
@@ -246,6 +264,7 @@ export function construct(f: Fort, i: number, action: string) {
     a = stats(v, f);
   const cost = Math.max(25, 40 - f.tree[1] * 2);
   if (action === "draw" && (f.coins >= cost || f.free > 0)) {
+    if (f.reportCard?.firstPull < 0) f.reportCard.firstPull = f.cleared;
     const rand = (n: number) => {
       f.seed = (f.seed * 16807) % 2147483647;
       return f.seed % n;

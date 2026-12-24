@@ -1,3 +1,10 @@
+import {
+  collections,
+  chapterStars,
+  seasonNo,
+  thresholds,
+  seasonGoals,
+} from "./campaign";
 import { evolve, gearCost } from "./growth";
 import { attendance, feats, depth } from "./rewards";
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
@@ -46,7 +53,41 @@ export function perkAction(
     f.history.push([name, i, path, now].join(":"));
     return true;
   }
-  if (name === "firstOfficer") {
+  if (name === "collectionChest") {
+    if (
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i >= collections.length ||
+      f.collectionPrizes.includes(i) ||
+      f.seen.filter(Boolean).length < collections[i]
+    )
+      return false;
+    f.collectionPrizes.push(i);
+    f.free += i + 1;
+  } else if (name === "chest") {
+    if (
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i >= 48 ||
+      f.chapterPrizes.includes(i) ||
+      chapterStars(f, Math.floor(i / 3)) < thresholds[i % 3]
+    )
+      return false;
+    f.chapterPrizes.push(i);
+    f.free += 1 + (i % 3);
+  } else if (name === "seasonChest") {
+    if (
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i > 2 ||
+      f.campaignSeason !== seasonNo(now) ||
+      f.seasonTaken.includes(i) ||
+      f.seasonMarks < seasonGoals[i]
+    )
+      return false;
+    f.seasonTaken.push(i);
+    f.free += i + 1;
+  } else if (name === "firstOfficer") {
     if (
       !f.choosingFirst ||
       f.draws ||
@@ -65,6 +106,7 @@ export function perkAction(
     f.towers[Number(path)] = i + 1;
     f.last = i;
     f.choosingFirst = false;
+    f.reportCard.starter = i;
   } else if (
     name === "trial" &&
     f.cleared >= 3 &&
@@ -100,8 +142,9 @@ export function perkAction(
   } else if (name === "learn" && ready(f, i) && points(f) > 0)
     f.learned.push(i);
   else if (name === "refund" && f.learned.length) f.learned = [];
-  else if (name === "march") {
-    if (!complete(f, i, path)) return false;
+  else if (name === "march" || name === "campaign") {
+    if (!complete(f, i, path, name === "campaign" ? now : undefined))
+      return false;
     if (f.stage === i + 1) {
       if (!f.campAt && !f.patrolAt) f.campAt = now;
       mission(f, now);
@@ -275,6 +318,11 @@ export function restoreFort(input: Fort, now: number) {
     }
     if (name === "advance" && f.expedition && !f.reform) {
       complete(f, +id, arg);
+      continue;
+    }
+    if (name === "campaign" || name === "seasonChest") {
+      if (f.reform && +stamp > 0 && +stamp <= now + 60000)
+        perkAction(f, name, +id, arg, Math.min(now, +stamp));
       continue;
     }
     if (name === "sortie" && f.reform && +stamp > 0 && +stamp <= now + 60000) {

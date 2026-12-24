@@ -20,6 +20,7 @@ export type Run = {
   bolts: string;
 };
 export type RecordRow = Run & {
+  clean?: boolean;
   peakHit?: number;
   chain?: number;
   id: string;
@@ -50,6 +51,7 @@ export const awards = [
   "일격필살",
   "연격왕",
   "정복자",
+  "불패의 군단",
 ];
 export function roster(day: number) {
   const ids = [1, 5, 9, 13, 29, 45, 3, 4, 25, 26, 23, 28];
@@ -119,6 +121,7 @@ export function evaluate(
     score,
     peakHit: g.peakHit,
     chain: g.best,
+    clean: !g.fallen.length,
     life: g.life,
     time: g.tick,
     cost,
@@ -127,6 +130,7 @@ export function evaluate(
   };
 }
 export function metric(r: RecordRow, i: number) {
+  if (i === 13) return r.mode === 0 && r.clean ? r.wave : 0;
   if (i === 12) return r.mode >= 2 ? r.score : 0;
   if (i === 9) return r.mode === 1 ? r.score : 0;
   if (r.mode !== 0) return 0;

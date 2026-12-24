@@ -50,9 +50,13 @@ function mount(
   canvas.height = 480;
   host.append(canvas);
   const ctx = canvas.getContext("2d")!;
-  let raf = 0;
+  let raf = 0,
+    last = -100;
   function frame(time: number) {
-    render(ctx, time);
+    if (!document.hidden && (!current.current.preview || time - last >= 32)) {
+      render(ctx, time);
+      last = time;
+    }
     raf = requestAnimationFrame(frame);
   }
   frame(0);

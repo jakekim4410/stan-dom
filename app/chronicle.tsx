@@ -1,3 +1,5 @@
+import { talents } from "./talent";
+import { today as gameDay } from "./heroes";
 import { useState, useEffect, useRef } from "react";
 import { type Fort, names, han, camp } from "./siege";
 import { type Command } from "./engine";
@@ -276,7 +278,7 @@ export function Chronicle({ f, change }: Props) {
         전투력 {strength(f).toLocaleString()} · 군량 {f.coins}
       </h3>
       <div className="duo">
-        <button onClick={() => change(["formationBest"])}>
+        <button onClick={() => change(["formationSmart"])}>
           전투력 추천 편성
         </button>
         <button
@@ -339,6 +341,12 @@ export function Chronicle({ f, change }: Props) {
   );
 }
 export function Wish({ f, change }: Props) {
+  const [featured] = useState(() => Math.floor(gameDay(Date.now()) / 7) % 60);
+  const target = f.wish >= 0 ? f.wish : featured;
+  const allies = Array.from({ length: 100 }, (_, i) => pair(i))
+    .filter((p) => p.includes(target))
+    .map((p) => p.find((n) => n !== target)!)
+    .filter((n) => f.owned[n]);
   return (
     <>
       <div className="tabs">
@@ -353,6 +361,16 @@ export function Wish({ f, change }: Props) {
         ))}
       </div>
       <p>진영 지정 시 해당 진영에서만 모집합니다. 등급 확률은 동일합니다.</p>
+      <div className="signature">
+        <b>
+          {f.wish < 0 ? "이번 주 추천" : "희망 장수"} · {names[target]}
+        </b>
+        　{talents[target]}
+        <br />
+        보유 전우 · {allies.map((i) => names[i]).join(" · ") || "없음"}
+        <br />
+        추천은 모집 확률에 영향을 주지 않습니다.
+      </div>
       <div className="pact">
         <select
           aria-label="희망 장수"

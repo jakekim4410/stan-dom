@@ -1,0 +1,382 @@
+.campaign:not(.fighting) .warapp .orders {
+  background: linear-gradient(150deg, #213749 0%, #122332 30%, #091621 95%);
+  border-top: 2px solid #be9854;
+  gap: 10px;
+  justify-content: center;
+}
+.campaign:not(.fighting) .orders h2 {
+  margin: 0;
+  font-size: clamp(21px, 1.6vw, 29px);
+  letter-spacing: -0.045em;
+  color: #fff4de;
+  line-height: 1.22;
+}
+.campaign:not(.fighting) .orders > p {
+  margin: 0;
+  color: #dbe5ea;
+  line-height: 1.5;
+  font-weight: 500;
+  word-break: keep-all;
+}
+.campaign .dispatch {
+  display: grid;
+  gap: 10px;
+  position: relative;
+  border-block: 1px solid #ffd98533;
+  padding: 9px 0;
+}
+.campaign .orders .dispatch button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 26px;
+  font-size: 14px;
+}
+.dispatch button span,
+.starTask {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffd382;
+}
+.routeLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(#968362, #968362) center/95% 1px no-repeat;
+}
+.routeLine span {
+  border: 1px solid #645b4e;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #a6b4c3;
+  background: #12202e;
+}
+.routeLine span[data-now="true"] {
+  background: #ffd580;
+  color: #4b260b;
+  box-shadow:
+    0 0 0 2px #836339,
+    0 0 14px #f79d3470;
+}
+.routeLine span[data-done="true"]:not([data-now="true"]) {
+  border-color: #4dccbf;
+  color: #8cf3da;
+  background: #104044;
+}
+.starTask {
+  font-size: 14px;
+  font-weight: 750;
+}
+.scrollArt {
+  background:
+    linear-gradient(90deg, #091521f5, #1217269e),
+    url(/yellow.png) center 50% / cover;
+  padding: 13px 15px;
+  border-left: 3px solid #d9a859;
+  line-height: 1.6;
+  font-size: 14px;
+  text-align: left;
+  color: #fff2dc;
+  border-radius: 4px 10px 10px 4px;
+  word-break: keep-all;
+}
+.scrollArt b,
+.journal summary,
+.signature b {
+  color: #ffda87;
+}
+.campaign .campTools,
+.upgradeSheet,
+.journal,
+.prizeRow {
+  display: grid;
+  gap: 8px;
+}
+.campaign .campTools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.campaign .orders .campTools button,
+.prizeRow button,
+.upgradeSheet button {
+  min-height: 44px;
+  font-size: 14px;
+  border: 1px solid #ffffff25;
+  background: linear-gradient(#284056, #1a2a39);
+  border-radius: 9px;
+  color: #ffebc7;
+  padding: 8px 4px;
+}
+.campaign .orders .campTools button:first-child {
+  background: linear-gradient(#24524f, #123739);
+  color: #a4ffda;
+}
+.prizeRow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.prizeRow button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.journal details {
+  background: #0b1826;
+  border: 1px solid #a4977044;
+  border-radius: 10px;
+  padding: 10px;
+}
+.journal summary {
+  cursor: pointer;
+  padding: 6px;
+}
+.journal p,
+.upgradeSheet p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 6px 0;
+  color: #d9deeb;
+}
+.campaign .upgradeSheet {
+  text-align: center;
+  align-items: center;
+  justify-items: stretch;
+}
+.upgradeSheet .portrait {
+  width: 96px;
+  height: 96px;
+  justify-self: center;
+}
+.signature {
+  background: #182d3c;
+  padding: 12px;
+  border-radius: 10px;
+  line-height: 1.55;
+  color: #c7e0ed;
+  font-size: 14px;
+}
+.fieldTask {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 95%;
+  width: max-content;
+  font-size: clamp(11px, 1.2vw, 15px);
+  color: #ffe2a4;
+  background: #08111ee0;
+  border: 1px solid #ffda875c;
+  border-radius: 20px;
+  padding: 4px 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.campaign:not(.fighting) .orders .sortie {
+  box-shadow:
+    inset 0 1px #fff5bf,
+    0 4px 16px #e6932426;
+  border-radius: 10px;
+  font-weight: 900;
+  min-height: 54px;
+  background: linear-gradient(#ffe299, #efae4a);
+  color: #381f10;
+}
+.campaign:not(.fighting) .orders .expControls button {
+  min-height: 38px;
+}
+@media (max-width: 980px) {
+  .campaign:not(.fighting) .warapp .orders {
+    gap: 7px;
+  }
+  .campaign .dispatch {
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .campaign:not(.fighting) .orders .dispatch {
+    order: -3;
+  }
+  .campaign .dispatch > button,
+  .campaign .dispatch small {
+    display: none !important;
+  }
+  .campaign:not(.fighting) .orders .scrollArt {
+    order: 2;
+  }
+  .campaign .campTools button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 740px) and (orientation: portrait) {
+  .campaign:not(.fighting) .orders .routeLine {
+    display: none;
+  }
+  .campaign:not(.fighting) .orders .dispatch {
+    order: 0;
+  }
+}
+
+.ceremony .rollTeam {
+  position: absolute;
+  z-index: 15;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  white-space: nowrap;
+  background: #1c3446;
+  color: #ffe4aa;
+  border: 1px solid #ad8754;
+  border-radius: 10px;
+}
+
+.ceremony:has(> .rollTeam) .tap {
+  bottom: max(74px, 11%);
+  white-space: nowrap;
+}
+.ceremony .rollActions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  align-items: stretch;
+}
+.ceremony .rollActions .rollTeam {
+  position: static;
+  transform: none;
+  white-space: normal;
+}
+.ceremony .rollActions button {
+  margin: 0;
+  max-width: 60%;
+  font-size: 13px;
+}
+@media (max-height: 660px) {
+  .ceremony:has(> .rollTeam) .tap {
+    display: none;
+  }
+  .ceremony > .rollTeam {
+    font-size: 12px;
+    bottom: 6px;
+    padding: 8px;
+  }
+  .ceremony:has(> .rollTeam) .writ {
+    max-height: 78dvh;
+    overflow: auto;
+  }
+}
+.campaign .upgradeSheet .duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.campaign .upgradeSheet h2,
+.campaign .upgradeSheet > p {
+  margin: 4px 0;
+}
+.campaign .upgradeSheet .comparePower {
+  color: #84efd3;
+  font-weight: 700;
+}
+.campaign .upgradeSheet .duo button:enabled:first-child {
+  background: linear-gradient(#ffe29e, #ecac4a);
+  color: #3c2209;
+}
+.campaign .upgradeSheet .duo button:disabled,
+.campaign .journal button:disabled {
+  opacity: 0.75;
+}
+.campaign .chapterScene {
+  min-height: 80px;
+}
+.campaign .chapterScene .portrait {
+  width: 52px;
+  height: 58px;
+  float: left;
+  margin-right: 9px;
+  clip-path: polygon(12% 0, 100% 0, 89% 100%, 0 100%);
+  border-radius: 0;
+}
+.campaign .chapterScene.ending {
+  background-image:
+    linear-gradient(90deg, #091521ee, #1818289c), url(/palace.png);
+}
+.campaign .ace {
+  font-size: 13px;
+  color: #ffdc96;
+  text-align: center;
+  margin: 4px auto;
+}
+.campaign .intel {
+  display: none;
+}
+@media (max-width: 980px) and (orientation: portrait) and (min-height: 730px) {
+  .campaign.fighting .orders .intel {
+    display: grid;
+    gap: 6px;
+    text-align: center;
+    background: #0b1826;
+    border: 1px solid #ad875452;
+    color: #d8e2ed;
+    padding: 10px;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .campaign .intel b {
+    color: #ffda8b;
+  }
+}
+.campaign .orders .expControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+}
+@media (max-width: 980px) and (orientation: portrait) {
+  .campaign:not(.fighting) .warapp .portals {
+    position: static;
+    transform: none;
+    box-shadow: none;
+    border-radius: 12px;
+  }
+  .campaign:not(.fighting) .warapp {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  .campaign:not(.fighting) .warapp .orders .sortie {
+    order: -3;
+  }
+  .campaign:not(.fighting) .orders > p {
+    font-size: 13px;
+  }
+}
+
+.campaign aside.saveAsk {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+  align-items: center;
+  background: linear-gradient(145deg, #1a3344, #0c1826);
+}
+.campaign aside.saveAsk b,
+.campaign aside.saveAsk p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.campaign aside.saveAsk p {
+  margin-bottom: 6px;
+  word-break: keep-all;
+}
+.campaign aside.saveAsk button {
+  min-height: 44px;
+  justify-content: center;
+  margin: 0;
+  border-radius: 9px;
+  border: 1px solid #f6db953d;
+}
+.campaign aside.saveAsk button:last-child {
+  background: #233a4b;
+}

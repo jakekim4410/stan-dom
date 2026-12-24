@@ -1,7 +1,10 @@
+import { goal } from "./campaign";
+import { talents } from "./talent";
+import { recommend, strength as linePower } from "./growth";
 import { Awakening, Demo } from "./chronicle";
 import { fx, speak, canHear } from "./mixer";
 import { lines } from "./lines";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { passive, attributes, explain } from "./doctrine";
 import { previewMove } from "./paint";
 import { unit, chapter, chapters, years } from "./march";
@@ -36,14 +39,23 @@ function Exhibition({ id, rank = 0 }: { id: number; rank?: number }) {
   );
 }
 export function Roll({
+  deploy,
   ids,
   f,
   exit,
 }: {
+  deploy: () => void;
   ids: number[];
   f: Fort;
   exit: () => void;
 }) {
+  const slots = useMemo(() => recommend(f), [f]),
+    delta = linePower({ ...f, towers: slots }) - linePower(f);
+  const arrange = slots.join() !== f.towers.join() && (
+    <button className="rollTeam" onClick={deploy}>
+      추천 배치 확인 {delta > 0 ? "· 전투력 +" + delta : "· 전열과 후열 정리"}
+    </button>
+  );
   const highest = ids.reduce((a, b) => (tier(a) >= tier(b) ? a : b));
   useEffect(() => {
     if (tier(highest) < 2) return;
@@ -105,6 +117,8 @@ export function Roll({
             <h1>{names[id]}</h1>
             <strong>
               {han[id]}　·　{styles[id].name}
+              <br />
+              {talents[id]}
             </strong>
             <p>
               {count === 1
@@ -160,11 +174,15 @@ export function Roll({
               );
             })}
           </div>
-          <button className="primary" onClick={exit}>
-            진영으로
-          </button>
+          <div className="rollActions">
+            {arrange}
+            <button className="primary" onClick={exit}>
+              진영으로
+            </button>
+          </div>
         </div>
       )}
+      {ids.length === 1 && arrange}
       {ids.length === 1 && (
         <button className="skip" onClick={exit}>
           연출 건너뛰기 »
@@ -301,7 +319,11 @@ export function HQ({
               close();
             }}
           >
-            {n} · {chapter(n).name}
+            <span>
+              {n} · {chapter(n).name}
+              <br />
+              <small>{goal(n)}</small>
+            </span>
             <b>
               {f.stars[n - 1]
                 ? "★".repeat(f.stars[n - 1])
@@ -354,6 +376,8 @@ export function HQ({
               }
               <br />
               승급 {rankOf(owned)}/5 · {passive(detail)}
+              <br />
+              {talents[detail]}
               <br />
               {explain(detail)}
               <br />

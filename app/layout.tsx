@@ -23,3 +23,5 @@ import "./campaign.css";
 import "./imperial.css";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./court.css";
+
+import "./dispatch.css";

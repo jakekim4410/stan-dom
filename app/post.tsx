@@ -73,6 +73,17 @@ export function Inbox({
   );
 }
 type Dashboard = {
+  orders: number;
+  ults: number;
+  returned: number;
+  spent: number;
+  started: number;
+  opening: Record<string, number>;
+  pull: Record<string, number>;
+  plays: number[];
+  wins: number[];
+  used: number[];
+  victories: number[];
   army: number;
   registered: number;
   records: number;
@@ -141,6 +152,39 @@ export function Operations() {
               .filter(Boolean)
               .join(" · ")}
           </p>
+          <details>
+            <summary>출정 분석 · 회원 저장 표본 최대 24명</summary>
+            <p>
+              첫 출정 {stats.started}명 · 다음 UTC 날짜 재전투 {stats.returned}
+              명 · 군령 {stats.orders}회 · 궁극기 {stats.ults}회 · 누적 군량
+              사용 {stats.spent}
+            </p>
+            <p>
+              첫 장수{" "}
+              {Object.entries(stats.opening)
+                .map(([id, n]) => names[+id] + " " + n)
+                .join(" / ")}
+              　첫 모집 시점(돌파 수) {JSON.stringify(stats.pull)}
+            </p>
+            {stats.plays.map(
+              (n, i) =>
+                n > 0 && (
+                  <p key={i}>
+                    {i + 1}전 · {stats.wins[i]}/{n}승 (
+                    {Math.round((100 * stats.wins[i]) / n)}%)
+                  </p>
+                ),
+            )}
+            {stats.used.map(
+              (n, i) =>
+                n > 0 && (
+                  <p key={i}>
+                    {names[i]} 출전 {n}회　승률{" "}
+                    {Math.round((100 * stats.victories[i]) / n)}%
+                  </p>
+                ),
+            )}
+          </details>
           <p>상품 지급 {JSON.stringify(stats.owned)}</p>
           {list.map((n) => (
             <p key={n.id}>

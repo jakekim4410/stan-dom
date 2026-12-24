@@ -1,3 +1,4 @@
+import { styles } from "./moves";
 import { type Fort, construct, stats } from "./siege";
 import { attributes } from "./doctrine";
 import { side, tier } from "./heroes";
@@ -63,6 +64,9 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
     f.seen[i]++;
     f.last = i;
     f.pulls = [i, ...f.pulls].slice(0, 30);
+  } else if (name === "formationSmart") {
+    if (!f.owned.some(Boolean)) return false;
+    f.towers = recommend(f);
   } else if (name === "formationBest") {
     const list = f.owned
       .map((v, k) => (v ? k + 1 : 0))
@@ -109,4 +113,39 @@ export function trainCost(f: Fort) {
     (sum, v) => sum + (v && f.levels[v - 1] < 15 ? stats(v, f).cost : 0),
     0,
   );
+}
+
+export function recommend(f: Fort) {
+  const list = f.owned
+    .map((v, i) => (v ? i + 1 : 0))
+    .filter(Boolean)
+    .sort((a, b) => might(f, b - 1) - might(f, a - 1))
+    .slice(0, 6);
+  const slots = list.concat([0, 0, 0, 0, 0, 0]).slice(0, 6);
+  // Evaluate the complete formation because changing a general can remove faction bonuses.
+  const best =
+    strength({ ...f, towers: slots }) >= strength(f)
+      ? [...slots]
+      : [...f.towers];
+  let score = strength({ ...f, towers: best });
+  for (let i = 0; i < best.length; i++) {
+    if (!best[i]) continue;
+    for (let id = 0; id < f.owned.length; id++) {
+      if (!f.owned[id] || best.includes(id + 1)) continue;
+      const candidate = [...best];
+      candidate[i] = id + 1;
+      const next = strength({ ...f, towers: candidate });
+      if (next > score) {
+        best[i] = id + 1;
+        score = next;
+      }
+    }
+  }
+  slots.fill(0);
+  for (const v of best.filter(Boolean)) {
+    const order =
+      styles[v - 1].role >= 4 ? [5, 0, 4, 1, 3, 2] : [1, 3, 2, 0, 4, 5];
+    slots[order.find((i) => !slots[i])!] = v;
+  }
+  return slots;
 }

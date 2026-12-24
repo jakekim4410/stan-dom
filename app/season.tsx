@@ -109,6 +109,11 @@ export function Season({
     week = weekOf(day),
     w = war(board, p === 4 ? day - 7 : day);
   const leaders = ranking(board.records, cat);
+  const mine = leaders.findIndex((r) => r.id === me);
+  const points = w.points[city].map((v, i) =>
+      Math.round(v / Math.sqrt(w.army[i] || 1)),
+    ),
+    diff = player ? Math.max(...points) - points[player.nation] : 0;
   const mode = tab === 1 ? city + 2 : tab === 2 ? 1 : 0;
   const begin = () =>
     play({
@@ -123,7 +128,7 @@ export function Season({
         ? r.wave + "전 · 비용 " + r.cost
         : cat === 6
           ? r.collection + "명"
-          : cat >= 8
+          : cat >= 8 && cat !== 13
             ? metric(r, cat).toLocaleString() + "점"
             : r.wave + "전";
   return (
@@ -187,6 +192,7 @@ export function Season({
                     "최대 단일 피해",
                     "최대 연속 적중",
                     "도시 전투 전공",
+                    "전원 생존 최고 전투",
                   ][i]
                 }
               </option>
@@ -197,6 +203,16 @@ export function Season({
             재생합니다. 도전은 해당 군주의 부대와 같은 조건에서 기록을 겨룹니다.
             도전 결과는 순위에 반영되지 않습니다.
           </p>
+          <div className="signature">
+            {mine < 0
+              ? "아직 내 기록이 없습니다"
+              : mine === 0
+                ? "현재 1위 · " + rankText(leaders[0])
+                : "현재 " +
+                  (mine + 1) +
+                  "위 · 바로 위 기록 " +
+                  rankText(leaders[mine - 1])}
+          </div>
           {!leaders.length && (
             <button className="primary" onClick={() => show(3)}>
               첫 기록에 도전하기
@@ -402,6 +418,16 @@ export function Season({
                   .map((x, i) => x + " " + w.points[city][i].toLocaleString())
                   .join(" / ")}
               </p>
+              {player && Number.isFinite(diff) && (
+                <div className="signature">
+                  {diff > 0
+                    ? "점령 환산 점수 · 선두와 " +
+                      diff.toLocaleString() +
+                      "점 차이"
+                    : "공동 선두 또는 단독 선두"}{" "}
+                  · {camp[player.nation]}
+                </div>
+              )}
               <p>
                 점령국에서 해당 도시의 주간 기여도가 가장 높은 군주가
                 성주입니다. 도시별 개인 일일 최고점만 합산합니다. 각 나라 총점을
@@ -429,7 +455,9 @@ export function Season({
                     );
                   }}
                 >
-                  {f.warWeek === week ? "수령 완료" : "지난주 승전 보상 받기"}
+                  {f.warWeek === week
+                    ? "수령 완료"
+                    : "지난주 승전 · 모집권 3장 받기"}
                 </button>
               )}
             </>
