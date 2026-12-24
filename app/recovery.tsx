@@ -17,6 +17,11 @@ export async function backup(action: string, code: string, save?: Save) {
     );
   return r.json();
 }
+export function disconnectBackup() {
+  clearTimeout(timer);
+  localStorage.removeItem(address);
+  localStorage.removeItem(address+".at");
+}
 export function scheduleBackup(s: Save) {
   try {
     const code = localStorage.getItem(address);

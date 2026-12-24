@@ -1,3 +1,4 @@
+import { restartGame } from "../restart";
 import { award } from "../operations/store";
 import { enlist } from "../march";
 import { normalize } from "../siege";
@@ -81,7 +82,8 @@ export async function POST(req: Request) {
     if (error || !user) return respond({}, 401);
     const raw = await req.text();
     if (raw.length > 3000000) return respond({}, 413);
-    const { version, actions, guest, receipt } = JSON.parse(raw) as {
+    const { version, actions, guest, receipt, reset } = JSON.parse(raw) as {
+      reset?: string;
       receipt?: string;
       version: number;
       actions: Command[];
@@ -99,8 +101,14 @@ export async function POST(req: Request) {
     const rev = files.length ? Number(files[0].name) : 0;
     const now = Date.now();
     let save: Save;
+    if (
+      reset !== undefined &&
+      (reset !== "RESET_GAME" || actions.length || !rev || version !== rev)
+    )
+      return respond({}, 409);
     if (rev) {
-      if (!actions.length && version === rev) return respond({ version, now });
+      if (!reset && !actions.length && version === rev)
+        return respond({ version, now });
       const data = await b.download(dir + "/" + files[0].name);
       if (data.error) throw data.error;
       save = JSON.parse(await data.data.text());
@@ -111,7 +119,7 @@ export async function POST(req: Request) {
       if (typeof receipt === "string" && previous.includes(receipt))
         return respond({ save, version: rev, now, duplicate: true });
       if (!actions.length) modernize(save.fort);
-      if (version !== rev || !actions.length)
+      if (version !== rev || (!actions.length && !reset))
         return respond({
           save,
           version: rev,
@@ -134,6 +142,7 @@ export async function POST(req: Request) {
       enlist(save.fort);
       benefit(save.fort, now);
     }
+    if (reset) save = restartGame(save);
     modernize(save.fort);
     let bonus = false;
     if (actions.some((a) => a?.[0] === "start")) {

@@ -1,6 +1,8 @@
 import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
+  Power,
+  RotateCcw,
   Crosshair,
   Star,
   Wheat,
@@ -73,6 +75,7 @@ import { Manual } from "./manual";
 import { ground } from "./ground";
 import { loadedArt } from "./paint";
 import { formationOrder, positionName } from "./heroes";
+import { SessionDialog } from "./sessionDialog";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
 import { checkpoint, resumeBattle, savedTurn } from "./checkpoint";
@@ -120,7 +123,7 @@ const labels = [
   "상점",
   "군량과 소탕",
   "장수 모집",
-  "소리와 화면",
+  "게임 설정",
   "보급과 공적",
   "천하 쟁패",
   "장수 각성",
@@ -169,6 +172,7 @@ function readout(g: Match) {
 }
 export default function Defense({
   village,
+  finishGame,
   f,
   change,
 
@@ -182,6 +186,7 @@ export default function Defense({
   f: Fort;
   change: (c: Command) => void;
 
+  finishGame: (reset: boolean) => Promise<void>;
   village: () => void;
   account: () => void;
   member: boolean;
@@ -200,6 +205,7 @@ export default function Defense({
     [rolled, reveal] = useState<number[]>([]),
     [speed, rate] = useState(1),
     [paused, pause] = useState(false);
+  const [session, setSession] = useState<"reset" | "exit" | null>(null);
   const audio = true;
   const free = encounter(f.stage) === "자유전투";
   const [play, setPlay] = useState<Play | null>(null),
@@ -693,6 +699,33 @@ export default function Defense({
     play && g.foes.find((u) => u.k === 5 && u.delay <= 0 && u.hp > 0);
   const shop = useBoutique(member, loaded, change);
   const purchased = rolled.length > 0;
+  useEffect(() => {
+    if (session) return;
+    function back() {
+      if (tab >= 0) {
+        show(-1);
+        return;
+      }
+      if (purchased) {
+        reveal([]);
+        return;
+      }
+      if (continuing) {
+        proceed(false);
+        setChain(false);
+        return;
+      }
+      if (result) {
+        end(null);
+        return;
+      }
+      if (!loaded) return;
+      if (play) pause(true);
+      setSession("exit");
+    }
+    window.addEventListener("request-app-exit", back);
+    return () => window.removeEventListener("request-app-exit", back);
+  }, [session, tab, purchased, continuing, result, loaded, play]);
   const nextReady =
     result?.normal &&
     result.won &&
@@ -894,9 +927,13 @@ export default function Defense({
                   </div>
                 )}
               {paused && play && (
-                <button className="resume" onClick={() => pause(false)}>
-                  ▶ 이어하기
-                </button>
+                <div className="resume pauseMenu">
+                  <button onClick={() => pause(false)}>▶ 이어하기</button>
+                  <button onClick={() => setSession("exit")}>
+                    <Power size={16} />
+                    게임 종료
+                  </button>
+                </div>
               )}
               {play ? <CutIn g={g} /> : <PowerDelta value={strength(f)} />}
               {shout && tab < 0 && <div className="shout">{shout}</div>}
@@ -1500,6 +1537,16 @@ export default function Defense({
                 </>
               ) : tab === 12 ? (
                 <>
+                  <div className="sessionTools">
+                    <button onClick={() => setSession("exit")}>
+                      <Power size={17} />
+                      게임 종료
+                    </button>
+                    <button onClick={() => setSession("reset")}>
+                      <RotateCcw size={17} />
+                      완전 초기화
+                    </button>
+                  </div>
                   {stageUI.settings}
                   {member && <Operations />}
                   <button className="row" onClick={village}>
@@ -1805,6 +1852,33 @@ export default function Defense({
             </article>
           </section>
         </div>
+      )}
+      {session && (
+        <SessionDialog
+          reset={session === "reset"}
+          member={member}
+          f={f}
+          battle={
+            !play ? "none" : play.duel || play.trial ? "special" : "normal"
+          }
+          close={() => setSession(null)}
+          finish={async () => {
+            if (
+              play &&
+              !play.duel &&
+              !play.trial &&
+              play.g.tick &&
+              !play.g.end
+            ) {
+              checkpoint(play.f, play.g);
+              if (savedTurn(play.f) !== play.g.tick)
+                throw Error(
+                  "전투를 저장하지 못했습니다. 기기 저장 공간을 확인하세요.",
+                );
+            }
+            await finishGame(session === "reset");
+          }}
+        />
       )}
       {stageUI.overlay}
       {stageUI.intro === 0 && (

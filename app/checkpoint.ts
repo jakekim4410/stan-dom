@@ -35,6 +35,9 @@ function signature(f: Fort) {
   });
 }
 const key = (f: Fort) => "battle.v2." + f.origin;
+export function discardTurn(f:Fort) {
+  localStorage.removeItem(key(f));
+}
 export function checkpoint(f: Fort, g: Match) {
   try {
     if (g.end || !g.tick) {

@@ -551,6 +551,33 @@ async function send(body, token = "alice", route = POST) {
   console.log(
     "PASS: melee vs archer, casualties, 60 gift selections, Google account binding and Toss mock checkout",
   );
+  const resetRequest = {
+    version: rewardSave.version,
+    actions: [],
+    reset: "RESET_GAME",
+  };
+  assert.equal((await send(resetRequest, "wrong")).status, 401);
+  assert.equal((await send({ ...resetRequest, version: 1 })).status, 409);
+  assert.equal(
+    (await send({ ...resetRequest, actions: [["color", 1]] })).status,
+    409,
+  );
+  const restarted = await send(resetRequest);
+  assert.equal(restarted.status, 200);
+  assert.equal(restarted.save.fort.choosingFirst, true);
+  assert.equal(restarted.save.fort.cleared, 0);
+  assert.equal(restarted.save.fort.coins, 20);
+  assert.equal(restarted.save.fort.ticket, rewardSave.save.fort.ticket);
+  assert.deepEqual(restarted.save.fort.paid, ["starter"]);
+  assert.equal((await send(resetRequest)).status, 409);
+  const selected = await send({
+    version: restarted.version,
+    actions: [["firstOfficer", 44, "5"]],
+  });
+  assert.deepEqual(selected.save.fort.towers, [0, 0, 0, 0, 0, 45]);
+  console.log(
+    "PASS: account reset, stale and duplicate rejection, entitlement retention and reselection",
+  );
   const league = require("../app/league/route.ts"),
     { today } = require("../app/heroes.ts"),
     { war } = require("../app/contest.ts");

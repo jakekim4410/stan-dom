@@ -1,4 +1,6 @@
-import { scheduleBackup } from "./recovery";
+import { restartGame } from "./restart";
+import { discardTurn } from "./checkpoint";
+import { disconnectBackup, scheduleBackup } from "./recovery";
 import { upgrade, modernize } from "./progress";
 import { createClient } from "@supabase/supabase-js";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
@@ -81,6 +83,7 @@ export function useCloud(
     rev = useRef(0),
     sending = useRef(false),
     enabled = useRef(false);
+  const leaving = useRef(false);
   const schedule = useRef(0),
     batch = useRef<{ id: string; n: number } | null>(null);
   const [conflict, compare] = useState<{
@@ -129,8 +132,9 @@ export function useCloud(
       label("저장 실패");
     }
   }
-  async function sync() {
-    if (!user.current || sending.current) return;
+  async function sync(flush = false) {
+    if (!user.current || sending.current || (leaving.current && flush !== true))
+      return;
     sending.current = true;
     if (pending.current.length && !batch.current) {
       batch.current = {
@@ -167,7 +171,7 @@ export function useCloud(
         keepalive: new Blob([payload]).size < 55000,
       });
       if (r.status === 409) {
-        window.setTimeout(sync, 300);
+        window.setTimeout(() => void sync(), 300);
         return;
       }
       if (r.status === 401) {
@@ -225,7 +229,7 @@ export function useCloud(
       mark(true);
       enabled.current = true;
       label(pending.current.length ? "저장 중" : "동기화됨");
-      if (pending.current.length) window.setTimeout(sync, 100);
+      if (pending.current.length) window.setTimeout(() => void sync(), 100);
     } catch {
       label("재시도");
     } finally {
@@ -315,6 +319,13 @@ export function useCloud(
       if (!document.hidden || pending.current.length) void doSync();
     };
     const id = setInterval(pull, 20000);
+    const onRestart = (event: StorageEvent) => {
+      if (event.key === "stan.restart:" + (user.current || "guest")) {
+        leaving.current = true;
+        location.reload();
+      }
+    };
+    window.addEventListener("storage", onRestart);
     window.addEventListener("pagehide", pull);
     window.addEventListener("focus", pull);
     document.addEventListener("visibilitychange", pull);
@@ -323,12 +334,105 @@ export function useCloud(
       clearInterval(id);
       clearInterval(tick);
       clearTimeout(schedule.current);
+      window.removeEventListener("storage", onRestart);
       window.removeEventListener("pagehide", pull);
       window.removeEventListener("focus", pull);
       document.removeEventListener("visibilitychange", pull);
     };
   }, []);
+  async function finishGame(reset: boolean) {
+    if (leaving.current || !enabled.current)
+      throw Error("기록 연결이 완료된 후 다시 시도하세요.");
+    leaving.current = true;
+    clearTimeout(schedule.current);
+    try {
+      const id = user.current;
+      const previous = local.current;
+      if (id) {
+        const until = Date.now() + 16000;
+        while (sending.current && Date.now() < until)
+          await new Promise((r) => setTimeout(r, 80));
+        if (sending.current)
+          throw Error("동기화 중입니다. 잠시 후 다시 시도하세요.");
+        while (pending.current.length) {
+          const before = pending.current.length;
+          await sync(true);
+          if (pending.current.length >= before)
+            throw Error("계정에 저장하지 못했습니다. 연결 상태를 확인하세요.");
+        }
+        if (
+          !enabled.current ||
+          !rev.current ||
+          conflict ||
+          localStorage.getItem("conflict:" + id) ||
+          previous.fort.origin !== local.current.fort.origin
+        )
+          throw Error("계정의 최신 저장 기록을 먼저 확인하세요.");
+        if (reset) {
+          const session = (await client().auth.getSession()).data.session;
+          if (!session || session.user.id !== id)
+            throw Error("다시 로그인해 주세요.");
+          const r = await fetch("/save", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + session.access_token,
+            },
+            body: JSON.stringify({
+              version: rev.current,
+              actions: [],
+              reset: "RESET_GAME",
+            }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!r.ok)
+            throw Error(
+              r.status === 409
+                ? "다른 기기에서 진행 상황이 바뀌었습니다. 새로고침 후 확인하세요."
+                : "서버 초기화를 확인하지 못했습니다. 새로고침 후 확인하세요.",
+            );
+          const data = await r.json();
+          if (
+            !data.save?.fort?.choosingFirst ||
+            data.version !== rev.current + 1
+          )
+            throw Error("최신 계정 기록을 확인하세요.");
+          rev.current = data.version;
+          local.current = data.save;
+          batch.current = null;
+          persist();
+        }
+      } else {
+        const existing = JSON.parse(localStorage.getItem(key) || "null");
+        if (existing?.fort && existing.fort.origin !== previous.fort.origin)
+          throw Error("다른 창에서 게임이 변경되었습니다. 새로고침해 주세요.");
+        const next = reset ? restartGame() : previous;
+        localStorage.setItem(key, JSON.stringify(next));
+        local.current = next;
+        if (reset) {
+          disconnectBackup();
+          localStorage.removeItem(key + ".backup");
+          localStorage.removeItem(key + ".beforeRestore");
+        }
+        localStorage.setItem(key + ".time", String(Date.now()));
+      }
+      if (reset) {
+        discardTurn(previous.fort);
+        for (const k of ["stan.intro", "stan.gift", "stan.next", "stan.skips"])
+          localStorage.removeItem(k);
+        localStorage.setItem(
+          "stan.restart:" + (id || "guest"),
+          crypto.randomUUID(),
+        );
+      }
+      location.replace(reset ? "/" : "/rest");
+    } catch (error) {
+      leaving.current = false;
+      throw error;
+    }
+  }
   function change(a: Command) {
+    if (leaving.current) return;
     if (!enabled.current) {
       toast("저장 기록을 연결하고 있어요.");
       return;
@@ -343,7 +447,7 @@ export function useCloud(
       pending.current.push(a);
       label("저장 중");
       clearTimeout(schedule.current);
-      schedule.current = window.setTimeout(sync, 260);
+      schedule.current = window.setTimeout(() => void sync(), 260);
     }
     persist();
     if (!user.current) scheduleBackup(d);
@@ -436,7 +540,8 @@ export function useCloud(
     timestamp,
     change,
     auth,
-    sync,
+    sync: () => sync(),
+    finishGame,
     ready: loaded,
   };
 }

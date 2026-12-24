@@ -107,6 +107,7 @@ export default function Game() {
     resolve,
     timestamp,
     sync,
+    finishGame,
     ready: loaded,
   } = useCloud(toast, ping, !!lights?.some((l) => now - l.time < 3600000));
   const others = useWorld(
@@ -867,6 +868,8 @@ export default function Game() {
       </div>
       {defending && (
         <Defense
+          key={s.fort.origin}
+          finishGame={finishGame}
           now={now}
           f={s.fort}
           change={change}

@@ -1506,3 +1506,120 @@
     padding: 6px;
   }
 }
+
+.sessionTools,
+.campaign .pauseMenu,
+.sessionDialog > div {
+  display: flex;
+  gap: 9px;
+}
+.campaign .pauseMenu {
+  z-index: 10;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 10px;
+  width: min(96%, 325px);
+  background: #081421ef;
+  border: 1px solid #967745;
+}
+.sessionTools button,
+.campaign .pauseMenu button,
+.sessionDialog button,
+.gameRest button {
+  flex: 1;
+  min-height: 45px;
+  padding: 9px;
+  border-radius: 9px;
+  border: 1px solid #486173;
+  background: #1b3244;
+  color: #f3f6fa;
+  font-size: 14px;
+}
+.sessionTools {
+  margin-bottom: 16px;
+}
+.sessionTools button:last-child {
+  color: #ffb5a4;
+  background: #382331;
+  border-color: #854c50;
+}
+.sessionDialog,
+.gameRest > div {
+  width: min(92vw, 400px);
+  max-height: 92dvh;
+  margin: auto;
+  overflow: auto;
+  padding: 22px;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #193241, #0b1724);
+  color: #f3f5f5;
+  border: 1px solid #ae8a51;
+  box-shadow: 0 30px 90px #0009;
+  font:
+    600 15px/1.5 "Pretendard Variable",
+    sans-serif;
+  word-break: keep-all;
+}
+.sessionDialog::backdrop {
+  background: #030910cc;
+  backdrop-filter: blur(5px);
+}
+.sessionDialog > svg,
+.gameRest svg,
+.sessionDialog strong {
+  color: #ffda8f;
+}
+.sessionDialog h2,
+.gameRest h1 {
+  font-size: 22px;
+  margin: 8px 0;
+}
+.sessionDialog p,
+.gameRest p {
+  margin: 12px 0;
+  color: #c3d4e1;
+  font-size: 14px;
+}
+.sessionDialog input {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: white;
+  background: #08131f;
+  border: 1px solid #577182;
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 8px;
+  user-select: text;
+}
+.sessionDialog > div {
+  margin-top: 18px;
+}
+.sessionDialog button:last-child,
+.gameRest button {
+  color: #271707;
+  background: #ffd581;
+  font-weight: 800;
+}
+.sessionDialog[data-danger="true"] button:last-child {
+  background: #b33539;
+  color: white;
+}
+.sessionDialog[data-danger="true"] > svg,
+.sessionDialog b,
+.sessionDialog [role="alert"] {
+  color: #ffa598;
+}
+.gameRest {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background:
+    linear-gradient(#07131caf, #06121bee),
+    url(/yellow.png) center/cover;
+  text-align: center;
+}
+.gameRest button {
+  width: 100%;
+  margin-top: 10px;
+}
