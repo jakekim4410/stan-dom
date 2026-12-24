@@ -64,6 +64,37 @@ const { strength, threshold } = require("../app/growth.ts");
 const { savedTurn, checkpoint, resumeBattle } = require("../app/checkpoint.ts");
 const { post, audience, company } = require("../app/company.ts");
 const now = Date.now();
+{
+  const { firstOfficers, formationOrder, tier } = require("../app/heroes.ts");
+  for (const { id } of firstOfficers)
+    for (const slot of formationOrder) {
+      const f = modernize(upgrade(defense(849), true));
+      assert.equal(tier(id), 0);
+      assert.equal(restoreFort(f, now).choosingFirst, true);
+      assert.equal(perkAction(f, "firstOfficer", 43, String(slot), now), false);
+      assert.equal(perkAction(f, "firstOfficer", id, "6", now), false);
+      assert.ok(perkAction(f, "firstOfficer", id, String(slot), now));
+      assert.equal(f.towers[slot], id + 1);
+      assert.equal(
+        f.owned.reduce((a, b) => a + b),
+        1,
+      );
+      assert.equal(perkAction(f, "firstOfficer", id, "0", now), false);
+      const battle = begin(f);
+      while (!battle.end) advance(f, battle, automatic(battle));
+      assert.ok(battle.won);
+      assert.ok(perkAction(f, "march", 1, battle.events.join(","), now));
+      assert.equal(tier(f.last), 1);
+      const restored = restoreFort(f, now);
+      for (const key of ["owned", "towers", "seen", "choosingFirst", "cleared"])
+        assert.deepEqual(restored[key], f[key]);
+    }
+  const old = modernize(upgrade(defense(849)));
+  assert.equal(perkAction(old, "firstOfficer", 15, "1", now), false);
+  console.log(
+    "PASS: common officer choices, 18 deployments, first victory, replay and legacy lock",
+  );
+}
 const s = modernize(upgrade(defense(42)));
 const main = s.towers.find(Boolean) - 1;
 assert.equal(threshold(s, main).ok, false);

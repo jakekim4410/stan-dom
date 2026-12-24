@@ -68,6 +68,7 @@ import { idleFood, supply, sweepFood } from "./logistics";
 import { Manual } from "./manual";
 import { ground } from "./ground";
 import { loadedArt } from "./paint";
+import { formationOrder, positionName } from "./heroes";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
 import { checkpoint, resumeBattle, savedTurn } from "./checkpoint";
@@ -291,7 +292,7 @@ export default function Defense({
               : tab === 6 || tab === 5
                 ? "oath"
                 : "lobby";
-  const stageUI = useStage(loaded, f, member, track);
+  const stageUI = useStage(loaded, f, member, track, change);
   const [position, setPosition] = useState(1);
   function arrange(i: number) {
     invite(false);
@@ -672,7 +673,7 @@ export default function Defense({
       <div
         className="warapp"
         inert={
-          (stageUI.intro >= 0 && stageUI.intro < 3) ||
+          stageUI.intro < 3 ||
           tab >= 0 ||
           purchased ||
           !!(result && !continuing)
@@ -1124,7 +1125,7 @@ export default function Defense({
                   f.towers.filter(Boolean).length === 1
                     ? "첫 장수 " +
                       names[id] +
-                      " 출진! 첫 승리 시 새 장수 한 명이 합류합니다."
+                      " 출진! 자동으로 싸우며 기력이 차면 초상화를 눌러 궁극기를 쓰세요."
                     : stage.story}
                 </p>
                 {f.stage > f.cleared &&
@@ -1350,7 +1351,7 @@ export default function Defense({
                     <span>적군 방향 →</span>
                   </div>
                   <div className="positions">
-                    {[0, 3, 5, 1, 4, 2].map((i) => {
+                    {formationOrder.map((i) => {
                       const n = f.towers[i] - 1;
                       return (
                         <button
@@ -1364,7 +1365,9 @@ export default function Defense({
                             <Users />
                           )}
                           <span>
-                            <small>{i + 1}번 자리</small>
+                            <small>
+                              {i + 1} · {positionName[i]}
+                            </small>
                             {n >= 0 ? names[n] : "빈자리"}
                           </span>
                         </button>
@@ -1670,7 +1673,6 @@ export default function Defense({
         <button
           className="resumeAccount"
           onClick={() => {
-            stageUI.skip();
             accountOpen();
           }}
         >

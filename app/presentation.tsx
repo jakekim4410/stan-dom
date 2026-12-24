@@ -1,9 +1,10 @@
 import { listKorean, warmVoices } from "./localSpeech";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { useText, Language, useLocale } from "./lang";
 import { Wish } from "./chronicle";
 import { Portrait } from "./portrait";
-import { names, type Fort } from "./siege";
+import { styles } from "./moves";
+import { camp, hue, names, type Fort } from "./siege";
 import {
   configure,
   canHear,
@@ -18,13 +19,22 @@ import {
 } from "./mixer";
 import { lines } from "./lines";
 import { attendance, feats } from "./rewards";
-import { grade, tier, today } from "./heroes";
+import {
+  firstOfficers,
+  formationOrder,
+  positionName,
+  side,
+  grade,
+  tier,
+  today,
+} from "./heroes";
 import type { Command } from "./engine";
 export function useStage(
   loaded: boolean,
   f: Fort,
   member: boolean,
   track: string,
+  change: (a: Command) => void,
 ) {
   const [intro, set] = useState(-1),
     [options, update] = useState(defaults);
@@ -54,17 +64,15 @@ export function useStage(
     if (!loaded || intro !== -1) return;
     const id = requestAnimationFrame(() =>
       set(
-        member ||
-          f.cleared ||
-          f.draws ||
-          localStorage.getItem("stan.intro") ||
-          location.search
+        !f.choosingFirst
           ? 3
-          : 0,
+          : member || localStorage.getItem("stan.intro") || location.search
+            ? 2
+            : 0,
       ),
     );
     return () => cancelAnimationFrame(id);
-  }, [loaded, member, f.cleared, f.draws, intro]);
+  }, [loaded, member, f.choosingFirst, intro]);
   useEffect(() => {
     if (intro === 3) score(track);
   }, [intro, track]);
@@ -103,10 +111,23 @@ export function useStage(
   }, []);
   return {
     intro,
-    skip: done,
     overlay:
       intro >= 0 && intro < 3 ? (
-        <Prologue step={intro} id={id} set={set} done={done} />
+        <Prologue
+          step={intro}
+          set={set}
+          finish={() => {
+            if (f.choosingFirst) {
+              hush();
+              set(2);
+              score("oath");
+            } else done();
+          }}
+          choose={(n, slot) => {
+            change(["firstOfficer", n, String(slot)]);
+            done();
+          }}
+        />
       ) : null,
     settings: (
       <div className="mixPanel">
@@ -262,29 +283,28 @@ function QuickStart() {
 }
 function Prologue({
   step,
-  id,
   set,
-  done,
+  finish,
+  choose,
 }: {
   step: number;
-  id: number;
   set: (n: number) => void;
-  done: () => void;
+  finish: () => void;
+  choose: (id: number, slot: number) => void;
 }) {
   const tr = useText();
   const [line, caption] = useState(0);
+  const endStory = useEffectEvent(finish);
   useEffect(() => {
     if (step !== 1) return;
     const timers = [
       setTimeout(() => caption(1), 3000),
       setTimeout(() => caption(2), 7980),
-      setTimeout(() => {
-        set(2);
-        score("oath");
-      }, 13000),
+      setTimeout(endStory, 13000),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [step, set]);
+  }, [step]);
+  if (step === 2) return <FirstOfficer choose={choose} />;
   return (
     <div className={"prologue scene" + step} role="dialog" aria-label="서막">
       <div
@@ -293,18 +313,12 @@ function Prologue({
         style={{
           backgroundImage:
             "url(/" +
-            (step === 2
-              ? "palace"
-              : line === 1
-                ? "yellow"
-                : line === 2
-                  ? "palace"
-                  : "palace") +
+            (line === 1 ? "yellow" : line === 2 ? "palace" : "palace") +
             ".png)",
         }}
       />
       {step === 0 && <Language />}
-      <button className="skipStory" onClick={done}>
+      <button className="skipStory" onClick={finish}>
         {tr("건너뛰기")} ›
       </button>
       <div className="storyText">
@@ -326,7 +340,7 @@ function Prologue({
             </button>
             <small>소리와 함께 재생됩니다</small>
           </>
-        ) : step === 1 ? (
+        ) : (
           <>
             <small>後漢　·　184년</small>
             <h2 key={line}>
@@ -340,21 +354,82 @@ function Prologue({
             </h2>
             <div className="storyProgress" />
           </>
-        ) : (
-          <>
-            <small>함께할 첫 장수</small>
-            <Portrait id={id} />
-            <h2>{names[id]}</h2>
-            <p>
-              전투는 자동으로 진행됩니다.
-              <br />
-              기력이 차면 장수를 눌러 궁극기를 쓰세요.
-            </p>
-            <button className="storyGo" onClick={done}>
-              {tr("진영으로 가기")}　›
-            </button>
-          </>
         )}
+      </div>
+    </div>
+  );
+}
+
+function FirstOfficer({
+  choose,
+}: {
+  choose: (id: number, slot: number) => void;
+}) {
+  const [officer, pick] = useState(firstOfficers[0]);
+  const [slot, place] = useState(officer.slot);
+  const { id, tip } = officer;
+  return (
+    <div
+      className="prologue firstDraft"
+      role="dialog"
+      aria-modal="true"
+      aria-label="함께할 첫 장수"
+    >
+      <div className="draftPanel">
+        <small>황건적의 난　·　의용군 결성</small>
+        <h1>함께할 첫 장수</h1>
+        <p>일반 장수 1명 선택 · 첫 승리 시 희귀 장수 합류</p>
+        <div className="draftOfficers">
+          {firstOfficers.map((o) => (
+            <button
+              key={o.id}
+              aria-pressed={o.id === id}
+              onClick={() => {
+                pick(o);
+                place(o.slot);
+              }}
+              style={{ "--camp": hue[side(o.id)] } as React.CSSProperties}
+            >
+              <Portrait id={o.id} />
+              <b>
+                <span>{camp[side(o.id)]}</span> {names[o.id]}
+              </b>
+              <small>{o.role}</small>
+            </button>
+          ))}
+        </div>
+        <div className="draftTip">
+          <b>{styles[id].name}</b> {tip}
+        </div>
+        <div className="draftLabel">
+          <b>첫 진형 선택</b>
+          <span>적군은 오른쪽에서 옵니다 ←</span>
+        </div>
+        <div className="draftMap">
+          <b>후열 · 원거리</b>
+          <b>전열 · 근접</b>
+          {formationOrder.map((i) => (
+            <button
+              key={i}
+              aria-label={positionName[i]}
+              aria-pressed={slot === i}
+              onClick={() => place(i)}
+            >
+              {slot === i && <Portrait id={id} />}
+              {positionName[i]}
+              {i === officer.slot && <small>추천</small>}
+            </button>
+          ))}
+        </div>
+        <p>
+          전열이 먼저 맞붙고 후열이 뒤에서 지원합니다.
+          <br />
+          {camp[side(id)]} 장수 2명 편성 시 {camp[side(id)]} 장수 공격력 +10% ·
+          출전 전 위치 변경 가능
+        </p>
+        <button className="confirmPick" onClick={() => choose(id, slot)}>
+          {names[id]} · {positionName[slot]} 확정　›
+        </button>
       </div>
     </div>
   );

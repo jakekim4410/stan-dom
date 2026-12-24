@@ -60,6 +60,7 @@ export function defense(seed = 12345) {
     stage: 1,
     cleared: 0,
     army: false,
+    choosingFirst: false,
     expedition: false,
     reform: false,
     campAt: 0,

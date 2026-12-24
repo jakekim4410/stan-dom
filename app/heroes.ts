@@ -16,6 +16,35 @@ export const tier = (i: number) =>
 export const pools = grade.map((_, g) =>
   Array.from({ length: 60 }, (_, i) => i).filter((i) => tier(i) === g),
 );
+export const firstOfficers = [
+  {
+    id: 15,
+    role: "수비",
+    slot: 1,
+    tip: "앞에서 적을 막고 궁극기로 아군의 체력을 회복합니다.",
+  },
+  {
+    id: 4,
+    role: "돌격",
+    slot: 3,
+    tip: "적과 빨리 맞붙어 궁극기로 적을 기절시킵니다.",
+  },
+  {
+    id: 44,
+    role: "원거리",
+    slot: 5,
+    tip: "뒤에서 투검을 던집니다. 앞에 방패 장수를 두면 더 안전합니다.",
+  },
+];
+export const formationOrder = [0, 3, 5, 1, 4, 2];
+export const positionName = [
+  "상단 후열",
+  "중앙 전열",
+  "하단 전열",
+  "상단 전열",
+  "하단 후열",
+  "중앙 후열",
+];
 export const links: [string, number[], string, string][] = [
   ["삼국 선봉", [0, 4, 8], "세 나라의 선봉이 한 줄에 서다", "세 사람 피해 3배"],
   [

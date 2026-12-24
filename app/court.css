@@ -939,3 +939,219 @@
     height: 20px;
   }
 }
+
+.campaign .firstDraft {
+  display: flex;
+  overflow: auto;
+  padding: 12px;
+  background:
+    linear-gradient(#07152570, #06131feb),
+    url(/palace.png) center/cover;
+}
+.firstDraft:after {
+  display: none;
+}
+.draftPanel {
+  margin: auto;
+  width: min(100%, 570px);
+  padding: clamp(12px, 2.6vh, 24px);
+  text-align: center;
+  background: linear-gradient(165deg, #1a3241f7, #091521fc 72%);
+  border: 1px solid #b89961;
+  border-radius: 16px;
+  box-shadow: 0 12px 60px #04070999;
+  color: #ffe8ba;
+}
+.draftPanel > small {
+  letter-spacing: 0.15em;
+  color: #ebc787;
+}
+.draftPanel h1 {
+  font-size: clamp(23px, 4vh, 32px);
+  margin: 3px 0;
+}
+.draftPanel p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c2d5e2;
+  margin: 6px 0 12px;
+  text-wrap: balance;
+}
+.draftOfficers,
+.draftMap {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.draftPanel button {
+  border-radius: 10px;
+  border: 1px solid #476177;
+  background: #0a1724;
+  color: #e9f2ff;
+}
+.draftOfficers button {
+  padding: 9px 3px;
+  flex-direction: column;
+  gap: 4px;
+}
+.draftOfficers b {
+  font-size: 17px;
+}
+.draftOfficers b span {
+  font-size: 13px;
+  color: var(--camp);
+}
+.draftOfficers small {
+  color: #b7cbd9;
+}
+.draftOfficers .portrait {
+  width: min(82%, 13vh, 112px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.draftPanel button[aria-pressed="true"] {
+  background: linear-gradient(130deg, #654626, #2c251f);
+  border-color: #ffda7e;
+  box-shadow: inset 0 0 0 1px #ffda7e;
+  color: #ffe2a1;
+}
+.draftTip {
+  margin: 10px 0 14px;
+  font-size: 14px;
+  color: #e4eef7;
+  min-height: 2.9em;
+  text-wrap: balance;
+}
+.draftTip b {
+  color: #ffda7e;
+  margin-right: 5px;
+}
+.draftLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.draftLabel span {
+  font-size: 12px;
+  color: #ffaf93;
+}
+.draftMap {
+  margin: 9px 0 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+.draftMap b {
+  font-size: 12px;
+  color: #b9d9ec;
+}
+.draftMap button {
+  font-size: 13px;
+  min-height: 43px;
+  gap: 5px;
+  padding: 4px;
+}
+.draftMap .portrait {
+  width: 30px;
+  height: 30px;
+}
+.draftMap small {
+  font-size: 11px;
+  color: #ffdc83;
+}
+.draftPanel .confirmPick,
+.draftPanel .confirmPick:enabled:hover {
+  width: 100%;
+  min-height: 48px;
+  background: linear-gradient(#ffdf90, #eab45a);
+  color: #321d09;
+  font-size: 16px;
+  font-weight: 850;
+}
+@media (max-height: 740px), (max-width: 390px) {
+  .draftPanel {
+    padding: 12px;
+  }
+  .draftPanel p,
+  .draftTip {
+    font-size: 12px;
+  }
+  .draftPanel p {
+    margin: 4px 0 8px;
+  }
+  .draftOfficers .portrait {
+    width: min(80%, 10vh);
+  }
+  .draftOfficers button {
+    padding: 6px 2px;
+    gap: 2px;
+  }
+  .draftTip {
+    margin: 6px 0 9px;
+  }
+  .draftMap button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .draftPanel {
+    width: min(100%, 800px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 16px;
+  }
+  .draftPanel > *,
+  .draftPanel > p:first-of-type {
+    grid-column: 1;
+  }
+  .draftLabel,
+  .draftMap,
+  .draftPanel > p:last-of-type,
+  .draftPanel .confirmPick {
+    grid-column: 2;
+  }
+  .draftLabel {
+    grid-row: 1/3;
+  }
+  .draftMap {
+    grid-row: 3/5;
+    margin: 0;
+  }
+  .draftPanel > p:last-of-type {
+    grid-row: 5;
+  }
+  .draftPanel .confirmPick {
+    grid-column: 1/-1;
+  }
+}
+
+@media (max-height: 630px) and (orientation: portrait) {
+  .campaign .firstDraft {
+    padding: 6px;
+  }
+  .draftPanel {
+    padding: 9px;
+  }
+  .draftPanel > small {
+    display: none;
+  }
+  .draftPanel h1 {
+    font-size: 21px;
+    margin: 0;
+  }
+  .draftPanel p {
+    margin: 4px 0 6px;
+  }
+  .draftTip {
+    margin: 4px 0 5px;
+  }
+  .draftMap {
+    margin: 4px 0;
+    gap: 4px;
+  }
+  .draftMap button {
+    min-height: 40px;
+  }
+  .draftPanel .confirmPick {
+    min-height: 44px;
+  }
+}

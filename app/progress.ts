@@ -6,13 +6,13 @@ import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist, replayMatch, trialTeam } from "./march";
 import { defense, defend, normalize, type Fort } from "./siege";
-import { pools, tier, today } from "./heroes";
-export function upgrade(old: Fort) {
+import { firstOfficers, pools, tier, today } from "./heroes";
+export function upgrade(old: Fort, choose = false) {
   const f = normalize(old);
   f.peak = Math.max(f.peak, f.wave - 1);
-  enlist(f);
+  enlist(f, choose);
   if (!f.history.some((a) => a.startsWith("expedition:")))
-    f.history.push("expedition:0:");
+    f.history.push(f.choosingFirst ? "expedition:0:pick" : "expedition:0:");
   if (!f.history.includes("command:0:")) f.history.push("command:0:");
   return f;
 }
@@ -46,7 +46,31 @@ export function perkAction(
     f.history.push([name, i, path, now].join(":"));
     return true;
   }
-  if (name === "trial" && f.cleared >= 3 && i === f.floor + 1 && i <= 32) {
+  if (name === "firstOfficer") {
+    if (
+      !f.choosingFirst ||
+      f.draws ||
+      f.cleared ||
+      f.wave !== 1 ||
+      !firstOfficers.some((o) => o.id === i) ||
+      tier(i) !== 0 ||
+      !/^[0-5]$/.test(path) ||
+      f.owned.reduce((a, b) => a + b, 0) !== 1
+    )
+      return false;
+    f.owned.fill(0);
+    f.seen.fill(0);
+    f.towers.fill(0);
+    f.owned[i] = f.seen[i] = 1;
+    f.towers[Number(path)] = i + 1;
+    f.last = i;
+    f.choosingFirst = false;
+  } else if (
+    name === "trial" &&
+    f.cleared >= 3 &&
+    i === f.floor + 1 &&
+    i <= 32
+  ) {
     const g = replayMatch(trialTeam(f), path);
     if (!g?.won) return false;
     f.floor = i;
@@ -240,7 +264,7 @@ export function restoreFort(input: Fort, now: number) {
     if (name === "expedition") {
       f.legacy = false;
       if (!f.expedition) {
-        f = upgrade(f);
+        f = upgrade(f, arg === "pick");
         f.reform = false;
       }
       continue;

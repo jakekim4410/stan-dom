@@ -118,7 +118,7 @@ export function chapter(n: number) {
     story: c ? terrain[c].join(" · ") : tactics[j],
   };
 }
-export function enlist(f: Fort) {
+export function enlist(f: Fort, choose = false) {
   f.reform = true;
   if (f.expedition) return;
   f.expedition = true;
@@ -135,7 +135,8 @@ export function enlist(f: Fort) {
   f.seen.fill(0);
   f.towers.fill(0);
   f.coins = 20;
-  recruit(f, 1);
+  f.choosingFirst = choose;
+  recruit(f, choose ? 0 : 1);
 }
 export function recruit(f: Fort, grade: number) {
   const all = pools[grade],

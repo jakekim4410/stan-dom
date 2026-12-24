@@ -237,6 +237,7 @@ export function useCloud(
   useEffect(() => {
     let live = true;
     const saved = fresh();
+    const initialFort = saved.fort;
     saved.fort.seed = saved.fort.origin =
       (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646) + 1;
     try {
@@ -258,7 +259,7 @@ export function useCloud(
     } catch {
       label("저장 실패");
     }
-    saved.fort = modernize(upgrade(saved.fort));
+    saved.fort = modernize(upgrade(saved.fort, saved.fort === initialFort));
     local.current = saved;
     set(saved);
     persist();
