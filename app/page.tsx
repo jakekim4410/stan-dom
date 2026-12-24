@@ -326,6 +326,7 @@ export default function Game() {
                 </button>
               </>
             )}
+            <a href="/privacy" style={{display:"block",padding:"14px 4px",color:"#8ee9dc",textAlign:"center"}}>개인정보처리방침 · 계정 및 데이터 삭제</a>
             {!member && <Recovery s={s} />}
             <button className="row" onClick={download}>
               기기 기록 내려받기 · 복구 문의용

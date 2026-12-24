@@ -1,0 +1,50 @@
+.page {
+  max-width: 740px;
+  margin: auto;
+  padding: 36px 20px 80px;
+  color: #e3edf3;
+  line-height: 1.74;
+  font:
+    16px/1.74 "Pretendard Variable",
+    sans-serif;
+  user-select: text;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.page h1,
+.page h2 {
+  color: #ffdc8d;
+  line-height: 1.35;
+  margin: 1.45em 0 0.45em;
+}
+.page h2 {
+  font-size: 21px;
+}
+.page a {
+  color: #8ee9dc;
+}
+.page section {
+  background: #0c1d2a;
+  padding: 22px;
+  border: 1px solid #516570;
+  border-radius: 16px;
+}
+.page section h2 {
+  margin-top: 0;
+}
+.page section a {
+  display: block;
+  background: #ffda8c;
+  color: #211907;
+  font-weight: 750;
+  text-decoration: none;
+  padding: 12px 14px;
+  border-radius: 9px;
+}
+.page section a + a,
+.page section a:nth-of-type(2) {
+  background: #b3e6e3;
+}
+.page strong {
+  color: #fff;
+}

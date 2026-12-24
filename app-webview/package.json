@@ -12,7 +12,6 @@
     "expo": "~54.0.35",
     "expo-file-system": "~19.0.23",
     "expo-iap": "^3.4.13",
-    "expo-media-library": "~18.2.1",
     "expo-sharing": "~14.0.8",
     "expo-status-bar": "~3.0.9",
     "expo-web-browser": "~15.0.11",

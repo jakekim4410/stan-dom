@@ -8,7 +8,6 @@ import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { useRef, useEffect, useState } from 'react';
 import { RewardedAd, RewardedAdEventType, TestIds, AdEventType } from 'react-native-google-mobile-ads';
 import { File, Paths } from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 
 // 개발 환경에서는 테스트 광고, 프로덕션에서는 실제 애드몹 광고를 노출합니다.
@@ -168,43 +167,7 @@ export default function App() {
         return;
       }
 
-      // 3. 갤러리 저장 권한 처리
-      let { status, canAskAgain } = await MediaLibrary.getPermissionsAsync();
-      console.log('[ImageSave] Current permission status:', status, 'canAskAgain:', canAskAgain);
-
-      if (status !== 'granted') {
-        if (canAskAgain) {
-          const request = await MediaLibrary.requestPermissionsAsync(true); // writeOnly
-          status = request.status;
-          console.log('[ImageSave] Permission request result:', status);
-        }
-      }
-
-      if (status === 'granted') {
-        try {
-          const asset = await MediaLibrary.createAssetAsync(file.uri);
-          console.log('[ImageSave] Asset created successfully:', asset.uri);
-          Alert.alert('저장 완료! ✅', '이미지가 갤러리에 저장되었습니다.');
-        } catch (saveErr: any) {
-          console.warn('[ImageSave] createAssetAsync failed:', saveErr?.message || saveErr);
-          // Fallback: Share sheet
-          try {
-            await Sharing.shareAsync(file.uri, { dialogTitle: '삼국지 용장난무' });
-          } catch (shareErr) {
-            console.error('[ImageSave] Share fallback also failed:', shareErr);
-            Alert.alert('저장 실패', '갤러리 저장에 실패했습니다. 앱 설정에서 저장소 권한을 확인해주세요.');
-          }
-        }
-      } else {
-        console.log('[ImageSave] Permission not granted, using Share sheet');
-        // Permission denied: show Share sheet as fallback
-        try {
-          await Sharing.shareAsync(file.uri, { dialogTitle: '삼국지 용장난무' });
-        } catch (shareErr) {
-          console.error('[ImageSave] Share fallback failed:', shareErr);
-          Alert.alert('저장 실패', '앱 설정에서 저장소 권한을 허용해주세요.');
-        }
-      }
+      await Sharing.shareAsync(file.uri, { dialogTitle: '삼국지 용장난무' });
 
       // 4. 성공 신호를 웹뷰로 전달
       if (webviewRef.current) {

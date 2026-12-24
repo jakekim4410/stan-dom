@@ -1724,6 +1724,7 @@ export default function Defense({
                       완전 초기화
                     </button>
                   </div>
+                  <a href="/privacy" style={{display:"block",padding:"14px 4px",color:"#8ee9dc",textAlign:"center"}}>개인정보처리방침 · 계정 및 데이터 삭제</a>
                   {stageUI.settings}
                   {member && <Operations />}
                   <button className="row" onClick={village}>
