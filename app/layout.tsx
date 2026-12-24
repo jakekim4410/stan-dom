@@ -26,3 +26,4 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./court.css";
 
 import "./dispatch.css";
+import "./outpost.css";

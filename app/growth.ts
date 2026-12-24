@@ -49,7 +49,39 @@ export const gearCost = (f: Fort, i: number) =>
   Math.ceil((50 + 25 * f.gear[i]) * (f.arts[3] === 1 ? 0.8 : 1));
 export function evolve(f: Fort, name: string, i: number, path: string) {
   if (!f.epic || !Number.isInteger(i) || i < 0) return false;
-  if (name === "ascend" && i < 60) {
+  if (name === "prepare") {
+    if (
+      i !== f.stage ||
+      f.mode !== "normal" ||
+      !f.army ||
+      f.choice ||
+      !["0", "1", "2", "3"].includes(path) ||
+      f.support === +path
+    )
+      return false;
+    f.support = +path;
+  } else if (name === "lineup" || name === "manualLineup") {
+    if (
+      i > (f.paid.includes("lord") ? 5 : 1) ||
+      !/^\d{1,2}(,\d{1,2}){5}$/.test(path)
+    )
+      return false;
+    const slots = path.split(",").map(Number),
+      used = slots.filter(Boolean);
+    if (
+      !used.length ||
+      new Set(used).size !== used.length ||
+      used.some((v) => !f.owned[v - 1])
+    )
+      return false;
+    if (i) f.formations[i - 1] = slots;
+    else {
+      f.towers = slots;
+      f.manualRewards = name === "manualLineup";
+    }
+  } else if (name === "levelHero") {
+    if (!levelHero(f, i)) return false;
+  } else if (name === "ascend" && i < 60) {
     const { ok, cost, n } = threshold(f, i);
     if (!ok || path !== String(n)) return false;
     f.coins -= cost;
@@ -148,4 +180,14 @@ export function recommend(f: Fort) {
     slots[order.find((i) => !slots[i])!] = v;
   }
   return slots;
+}
+
+export function levelHero(f: Fort, id: number) {
+  if (!Number.isInteger(id) || !f.owned[id]) return false;
+  const { lv, cost } = stats(id + 1, f);
+  if (lv >= 15 || f.coins < cost) return false;
+  f.coins -= cost;
+  f.spent += cost;
+  f.levels[id]++;
+  return true;
 }

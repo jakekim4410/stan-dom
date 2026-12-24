@@ -156,7 +156,8 @@ export function recruit(f: Fort, grade: number) {
   f.seen[id]++;
   f.last = id;
   const slot = [1, 4, 2, 3, 0, 5].find((i) => !f.towers[i]);
-  if (slot !== undefined && !f.towers.includes(id + 1)) f.towers[slot] = id + 1;
+  if (!f.manualRewards && slot !== undefined && !f.towers.includes(id + 1))
+    f.towers[slot] = id + 1;
 }
 export const recruitGrade = (w: number) =>
   w % 10 === 0 ? 3 : w === 1 ? 1 : w === 3 || w === 5 || w === 8 ? 2 : 0;
@@ -239,6 +240,12 @@ export function encounter(w: number) {
       ? "전술전"
       : "자유전투";
 }
+export const supportNames = [
+  "지원 없음",
+  "공격력 +10%",
+  "체력 +15%",
+  "시작 기력 +20",
+];
 export function begin(f: Fort, vanguard = false) {
   vanguard = vanguard && f.mode === "normal";
   const w = f.mode === "normal" ? f.stage : f.wave,
@@ -246,17 +253,25 @@ export function begin(f: Fort, vanguard = false) {
     raid = f.mode === "raid";
   const group = bonds(f);
   const harmony = concord(f).length;
+  const support = vanguard ? f.support || 0 : 0;
+  const bonuses = f.towers.map((v) => {
+    const a = attributes(f, Math.max(0, v - 1));
+    if (v && support === 1) a.attack = Math.round(a.attack * 1.1);
+    if (v && support === 2) a.hp = Math.round(a.hp * 1.15);
+    return a;
+  });
   const event = vanguard ? storyEvent(f, stage.c) : "";
   const heroes = f.towers.map((v, i) => {
     const u = unit(
       v - 1,
       i,
       ...(spots[i] as [number, number]),
-      v ? attributes(f, v - 1).hp : 0,
+      v ? bonuses[i].hp : 0,
     );
     if (!v) u.hp = 0;
     u.energy = f.epic ? 35 : 100;
     if (vanguard && v) u.energy += (event ? 15 : 0) + (w === 2 ? 32 : 0);
+    if (v && support === 3) u.energy = Math.min(100, u.energy + 20);
     return u;
   });
   const count = raid
@@ -355,6 +370,7 @@ export function begin(f: Fort, vanguard = false) {
   });
   return {
     vanguard,
+    support,
     event,
     casts: 0,
     charged: false,
@@ -375,12 +391,12 @@ export function begin(f: Fort, vanguard = false) {
     raid,
     boss,
     group,
-    attrs: f.towers.map((v) => ({
+    attrs: f.towers.map((v, i) => ({
       ...stats(v, f),
       asc: v && f.mode === "normal" ? f.asc[v - 1] : 0,
       rank: f.reform && v ? rankOf(f.owned[v - 1]) : 0,
       reach: f.reform && v ? f.gear[v - 1] * 4 : 0,
-      ...attributes(f, Math.max(0, v - 1)),
+      ...bonuses[i],
     })),
     costume: f.mode === "normal" ? f.costume : 0,
     modern: f.reform && f.mode === "normal",
@@ -1307,6 +1323,7 @@ export function complete(
   const first = index > f.cleared;
   const g = replayMatch(f, log, campaignTime !== undefined);
   if (!g) return false;
+  if (g.vanguard) f.support = 0;
   if (campaignTime !== undefined) chronicle(f, g, campaignTime);
   if (!g.won) {
     if (!f.lessons.includes(index) && f.lessons.length < 160)

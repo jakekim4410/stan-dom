@@ -131,7 +131,9 @@ export function Roll({
             </strong>
             <p>
               {count === 1
-                ? "새 장수 합류"
+                ? f.towers.includes(id + 1)
+                  ? "새 장수 합류 · 출전 중"
+                  : "대기 중 · 진형에서 배치"
                 : "자동 합성 ×" +
                   count +
                   " · 기본 공격력 +" +
@@ -327,7 +329,7 @@ function Recruit({
         className="primary"
         disabled={picked < 0}
         onClick={() => {
-          change(["gift", picked]);
+          change(["gift", picked, "reserve"]);
           reveal([picked]);
         }}
       >
@@ -349,6 +351,7 @@ export function HQ({
   tab,
   f,
   slot,
+  grow,
   change,
   close,
   reveal,
@@ -359,6 +362,7 @@ export function HQ({
   tab: number;
   f: Fort;
   slot: number;
+  grow: (id: number) => void;
   change: (c: Command) => void;
   close: () => void;
   reveal: (ids: number[]) => void;
@@ -427,70 +431,96 @@ export function HQ({
   if (tab === 5)
     return (
       <>
-        {owned > 0 ? (
-          <Awakening id={detail} f={f} change={change} />
-        ) : (
-          <Demo key={detail} id={detail} n={0} />
-        )}
-        <div className="bio">
-          <Exhibition id={detail} rank={f.asc[detail]} />
-          <div>
-            <small>
-              {camp[a.kind]} · {grade[tier(detail)]} · {styles[detail].weapon}
-            </small>
-            <h2>
-              {names[detail]} {han[detail]}
-            </h2>
-            <p>
-              {
-                [
-                  "회복 · 쌍격",
-                  "광역 · 밀치기",
-                  "기절 · 충격",
-                  "집중 타격",
-                  "원거리 · 일제 사격",
-                  "원거리 · 기절",
-                ][styles[detail].role]
-              }
-              <br />
-              승급 {rankOf(owned)}/5 · {passive(detail)}
-              <br />
-              {detail === 59 && (
-                <>
-                  황제에 오른 손권 · 전설 손권과 별도 성장
-                  <br />
-                </>
-              )}
-              {talents[detail]}
-              <br />
-              {explain(detail)}
-              <br />
-              공격 {attributes(f, detail).attack} · 체력{" "}
-              {attributes(f, detail).hp}
-              <br />
-              {styles[detail].name} · {seen ? "누적 " + seen + "회" : "미발견"}
-            </p>
+        <details key={detail} open={!owned}>
+          <summary>{names[detail]} · 무예와 열전</summary>{" "}
+          {owned > 0 ? (
+            <Awakening id={detail} f={f} change={change} />
+          ) : (
+            <Demo key={detail} id={detail} n={0} />
+          )}
+          <div className="bio">
+            <Exhibition id={detail} rank={f.asc[detail]} />
+            <div>
+              <small>
+                {camp[a.kind]} · {grade[tier(detail)]} · {styles[detail].weapon}
+              </small>
+              <h2>
+                {names[detail]} {han[detail]}
+              </h2>
+              <p>
+                {
+                  [
+                    "회복 · 쌍격",
+                    "광역 · 밀치기",
+                    "기절 · 충격",
+                    "집중 타격",
+                    "원거리 · 일제 사격",
+                    "원거리 · 기절",
+                  ][styles[detail].role]
+                }
+                <br />
+                승급 {rankOf(owned)}/5 · {passive(detail)}
+                <br />
+                {detail === 59 && (
+                  <>
+                    황제에 오른 손권 · 전설 손권과 별도 성장
+                    <br />
+                  </>
+                )}
+                {talents[detail]}
+                <br />
+                {explain(detail)}
+                <br />
+                공격 {attributes(f, detail).attack} · 체력{" "}
+                {attributes(f, detail).hp}
+                <br />
+                {styles[detail].name} ·{" "}
+                {seen ? "누적 " + seen + "회" : "미발견"}
+              </p>
+            </div>
           </div>
-        </div>
-        <button
-          className="primary"
-          disabled={!owned}
-          onClick={() => {
-            change(["build", slot, String(detail)]);
-            close();
-          }}
-        >
-          {owned ? slot + 1 + "번 자리에 편성 · Lv." + a.lv : "모집으로 획득"}
-        </button>
-        <button
-          className="row"
-          disabled={!canHear(detail)}
-          onClick={() => speak(detail, true)}
-        >
-          {!canHear(detail) ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
-        </button>
+          <button
+            className="primary"
+            disabled={!owned}
+            onClick={() => {
+              grow(detail);
+            }}
+          >
+            {owned ? "개인 성장 · Lv." + a.lv : "모집으로 획득"}
+          </button>
+          <button
+            className="row"
+            disabled={!canHear(detail)}
+            onClick={() => speak(detail, true)}
+          >
+            {!canHear(detail) ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
+          </button>
+        </details>{" "}
         <h3>장수록 · {f.seen.filter(Boolean).length} / 60</h3>
-        <GradeGrid picked={detail} f={f} pick={inspect} />
+        <p>보유 장수는 개인 성장, 미보유 장수는 무예 미리보기로 열립니다.</p>
+        <div className="benchList">
+          {f.owned.map((n, i) =>
+            n ? (
+              <button key={i} onClick={() => grow(i)}>
+                <Portrait id={i} asc={f.asc[i]} />
+                {names[i]}
+                <small>
+                  {f.towers.includes(i + 1) ? "출전" : "대기"} · Lv.
+                  {f.levels[i]}
+                </small>
+              </button>
+            ) : null,
+          )}
+        </div>
+        <h3>전체 도감</h3>
+        <GradeGrid
+          picked={detail}
+          f={f}
+          pick={(n) => {
+            if (f.owned[n]) grow(n);
+            else inspect(n);
+          }}
+        />
         <h3>인연 · 편성하면 발동</h3>
         {links.map(([name, ids, clue, reward], i) => (
           <p key={name}>
@@ -553,7 +583,7 @@ export function HQ({
                 <button
                   key={id}
                   onClick={() => {
-                    change(["legend", id]);
+                    change(["legend", id, "reserve"]);
                     reveal([id]);
                   }}
                 >
@@ -652,7 +682,9 @@ export function HQ({
         첫 장수는 일반 등급의 왕평·조홍·정봉 중 한 명을 선택합니다. 적은
         오른쪽에서 옵니다. 오른쪽 전열에는 근접 장수를, 왼쪽 후열에는 원거리
         장수를 배치하세요. 1·3·5·8전과 각 장 마지막 전투의 첫 승리로 장수를
-        모으세요. 장수는 줄을 넘어 진군하며 동료를 지원합니다.
+        모으세요. 모집과 선물로 받은 장수는 진형에서 배치합니다. 장수를 누르면
+        개인 성장, 병법은 전군 훈련입니다. 전초기지의 무료 지원은 일반 전투 한
+        판에만 적용됩니다. 장수는 줄을 넘어 진군하며 동료를 지원합니다.
       </p>
       <p>
         적을 누르면 4초간 해당 적을 집중 공격합니다. 돌격은 공격 +65%, 받는 피해

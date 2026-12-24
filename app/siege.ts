@@ -96,6 +96,8 @@ export function defense(seed = 12345) {
     seasonUntil: 0,
     seasonPaid: 0,
     formations: [] as number[][],
+    support: 0,
+    manualRewards: false,
     costume: 0,
     lessons: [] as number[],
     learned: [] as number[],
@@ -265,7 +267,10 @@ export function construct(f: Fort, i: number, action: string) {
   const v = f.towers[i],
     a = stats(v, f);
   const cost = Math.max(25, 40 - f.tree[1] * 2);
-  if (action === "draw" && (f.coins >= cost || f.free > 0)) {
+  if (
+    (action === "draw" || action === "reserve") &&
+    (f.coins >= cost || f.free > 0)
+  ) {
     if (f.reportCard?.firstPull < 0) f.reportCard.firstPull = f.cleared;
     const rand = (n: number) => {
       f.seed = (f.seed * 16807) % 2147483647;
@@ -307,7 +312,7 @@ export function construct(f: Fort, i: number, action: string) {
     f.owned[id]++;
     f.seen[id]++;
     const spot = [2, 3, 1, 5, 0, 4].find((k) => !f.towers[k]);
-    if (spot !== undefined && !f.towers.includes(id + 1))
+    if (action === "draw" && spot !== undefined && !f.towers.includes(id + 1))
       f.towers[spot] = id + 1;
   } else if (action === "up" && v && a.lv < 15 && f.coins >= a.cost) {
     f.coins -= a.cost;

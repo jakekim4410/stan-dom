@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Backpack,
   BookOpen,
@@ -25,6 +25,7 @@ import {
   Ship,
 } from "lucide-react";
 import { Recovery } from "./recovery";
+import Outpost from "./outpost";
 import Defense from "./defense";
 import Regatta from "./regatta";
 import { useCloud, useWorld } from "./cloud";
@@ -81,7 +82,12 @@ type Light = { time: number; id: string; mood: number };
 import { useText } from "./lang";
 export default function Game() {
   const tr = useText();
-  const [defending, battle] = useState(true);
+  const [defending, battle] = useState(true),
+    [outpost, station] = useState(false);
+  const leaveStation = useCallback(() => {
+    station(false);
+    battle(true);
+  }, []);
   const [panel, show] = useState(-1),
     [msg, say] = useState(""),
     [sound, mute] = useState(false),
@@ -113,7 +119,7 @@ export default function Game() {
   const others = useWorld(
     pos,
     s.color,
-    defending ? "방어전" : names[panel] || "마을",
+    defending ? "방어전" : outpost ? "전초기지" : names[panel] || "마을",
   );
   const q = chapters[s.chapter],
     task = order(s),
@@ -705,9 +711,9 @@ export default function Game() {
   return (
     <main>
       <div
-        hidden={defending}
-        aria-hidden={defending}
-        inert={defending || panel >= 0}
+        hidden={defending || outpost}
+        aria-hidden={defending || outpost}
+        inert={outpost || defending || panel >= 0}
       >
         <div className="viewport">
           <div
@@ -854,9 +860,9 @@ export default function Game() {
           })}
         </nav>
         <div className="return">
-          <button className="hud" onClick={() => battle(true)}>
+          <button className="hud" onClick={() => station(true)}>
             <Swords size={17} />
-            방어전
+            전초기지
           </button>
           <button className="hud" onClick={() => open(15)}>
             <Cloud size={17} />
@@ -864,6 +870,18 @@ export default function Game() {
           </button>
         </div>
       </div>
+      {outpost && (
+        <Outpost
+          f={s.fort}
+          tone={s.color}
+          change={change}
+          exit={leaveStation}
+          town={() => {
+            station(false);
+            requestAnimationFrame(() => center(pos[0], pos[1]));
+          }}
+        />
+      )}
       {defending && (
         <Defense
           key={s.fort.origin}
@@ -872,7 +890,10 @@ export default function Game() {
           f={s.fort}
           change={change}
 
-          village={() => battle(false)}
+          village={() => {
+            battle(false);
+            station(true);
+          }}
           account={() => open(15)}
           member={member}
           ping={() => ping()}

@@ -161,6 +161,7 @@ export function perkAction(
     f.coins -= gearCost(f, i);
     f.gear[i]++;
   } else if (name === "stage" && i > 0 && i <= f.cleared + 1 && !f.choice) {
+    if (f.stage !== i) f.support = 0;
     f.stage = i;
     f.reinforce = 0;
   } else if (name === "daily" && f.loginDay < day && i === day) {
@@ -176,7 +177,7 @@ export function perkAction(
     i < 60
   ) {
     f.ticket = false;
-    invite(f, i);
+    invite(f, i, path);
   } else if (
     name === "legend" &&
     f.peak >= 30 &&
@@ -185,7 +186,7 @@ export function perkAction(
     i < 60
   ) {
     f.choiceTicket = true;
-    invite(f, i);
+    invite(f, i, path);
   } else if (
     name === "title" &&
     [true, f.peak >= 3, f.peak >= 30, f.peak >= 100, f.raidMedal, f.warMedal][i]
@@ -222,6 +223,7 @@ export function perkAction(
       supplyUntil: f.supplyUntil,
       costume: f.costume,
       formations: f.formations,
+      manualRewards: f.manualRewards,
       campAt: f.campAt,
       patrolAt: f.patrolAt,
       sweepDay: f.sweepDay,
@@ -273,16 +275,17 @@ export function perkAction(
     f.coins -= 25;
     f.spent += 25;
     f.merchant = f.wave;
-    invite(f, pools[2][(f.seed + i) % pools[2].length]);
+    invite(f, pools[2][(f.seed + i) % pools[2].length], path);
   } else return false;
   f.history.push([name === "march" ? "sortie" : name, i, path, now].join(":"));
   return true;
 }
-function invite(f: Fort, i: number) {
+function invite(f: Fort, i: number, path: string) {
   f.last = i;
   f.owned[i]++;
   f.seen[i]++;
   f.draws++;
+  if (path === "reserve") return;
   const k = f.towers.indexOf(0);
   if (k >= 0 && !f.towers.includes(i + 1)) f.towers[k] = i + 1;
 }

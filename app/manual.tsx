@@ -1,18 +1,11 @@
 import { useText } from "./lang";
 import { Skills } from "./chronicle";
 import { paths, depth } from "./rewards";
-import { useState } from "react";
+
 import { Swords, Shield, Heart, Brain } from "lucide-react";
-import {
-  attributes,
-  branches,
-  effects,
-  points,
-  ranks,
-  passive,
-} from "./doctrine";
+import { attributes, branches, effects, points, ranks } from "./doctrine";
 import { names, type Fort } from "./siege";
-import { Portrait } from "./portrait";
+
 import type { Command } from "./engine";
 export function Manual({
   f,
@@ -22,7 +15,7 @@ export function Manual({
   change: (a: Command) => void;
 }) {
   const tr = useText();
-  const [selected, set] = useState(f.towers.find(Boolean) ?? 1);
+  const selected = f.towers.find(Boolean) ?? 1;
   const id = selected - 1,
     levels = ranks(f),
     left = points(f);
@@ -34,46 +27,8 @@ export function Manual({
   return (
     <div className="manual">
       <h3>전군 훈련　·　남은 점수 {left}</h3>
-      <p>
-        1점으로 출전 장수 전원을 강화합니다. 장수를 눌러 전후 수치를 비교하세요.
-      </p>
-      <div className="inspectors">
-        {f.towers.filter(Boolean).map((v) => (
-          <button key={v} onClick={() => set(v)} aria-pressed={selected === v}>
-            <Portrait id={v - 1} />
-            {names[v - 1]}
-          </button>
-        ))}
-      </div>
-      <p>
-        {names[id]}　{passive(id)}
-      </p>
-      <h3>전군 특화 · 한 계열 선택</h3>
-      <p>
-        1·5·10전 돌파 시 다음 단계가 열립니다. 교체는 무료이며 가장 높은 단계
-        하나가 적용됩니다.
-      </p>
-      <div className="pathTree">
-        {paths.map(([name, ...steps], i) => (
-          <button
-            key={name}
-            disabled={!depth(f)}
-            aria-pressed={f.route === i}
-            onClick={() => change(["path", f.route === i ? 3 : i])}
-          >
-            <b>{name}</b>
-            {steps.map((x, k) => (
-              <span key={x} data-open={k < depth(f)}>
-                {[1, 5, 10][k]}전<br />
-                {x}
-              </span>
-            ))}
-            <em>{f.route === i ? "적용 중" : depth(f) ? "선택" : "잠김"}</em>
-          </button>
-        ))}
-      </div>
-      <h3>기본 능력치 · {left}점</h3>
-      <Skills f={f} change={change} />
+      <p>1점으로 모든 장수를 강화합니다. 새로 영입할 장수도 포함됩니다.</p>
+      <small>수치 예시 · {names[id]} 기준</small>{" "}
       <div className="training">
         {branches.map((label, i) => {
           const Icon = [Swords, Shield, Heart, Brain][i],
@@ -120,6 +75,34 @@ export function Manual({
       >
         점수 전부 돌려받기 · 무료
       </button>
+      <details>
+        <summary>전군 특화 · 계열 선택</summary>{" "}
+        <h3>전군 특화 · 한 계열 선택</h3>
+        <p>
+          1·5·10전 돌파 시 다음 단계가 열립니다. 교체는 무료이며 가장 높은 단계
+          하나가 적용됩니다.
+        </p>
+        <div className="pathTree">
+          {paths.map(([name, ...steps], i) => (
+            <button
+              key={name}
+              disabled={!depth(f)}
+              aria-pressed={f.route === i}
+              onClick={() => change(["path", f.route === i ? 3 : i])}
+            >
+              <b>{name}</b>
+              {steps.map((x, k) => (
+                <span key={x} data-open={k < depth(f)}>
+                  {[1, 5, 10][k]}전<br />
+                  {x}
+                </span>
+              ))}
+              <em>{f.route === i ? "적용 중" : depth(f) ? "선택" : "잠김"}</em>
+            </button>
+          ))}
+        </div>
+      </details>
+      <Skills f={f} change={change} />{" "}
     </div>
   );
 }

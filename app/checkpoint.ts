@@ -18,6 +18,7 @@ function signature(f: Fort) {
     epic,
   } = f;
   return JSON.stringify({
+    ...(f.support ? { support: f.support } : {}),
     stage,
     origin,
     levels,

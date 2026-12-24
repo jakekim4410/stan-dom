@@ -13,7 +13,9 @@ import {
   seasonNo,
   seasonGoals,
 } from "./campaign";
-import { recommend } from "./growth";
+import { might, levelHero } from "./growth";
+import { supportNames } from "./march";
+import { Formation } from "./formation";
 import { Dispatch, Journal } from "./dispatch";
 import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
@@ -73,16 +75,7 @@ import {
   chapter,
   type Match,
 } from "./march";
-import {
-  quality,
-  grade,
-  tier,
-  today,
-  side,
-  cities,
-  bossOf,
-  links,
-} from "./heroes";
+import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
 import { type Command } from "./engine";
 import { Inbox, Operations } from "./post";
 import { useStage, Mail, Recruit } from "./presentation";
@@ -100,7 +93,7 @@ import { idleFood, supply, sweepFood } from "./logistics";
 import { Manual } from "./manual";
 import { ground } from "./ground";
 import { loadedArt } from "./paint";
-import { formationOrder, positionName } from "./heroes";
+
 import { SessionDialog } from "./sessionDialog";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
@@ -243,6 +236,8 @@ export default function Defense({
     [continuing, proceed] = useState(false);
   const [tab, show] = useState(-1),
     [picked, select] = useState(1),
+    [detail, inspect] = useState(-1),
+    [smart, setSmart] = useState(false),
     [rolled, reveal] = useState<number[]>([]),
     [speed, rate] = useState(1),
     [paused, pause] = useState(false);
@@ -298,7 +293,10 @@ export default function Defense({
     g = play?.g || idle,
     stage = chapter(current.stage),
     group = bonds(current),
-    id = f.towers[slot] - 1,
+    id =
+      (tab === 18 || tab === 15) && detail >= 0 && f.owned[detail]
+        ? detail
+        : f.towers[slot] - 1,
     stat = stats(id + 1, f),
     ability = attributes(f, Math.max(0, id));
   const skill = useRef(-1),
@@ -348,7 +346,13 @@ export default function Defense({
                 : "lobby";
   const stageUI = useStage(loaded, f, member, track, change);
   const [position, setPosition] = useState(1);
-  function arrange(i: number) {
+  function grow(n: number) {
+    inspect(n);
+    sayLine(n);
+    show(18);
+  }
+  function arrange(i: number, auto = false) {
+    setSmart(auto);
     invite(false);
     setPosition(i);
     show(17);
@@ -456,9 +460,9 @@ export default function Defense({
     const copy = structuredClone(f),
       out: number[] = [];
     for (let j = 0; j < n; j++)
-      if (construct(copy, slot, "draw")) {
+      if (construct(copy, slot, "reserve")) {
         out.push(copy.last);
-        change(["build", slot, "draw"]);
+        change(["build", slot, "reserve"]);
       }
     roll(out);
   }
@@ -802,7 +806,7 @@ export default function Defense({
     coins: Math.max(f.coins, stat.cost),
     levels: [...f.levels],
   };
-  const canPreview = construct(preview, slot, "up"),
+  const canPreview = levelHero(preview, id),
     upgradeReady = canPreview && f.coins >= stat.cost;
   const better = canPreview ? attributes(preview, id) : ability;
   const prize =
@@ -909,15 +913,14 @@ export default function Defense({
                       <button
                         className="placeHero"
                         key={i}
-                        aria-label={names[h.id] + " 배치 변경"}
+                        aria-label={names[h.id] + " 성장"}
                         style={{
                           left: h.x / 9.6 + "%",
                           top: ground(h.y) / 4.8 + "%",
                         }}
                         onClick={() => {
                           select(i);
-                          sayLine(h.id);
-                          arrange(i);
+                          grow(h.id);
                         }}
                       />
                     ),
@@ -1088,7 +1091,7 @@ export default function Defense({
                     aria-label={
                       names[n] +
                       " " +
-                      (play ? (u.hp ? styles[n]?.name : "전사") : "선택")
+                      (play ? (u.hp ? styles[n]?.name : "전사") : "성장")
                     }
                     style={{ "--camp": hue[side(n)] } as React.CSSProperties}
                     className={
@@ -1113,8 +1116,7 @@ export default function Defense({
                       if (play) cast(i);
                       else {
                         select(i);
-                        sayLine(n);
-                        if (slot === i) show(18);
+                        grow(n);
                       }
                     }}
                   >
@@ -1167,7 +1169,7 @@ export default function Defense({
               <div className="links">
                 {g.harmony > 0 && <span>전우 +{4 * g.harmony}%</span>}
                 <button className="chron" onClick={() => show(16)}>
-                  열전 · 편성{" "}
+                  전우 · 열전{" "}
                   {f.cleared >= f.decisions.length * 10 + 3 &&
                   f.decisions.length < 16
                     ? "✦"
@@ -1213,6 +1215,11 @@ export default function Defense({
               </b>
             </div>
             <h2>{mission}</h2>
+            {play && !!g.support && (
+              <small className="supportActive">
+                전초기지 · {supportNames[g.support]}
+              </small>
+            )}
             {play ? (
               <>
                 <p>
@@ -1355,7 +1362,8 @@ export default function Defense({
                 )}
                 {!!saved && (
                   <small>
-                    편성이나 능력치를 변경하면 중단한 전투를 이어갈 수 없습니다.
+                    진형·성장·전초기지 지원을 변경하면 중단한 전투를 이어갈 수
+                    없습니다.
                   </small>
                 )}
                 {!!saved && (
@@ -1366,6 +1374,10 @@ export default function Defense({
                     중단한 전투 이어하기 · {Math.floor(saved / 20)}초
                   </button>
                 )}
+                <button className="supplyLink" onClick={village}>
+                  전초기지　
+                  {f.support ? supportNames[f.support] : "정찰 · 무료 지원"} ›
+                </button>
                 <div className="expControls">
                   {(f.cleared >= 8 || !!f.patrolAt) && (
                     <button onClick={() => show(10)}>
@@ -1441,7 +1453,7 @@ export default function Defense({
                   </>
                 )}
                 <div className="campTools">
-                  <button onClick={() => show(18)}>
+                  <button onClick={() => grow(f.towers[slot] - 1)}>
                     {names[id]} 강화 {upgradeReady ? "↑" : ""}
                   </button>
                   {(f.cleared >= 1 || points(f) > 0) && (
@@ -1449,11 +1461,12 @@ export default function Defense({
                       전군 훈련 {points(f)}점
                     </button>
                   )}
-                  {(f.cleared >= 2 || f.free > 0) && (
-                    <button onClick={() => show(11)}>
-                      모집 {f.free ? "무료 " + f.free + "회" : cost}
-                    </button>
-                  )}
+                  <button onClick={() => show(11)}>
+                    모집 {f.free ? "무료 " + f.free + "회" : cost}
+                  </button>
+                  <button className="fieldLord" onClick={() => show(6)}>
+                    군주
+                  </button>
                   <button onClick={() => show(19)}>
                     전공 · 시즌 {prize ? "✦" : ""}
                   </button>
@@ -1467,7 +1480,7 @@ export default function Defense({
                         : f.cleared >= 8
                           ? show(10)
                           : f.cleared >= 5
-                            ? show(15)
+                            ? (inspect(f.towers[slot] - 1), show(15))
                             : arrange(slot)
                     }
                   >
@@ -1487,7 +1500,7 @@ export default function Defense({
                   <button
                     disabled={f.coins < 25}
                     onClick={() => {
-                      change(["trade", f.wave]);
+                      change(["trade", f.wave, "reserve"]);
                       hintFor("상인이 영웅을 영입했어요. 장수록을 확인하세요.");
                     }}
                   >
@@ -1502,19 +1515,23 @@ export default function Defense({
           </div>
         </div>
         <div className="portals">
-          {[4, 5, 11, 14, 6].map((i) => {
-            const I = icons[i];
+          {[4, 17, 5, 8, 14].map((i) => {
+            const I = i === 17 ? Users : icons[i];
             return (
-              <button key={i} onClick={() => show(i)} disabled={!!play}>
+              <button
+                key={i}
+                onClick={() => (i === 17 ? arrange(slot) : show(i))}
+                disabled={!!play}
+              >
                 <I />
                 {
                   (
                     {
                       4: tr("출정 지도"),
                       5: tr("장수"),
-                      11: tr("모집"),
+                      17: "진형",
+                      8: "병법",
                       14: tr("천하"),
-                      6: tr("군주"),
                     } as Record<number, string>
                   )[i]
                 }
@@ -1537,11 +1554,15 @@ export default function Defense({
                 <X />
               </button>
             </div>
-            <article>
+            <article key={tab}>
               {tab === 19 ? (
                 <Journal f={f} now={now} change={change} show={show} />
               ) : tab === 18 ? (
                 <div className="upgradeSheet">
+                  <button onClick={() => show(5)}>
+                    ‹ 장수록　·　
+                    {f.towers.includes(id + 1) ? "출전 중" : "대기 중"}
+                  </button>
                   <Portrait id={id} asc={f.asc[id]} />
                   <h2>
                     {names[id]}　Lv.{stat.lv}
@@ -1577,21 +1598,21 @@ export default function Defense({
                   {canPreview && (
                     <p className="comparePower">
                       강화 후 공격 {ability.attack} → {better.attack}　체력{" "}
-                      {ability.hp} → {better.hp}　전투력 +
-                      {strength(preview) - strength(f)}
+                      {ability.hp} → {better.hp}　개인 전투력 +
+                      {might(preview, id) - might(f, id)}
                     </p>
                   )}
                   <div className="duo">
                     <button
                       disabled={stat.lv >= 15 || f.coins < stat.cost}
                       onClick={() => {
-                        change(["build", slot, "up"]);
+                        change(["levelHero", id]);
                         hintFor(
                           names[id] +
                             " Lv." +
                             (stat.lv + 1) +
-                            " · 전투력 +" +
-                            (strength(preview) - strength(f)),
+                            " · 개인 전투력 +" +
+                            (might(preview, id) - might(f, id)),
                         );
                         if (audio) cue("win");
                       }}
@@ -1616,86 +1637,16 @@ export default function Defense({
                   <button onClick={() => show(16)}>전우와 열전 ›</button>
                 </div>
               ) : tab === 17 ? (
-                <div className="deploy">
-                  <div className="deployHead">
-                    <b>① 배치할 자리 선택</b>
-                    <span>적군 방향 →</span>
-                  </div>
-                  <div className="positions">
-                    {formationOrder.map((i) => {
-                      const n = f.towers[i] - 1;
-                      return (
-                        <button
-                          key={i}
-                          aria-pressed={position === i}
-                          onClick={() => setPosition(i)}
-                        >
-                          {n >= 0 ? (
-                            <Portrait id={n} asc={f.asc[n]} />
-                          ) : (
-                            <Users />
-                          )}
-                          <span>
-                            <small>
-                              {i + 1} · {positionName[i]}
-                            </small>
-                            {n >= 0 ? names[n] : "빈자리"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    className="study"
-                    onClick={() => {
-                      change(["formationSmart"]);
-                      show(-1);
-                      hintFor("추천 진형으로 배치했습니다");
-                    }}
-                  >
-                    추천 배치 · 근접 전열 / 원거리 후열　전투력{" "}
-                    {strength({ ...f, towers: recommend(f) })}
-                  </button>
-                  <div className="deployHead">
-                    <b>② {position + 1}번에 놓을 장수 선택</b>
-                    <button onClick={() => show(11)}>모집 ＋</button>
-                  </div>
-                  <small>
-                    출전 중인 장수를 고르면 두 자리가 바뀝니다. 선택 즉시
-                    저장됩니다.
-                  </small>
-                  <div className="reserves">
-                    {f.owned
-                      .map((v, n) => (v ? n : -1))
-                      .filter((n) => n >= 0)
-                      .sort((a, b) => tier(b) - tier(a))
-                      .map((n) => {
-                        const i = f.towers.indexOf(n + 1);
-                        return (
-                          <button
-                            key={n}
-                            disabled={position === i}
-                            onClick={() => {
-                              change(["build", position, String(n)]);
-                              select(position);
-                              sayLine(n);
-                              show(-1);
-                            }}
-                          >
-                            <Portrait id={n} asc={f.asc[n]} />
-                            <b>{names[n]}</b>
-                            <small>
-                              <span style={{ color: quality[tier(n)] }}>
-                                {grade[tier(n)]}
-                              </span>{" "}
-                              · Lv.{f.levels[n]} ·{" "}
-                              {i < 0 ? "대기" : i + 1 + "번"}
-                            </small>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
+                <Formation
+                  f={f}
+                  start={position}
+                  smart={smart}
+                  change={change}
+                  done={(saved) => {
+                    show(-1);
+                    if (saved) hintFor("진형을 적용했습니다");
+                  }}
+                />
               ) : tab === 16 ? (
                 <Chronicle f={f} change={change} />
               ) : tab === 15 ? (
@@ -1762,7 +1713,7 @@ export default function Defense({
                   {stageUI.settings}
                   {member && <Operations />}
                   <button className="row" onClick={village}>
-                    본성 방문 · 마을 재료 수집
+                    전초기지 · 정찰과 보급
                   </button>
                 </>
               ) : tab === 11 ? (
@@ -1803,6 +1754,7 @@ export default function Defense({
                   tab={tab}
                   f={f}
                   slot={slot}
+                  grow={grow}
                   change={change}
                   close={() => show(-1)}
                   reveal={roll}
@@ -1999,7 +1951,7 @@ export default function Defense({
                       className="outcomeLink"
                       onClick={() => {
                         end(null);
-                        show(18);
+                        grow(f.towers[slot] - 1);
                       }}
                     >
                       <Zap />
@@ -2173,7 +2125,7 @@ export default function Defense({
           deploy={() => {
             end(null);
             reveal([]);
-            arrange(slot);
+            arrange(slot, true);
           }}
           ids={rolled}
           f={f}

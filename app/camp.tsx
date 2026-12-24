@@ -1,5 +1,5 @@
 import type { Fort } from "./siege";
-import { names } from "./siege";
+
 import { today } from "./heroes";
 import type { Command } from "./engine";
 import { capMinutes, idleFood, supply, sweepFood } from "./logistics";
@@ -98,28 +98,6 @@ export function Camp({
           패스 보상 · 장별 모집권 수령
         </button>
       )}
-      <h3>진형 저장</h3>
-      {Array.from({ length: f.paid.includes("lord") ? 5 : 1 }, (_, i) => (
-        <div className="depot" key={i}>
-          <p>
-            {f.formations[i]
-              ?.filter(Boolean)
-              .map((v) => names[v - 1])
-              .join(" · ") || "빈 진형"}
-          </p>
-          <div className="duo">
-            <button onClick={() => change(["formation", i])}>
-              {i + 1}번 저장
-            </button>
-            <button
-              disabled={!f.formations[i]}
-              onClick={() => change(["deploy", i])}
-            >
-              편성 적용
-            </button>
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

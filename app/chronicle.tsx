@@ -15,7 +15,6 @@ import {
   pair,
   threshold,
   titles,
-  trainCost,
   strength,
   might,
 } from "./growth";
@@ -270,24 +269,12 @@ const events = [
 ];
 export function Chronicle({ f, change }: Props) {
   const k = f.decisions.length,
-    cost = trainCost(f),
     active = concord(f);
   return (
     <>
       <h3>
         전투력 {strength(f).toLocaleString()} · 군량 {f.coins}
       </h3>
-      <div className="duo">
-        <button onClick={() => change(["formationSmart"])}>
-          전투력 추천 편성
-        </button>
-        <button
-          disabled={!cost || cost > f.coins}
-          onClick={() => change(["trainAll"])}
-        >
-          전원 +1 · {cost}
-        </button>
-      </div>
       {k < 16 && (
         <div className="chapterEvent">
           <small>
