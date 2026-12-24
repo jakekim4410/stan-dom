@@ -819,13 +819,13 @@ export function advance(f: Fort, g: Match, skill = -1) {
         has("밀") ? 20 : k === 2 ? 15 : k === 1 ? 9 : 4,
       );
     }
-    g.impact = g.damage - before;
     if (has("화") && victims.length)
       for (const e of enemies)
         if (alive(e) && distance(e, victims[0]) < 175) {
           fx(g, 2, a, e, 9, 1);
           hit(g, a, e, dmg * 2, 1);
         }
+    g.impact = g.damage - before;
   }
   for (const u of [...g.foes, ...g.heroes]) {
     if (u.id < 0 || (u.enemy && u.delay > 0)) continue;

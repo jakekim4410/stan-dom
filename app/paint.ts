@@ -1,5 +1,6 @@
 import { side } from "./heroes";
-import { mantle, camera, finisher } from "./cinema";
+import { motion, finisher, crest } from "./signature";
+import { mantle, camera } from "./cinema";
 import { type Match, type Unit, tints } from "./march";
 import { styles } from "./moves";
 import { names } from "./siege";
@@ -165,18 +166,22 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
     );
   } else {
     const phase = 21 - u.skill;
-    const lift =
-      u.skill && phase < 10
-        ? Math.max(0, Math.sin(((phase - 3) * Math.PI) / 7)) * move.lift * 0.42
-        : 0;
+    const choreo = u.skill ? motion(u.id, phase) : null;
+    const lift = choreo?.y ?? 0;
     const step =
-      pose === 7
+      choreo?.x ??
+      (pose === 7
         ? move.reach * 0.52
         : pose === 8
           ? move.reach * 0.3
           : pose === 5
             ? -4
-            : 0;
+            : 0);
+    if (choreo) {
+      c.translate(step, -lift - 50);
+      c.rotate(choreo.angle);
+      c.translate(-step, lift + 50);
+    }
     const pull = u.wind ? Math.sin((Math.PI * u.wind) / u.motion) : 0;
     const follow = u.shot && u.k < 4 ? Math.sin((u.shot * Math.PI) / 16) : 0;
     c.translate(step - pull * 9 + follow * 12, -lift);
@@ -402,7 +407,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     }
     c.restore();
   }
-  if (g.banner > 12 && g.banner <= 16)
+  if (!g.epic && g.banner > 12 && g.banner <= 16)
     for (const u of g.foes
       .filter((u) => !u.delay && u.hp > 0)
       .sort(
@@ -436,6 +441,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
       continue;
     }
     const big = e.kind === 2;
+    if (big && g.epic && g.banner) continue;
     const row = rows[e.style];
     burst(
       c,
@@ -486,30 +492,30 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
   c.restore();
 }
 
-export function previewMove(c: C, u: Unit, t: number, low: boolean) {
-  c.clearRect(0, 0, 230, 160);
+export function previewMove(c: C, u: Unit, t: number, low: boolean, rank = 0) {
   const img = actors(u.id);
   if (!ready(img)) return false;
-  const phase = t % 68;
-  u.skill = !low && phase < 22 ? 21 - phase : 0;
-  u.wind = !low && phase >= 34 && phase < 41 ? 41 - phase : 0;
-  u.motion = 7;
-  u.shot = !low && phase >= 41 && phase < 49 ? 49 - phase : 0;
-  const pose = low ? 0 : poseFor(u, t);
+  const phase = low ? 11 : t % 55;
+  c.clearRect(0, 0, 360, 180);
+  u.skill = phase < 21 ? 21 - phase : 0;
+  const pose = poseFor(u, t),
+    m = motion(u.id, Math.min(phase, 21));
   c.save();
-  c.translate(95, 147);
-  disc(c, "#09061788", 0, 0, 58, 7);
-  if (u.skill)
-    c.translate(
-      0,
-      -Math.max(0, Math.sin(((phase - 3) * Math.PI) / 7)) *
-        styles[u.id].lift *
-        0.24,
-    );
-  if (pose === 7) c.translate(styles[u.id].reach * 0.45, 0);
-  actor(c, u.id, pose, 1.07);
+  c.translate(93, 154);
+  disc(c, "#08041088", 0, 1, 59, 8);
+  c.translate(m.x, -m.y - 52);
+  c.rotate(m.angle);
+  c.translate(0, 52);
+  mantle(c, u.id, t, rank, low);
+  actor(c, u.id, pose, 0.9 + rank * 0.035);
   c.restore();
-  if (!low && ((phase >= 10 && phase < 16) || (phase >= 41 && phase < 47)))
-    burst(c, rows[u.k], phase < 20 ? phase - 10 : phase - 41, 180, 98, 87);
+  if (phase < 22) {
+    c.save();
+    c.translate(phase < 10 ? 90 : 229, 92);
+    const zoom = phase < 10 ? 0.46 : 0.45 - rank * 0.032;
+    c.scale(zoom, zoom);
+    crest(c, u.id, rank, phase, low);
+    c.restore();
+  }
   return true;
 }

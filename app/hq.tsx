@@ -1,4 +1,4 @@
-import { Awakening } from "./chronicle";
+import { Awakening, Demo } from "./chronicle";
 import { fx, speak } from "./mixer";
 import { lines } from "./lines";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { grade, links, side, tier, crowns, starOf, pools } from "./heroes";
 import { names, han, camp, bonds, stats, rankOf, type Fort } from "./siege";
 import { Portrait } from "./portrait";
 import type { Command } from "./engine";
-function Exhibition({ id }: { id: number }) {
+function Exhibition({ id, rank = 0 }: { id: number; rank?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!,
@@ -18,18 +18,18 @@ function Exhibition({ id }: { id: number }) {
       low = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let t = 62;
     const timer = setInterval(() => {
-      if (previewMove(ctx, u, t, low)) {
+      if (previewMove(ctx, u, t, low, rank)) {
         t++;
         if (low) clearInterval(timer);
       }
     }, 50);
     return () => clearInterval(timer);
-  }, [id]);
+  }, [id, rank]);
   return (
     <canvas
       ref={ref}
-      width={230}
-      height={160}
+      width={360}
+      height={180}
       className="exhibition"
       aria-label={names[id] + " 무예 시연"}
     />
@@ -327,9 +327,13 @@ export function HQ({
   if (tab === 5)
     return (
       <>
-        {owned > 0 && <Awakening id={detail} f={f} change={change} />}
+        {owned > 0 ? (
+          <Awakening id={detail} f={f} change={change} />
+        ) : (
+          <Demo key={detail} id={detail} n={0} />
+        )}
         <div className="bio">
-          <Exhibition id={detail} />
+          <Exhibition id={detail} rank={f.asc[detail]} />
           <div>
             <small>
               {camp[a.kind]} · {grade[tier(detail)]} · {styles[detail].weapon}
@@ -382,7 +386,10 @@ export function HQ({
           {names.map((n, i) => (
             <button
               key={n}
-              onClick={() => inspect(i)}
+              onClick={(e) => {
+                inspect(i);
+                e.currentTarget.closest("article")?.scrollTo({ top: 0 });
+              }}
               className={i === detail ? "marked" : !f.seen[i] ? "unknown" : ""}
             >
               <Portrait id={i} />

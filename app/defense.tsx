@@ -1,6 +1,7 @@
 import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
+  Crosshair,
   Cloud,
   Gift,
   Settings,
@@ -51,7 +52,7 @@ import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
 import { type Command } from "./engine";
 import { Inbox, Operations } from "./post";
 import { useStage, Mail, Recruit } from "./presentation";
-import { fx, pulse, speak, hush } from "./mixer";
+import { fx, pulse, speak, hush, prepareSpeech } from "./mixer";
 import { lines } from "./lines";
 import { feats } from "./rewards";
 import { cue } from "./sound";
@@ -383,6 +384,7 @@ export default function Defense({
     subtitle("");
     fx("hooves", 0.38);
     const match = resume ? resumeBattle(team) : begin(team);
+    prepareSpeech(match.heroes.map((h) => h.id));
     if (!trial && !duel && !resume) checkpoint(team, match);
     skill.current = -1;
     show(-1);
@@ -405,6 +407,7 @@ export default function Defense({
       if (!free) return;
       const team = structuredClone(f),
         match = begin(team);
+      prepareSpeech(match.heroes.map((h) => h.id));
       skill.current = -1;
       end(null);
       pause(false);
@@ -469,23 +472,25 @@ export default function Defense({
       if (audio && !linger) {
         if (g.lantern === 24 || (g.banner === 12 && g.impactCount)) {
           cue("skill", 0.45);
-          fx("sunder", 0.93);
+          fx("sunder", 0.68);
           if (g.caster === 5 || g.caster === 6) fx("thunder", 0.33);
           pulse();
         } else if (g.banner === 22) {
           const actor = g.heroes[g.origin];
           if (actor) {
-            speak(actor.id);
+            speak(actor.id, true);
             subtitle(names[actor.id] + " · " + lines[actor.id]);
           }
-          fx("unsheathe", 0.72);
+          fx("unsheathe", 0.44);
         } else if (g.hits !== before && frames++ % 2 === 0)
           fx("hit" + g.strike, 0.55);
       }
       update(readout(g));
       if (!g.end) return;
       if (!duel && !trial) checkpoint(initial, g);
-      if (linger++ < 8) {
+      if (linger++ < (g.epic && g.impactCount && g.banner ? 12 : 8)) {
+        if (g.epic && g.banner > 0 && g.banner <= 12)
+          g.banner = Math.max(1, g.banner - 1);
         g.effects = g.effects.filter((e) => --e.life > 0);
         for (const u of g.foes) if (u.dead) u.dead--;
         return;
@@ -638,7 +643,11 @@ export default function Defense({
           >
             {tr("상점")}
           </button>
-          <button disabled={!!play} onClick={() => show(6)}>
+          <button
+            className="lordShortcut"
+            disabled={!!play}
+            onClick={() => show(6)}
+          >
             <Crown />
             {tr("군주")}
             {member && f.ticket ? " ✦" : ""}
@@ -843,21 +852,25 @@ export default function Defense({
                   >
                     <Portrait id={n} asc={current.asc[n]} />
                     <strong>{names[n]}</strong>
-                    <small>
-                      {play
-                        ? u.hp
-                          ? u.lock
-                            ? Math.ceil(u.lock / 20) + "초"
-                            : u.energy >= 100
-                              ? styles[n]?.name
-                              : Math.floor(u.energy) + "%"
-                          : "전사"
-                        : "Lv." +
-                          current.levels[n] +
-                          " · " +
-                          (current.asc[n]
-                            ? titles[current.asc[n]]
-                            : grade[tier(n)])}
+                    <small className="slotMeta">
+                      {play ? (
+                        u.hp ? (
+                          u.lock ? (
+                            Math.ceil(u.lock / 20) + "초"
+                          ) : u.energy >= 100 ? (
+                            styles[n]?.name
+                          ) : (
+                            Math.floor(u.energy) + "%"
+                          )
+                        ) : (
+                          "전사"
+                        )
+                      ) : (
+                        <>
+                          {"Lv." + current.levels[n]}
+                          {current.asc[n] ? <em>{current.asc[n]}각</em> : null}
+                        </>
+                      )}
                     </small>
                     {play && (
                       <>
@@ -867,10 +880,17 @@ export default function Defense({
                     )}
                   </button>
                 ) : (
-                  <div style={{ order: 9 }} className="vacancy" key={i}>
+                  <button
+                    type="button"
+                    aria-label={"빈자리 " + (i + 1) + " · 모집 열기"}
+                    onClick={() => show(11)}
+                    style={{ order: 9 }}
+                    className="vacancy"
+                    key={i}
+                  >
                     {play ? "" : "＋"}
-                    <small>{play ? "" : "모집 대기"}</small>
-                  </div>
+                    <small>{play ? "" : "빈자리"}</small>
+                  </button>
                 );
               })}
             </div>
@@ -884,12 +904,21 @@ export default function Defense({
                     ? "✦"
                     : "›"}
                 </button>
-                {group.count.map((n, i) => (
-                  <span key={i} style={{ color: hue[i] }}>
-                    {camp[i]} {n}명{" "}
-                    {n >= 6 ? "+35%" : n >= 3 ? "+20%" : n >= 2 ? "+10%" : ""}
-                  </span>
-                ))}
+                {group.count.map(
+                  (n, i) =>
+                    n > 0 && (
+                      <span key={i} style={{ color: hue[i] }}>
+                        {camp[i]} {n}명{" "}
+                        {n >= 6
+                          ? "+35%"
+                          : n >= 3
+                            ? "+20%"
+                            : n >= 2
+                              ? "+10%"
+                              : ""}
+                      </span>
+                    ),
+                )}
                 {group.linked.map(
                   (on, i) => on && <span key={i}>✦ {links[i][0]}</span>,
                 )}
@@ -948,7 +977,16 @@ export default function Defense({
                       }
                       onClick={() => cast(8 + i)}
                     >
-                      {g.warning && i === 1 ? tr("사수") + "!" : tr(s)}
+                      <span>
+                        {i === 0 ? (
+                          <Swords />
+                        ) : i === 1 ? (
+                          <Shield />
+                        ) : (
+                          <Crosshair />
+                        )}
+                        {g.warning && i === 1 ? tr("사수") + "!" : tr(s)}
+                      </span>
                       <small>
                         {g.warning && i === 1
                           ? (g.warning / 20).toFixed(1) + "초"
@@ -982,7 +1020,7 @@ export default function Defense({
                       : "도원결의 · 합동기"}
                   </button>
                 )}
-                <div className="duo">
+                <div className="duo pace">
                   <button onClick={() => pause(!paused)}>
                     {paused ? <Play /> : <Pause />}
                     {paused ? "계속" : "정지"}
@@ -993,6 +1031,7 @@ export default function Defense({
                   </button>
                 </div>
                 <button
+                  className="retreat"
                   onClick={() => {
                     if (!play.duel && !play.trial)
                       checkpoint(play.f, begin(play.f));
@@ -1095,7 +1134,7 @@ export default function Defense({
                 ) : (
                   <>
                     <button
-                      className="goldbtn"
+                      className="goldbtn sortie"
                       disabled={!loaded}
                       onClick={() => launch()}
                     >

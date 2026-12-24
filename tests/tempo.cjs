@@ -134,3 +134,69 @@ assert.equal(company(board, users[0]).points, 1);
 console.log(
   "PASS: awakening, recruitment, migration, combat resume, guild isolation and daily check-in",
 );
+
+const { motion, crest } = require("../app/signature.ts");
+const { lines } = require("../app/lines.ts");
+assert.equal(new Set(lines).size, 60);
+const tracks = new Set(),
+  patterns = new Set();
+global.Path2D = class {
+  constructor(s) {
+    this.p = [s];
+  }
+  ellipse(...v) {
+    this.p.push(v);
+  }
+  moveTo(...v) {
+    this.p.push(v);
+  }
+  lineTo(...v) {
+    this.p.push(v);
+  }
+  closePath() {}
+  quadraticCurveTo(...v) {
+    this.p.push(v);
+  }
+};
+for (let id = 0; id < 60; id++) {
+  if (id !== 42)
+    assert.ok(fs.statSync("public/audio/vo" + id + ".mp3").size > 1024);
+  tracks.add(
+    JSON.stringify(Array.from({ length: 22 }, (_, i) => motion(id, i))),
+  );
+  let previous = 0;
+  for (let rank = 0; rank <= 4; rank++) {
+    const f = modernize(upgrade(defense(87)));
+    f.towers = [id + 1, 0, 0, 0, 0, 0];
+    f.owned[id] = 1;
+    f.asc[id] = rank;
+    const g = begin(f);
+    for (const e of g.foes) {
+      e.delay = 0;
+      e.hp = e.max = 4000;
+    }
+    g.heroes[0].energy = 100;
+    advance(f, g, 0);
+    assert.equal(g.banner, 22);
+    for (let i = 0; i < 9; i++) advance(f, g);
+    assert.equal(g.damage, 0);
+    advance(f, g);
+    assert.ok(
+      g.impact > previous,
+      id + " " + rank + " " + g.impact + " vs " + previous,
+    );
+    previous = g.impact;
+    const calls = [];
+    const c = new Proxy(
+      { globalAlpha: 1, createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (obj, k) => obj[k] ?? ((...args) => calls.push([k, ...args])) },
+    );
+    crest(c, id, rank, 12, false);
+    patterns.add(JSON.stringify(calls));
+  }
+}
+assert.equal(tracks.size, 60);
+assert.equal(patterns.size, 300);
+console.log(
+  "PASS: 60 unique motion tracks, 300 distinct geometry traces, 60 lines, 59 audio files and increasing damage across every awakening",
+);

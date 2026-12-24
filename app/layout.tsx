@@ -21,3 +21,5 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 import "./battle.css";
 import "./campaign.css";
 import "./imperial.css";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "./court.css";

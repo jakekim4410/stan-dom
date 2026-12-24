@@ -78,6 +78,17 @@ export function hush() {
   spoken = undefined;
   if (current) current.volume = target();
 }
+const cueBank = new Map<number, HTMLAudioElement>();
+export function prepareSpeech(ids: number[]) {
+  if (!mix.voice) return;
+  cueBank.clear();
+  for (const id of new Set(ids)) {
+    if (id < 0 || id === 42) continue;
+    const a = clip("vo" + id);
+    a.preload = "auto";
+    cueBank.set(id, a);
+  }
+}
 export function speak(i: number, force = false) {
   if (i === 42) return false;
   const now = performance.now();
@@ -85,7 +96,8 @@ export function speak(i: number, force = false) {
     return false;
   hush();
   voiceAt = now;
-  const a = (spoken = clip("vo" + i));
+  const a = (spoken = cueBank.get(i) ?? clip("vo" + i));
+  a.currentTime = 0;
   a.volume = mix.voice / 100;
   a.onplaying = () => {
     if (current) current.volume = target();

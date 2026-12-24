@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { type Fort, names, han, camp } from "./siege";
 import { type Command } from "./engine";
 import { Portrait } from "./portrait";
+import { lines } from "./lines";
+import { unit } from "./march";
+import { previewMove } from "./paint";
 import { styles } from "./moves";
 import { type Match, chapters, years } from "./march";
 import {
@@ -49,7 +52,7 @@ export function CutIn({ g }: { g: Match }) {
       <Portrait id={id} asc={rank} />
       <div>
         <small>
-          {han[id]}　/　{titles[rank]}
+          {names[id]} {han[id]}　·　{titles[rank]} {"✦".repeat(rank)}
         </small>
         <b>{g.caster === 6 ? "도원결의" : s.name}</b>
       </div>
@@ -57,11 +60,82 @@ export function CutIn({ g }: { g: Match }) {
   ) : g.impactCount ? (
     <div className="totalHit">
       <small>
+        {rank > 0 ? rank + "각 · " : ""}
         {g.impactCount}명 적중　·　{g.caster === 6 ? "도원결의" : s.name}
       </small>
       <b>{g.impact.toLocaleString()}</b>
     </div>
   ) : null;
+}
+export function Showcase({ id, n }: { id: number; n: number }) {
+  const [rank, choose] = useState(n),
+    [iteration, reset] = useState(0),
+    ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!.getContext("2d")!,
+      u = unit(id, 0, 0, 0, 100);
+    const low =
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.classList.contains("lowMotion");
+    let phase = 0;
+    const timer = setInterval(() => {
+      if (previewMove(c, u, phase, low, rank)) {
+        phase++;
+        if (low) clearInterval(timer);
+      }
+    }, 66);
+    return () => clearInterval(timer);
+  }, [id, rank, iteration]);
+  return (
+    <div className="showcase">
+      <canvas
+        width={360}
+        height={180}
+        ref={ref}
+        aria-label={names[id] + " " + styles[id].name + " 시연"}
+      />
+      <div className="ranks">
+        {titles.map((title, i) => (
+          <button
+            key={i}
+            aria-pressed={i === rank}
+            onClick={() => {
+              choose(i);
+              reset((t) => t + 1);
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <small>
+        {styles[id].name} · 공격 계수 ×{(1.8 + rank * 0.18).toFixed(2)} ·{" "}
+        {["기본", "별빛 잔상", "황금 진법", "육방 검진", "천상의 날개"][rank]}
+      </small>
+      <button
+        className="voiceLine"
+        onClick={() => {
+          reset((t) => t + 1);
+          speak(id, true);
+        }}
+      >
+        ▷ {id === 42 ? "자막 · " : ""}
+        {lines[id]}
+      </button>
+    </div>
+  );
+}
+export function Demo({ id, n }: { id: number; n: number }) {
+  const [visible, toggle] = useState(false);
+  return (
+    <details
+      className="trySkill"
+      onToggle={(e) => toggle(e.currentTarget.open)}
+    >
+      <summary>{styles[id].name} · 기본부터 4각까지 시연</summary>
+      {visible && <Showcase id={id} n={n} />}
+    </details>
+  );
 }
 export function Awakening({ f, change, id }: { id: number } & Props) {
   const [reveal, open] = useState(false),
@@ -91,6 +165,7 @@ export function Awakening({ f, change, id }: { id: number } & Props) {
           </p>
         </div>
       </div>
+      <Demo key={id + "_" + n} id={id} n={n} />
       {n < 4 ? (
         <>
           <div className="ascTrack">

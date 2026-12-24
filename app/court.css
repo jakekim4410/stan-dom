@@ -1,0 +1,630 @@
+.campaign,
+.accountCard {
+  font:
+    600 15px/1.42 "Pretendard Variable",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.campaign {
+  --gold: #ffdc93;
+  --edge: #a58a5a54;
+  --night: #091218;
+  background:
+    radial-gradient(ellipse at top, #26465393, transparent 72%),
+    linear-gradient(#0c1823ed, #08101afa),
+    url(/yellow.png) center/cover;
+}
+.campaign button,
+.accountCard button,
+.campaign .title,
+.campaign .squad small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  min-width: 0;
+  line-height: 1.32;
+}
+.campaign
+  :is(button, .row, .title, .duo, .bio, .tabs, .links, .eyebrow, .officer)
+  > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.campaign svg {
+  flex-shrink: 0;
+}
+.campaign :is(.mainfield, .orders, section, .portals) {
+  border: 1px solid #bb955942;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #182b37, #0d1824 70%);
+  box-shadow:
+    inset 0 1px #ffefc210,
+    0 10px 24px #03091148;
+}
+.campaign .mast button {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 11px;
+  min-height: 39px;
+  background: #07111c6b;
+  color: #edeada;
+}
+.campaign .mast .shopLink {
+  color: #ffda94;
+}
+.campaign .mast .lordShortcut {
+  display: none;
+}
+.campaign .mast strong span {
+  background: linear-gradient(145deg, #bd4b2d, #81221c);
+  border: 1px solid #facf7c;
+}
+.campaign .squad {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.campaign .squad button {
+  border-radius: 9px;
+  background: linear-gradient(#162630, #09121e);
+  border: 1px solid #61788866;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+}
+.campaign .squad .portrait {
+  image-rendering: auto;
+  border-radius: 6px;
+  grid-row: 1/3;
+  max-width: 65px;
+}
+.campaign .squad button.vacancy {
+  display: flex;
+  flex-direction: column;
+  border: 1px dashed #70889380;
+  color: #95adba;
+  background: #0a161e77;
+  font-size: 21px;
+}
+.campaign .squad .vacancy small {
+  color: #95adba;
+  font-size: 10px;
+}
+.campaign .squad .picked {
+  background: linear-gradient(160deg, #a87835, #46301c 78%);
+  color: #fff8e4;
+}
+.campaign .squad .slotMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  color: #d3e5ec;
+  font-size: 12px;
+}
+.slotMeta em {
+  font-style: normal;
+  color: #ffdf91;
+  font-weight: 800;
+}
+.campaign .squad .charged {
+  background: linear-gradient(#935428, #452c12);
+  border-color: #ffdf89;
+}
+.campaign .charged .slotMeta {
+  color: #ffe09c;
+  font-weight: 800;
+}
+.campaign .links {
+  align-items: center;
+  gap: 6px;
+}
+.campaign .links span {
+  background: #07151caa;
+  border-radius: 6px;
+}
+.campaign .links .chron {
+  margin-right: auto;
+  order: -1;
+  color: #ffdf99;
+  background: none;
+  border: 0;
+  font-weight: 750;
+}
+.campaign .orders button:not(.goldbtn, .redbtn, .autoMode, .brace),
+.showcase button {
+  border: 1px solid #6d889252;
+  background: #253d4b80;
+  box-shadow: none;
+  border-radius: 9px;
+  font-weight: 700;
+}
+.campaign .orders button[aria-pressed="true"],
+.campaign .showcase button[aria-pressed="true"] {
+  color: #9dffe6 !important;
+  border: 1px solid #50ceaf;
+  background: #11524c;
+}
+.campaign .orders .sortie {
+  background: linear-gradient(115deg, #ebad56, #ffe7a9 47%, #efaf52);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  min-height: 51px;
+  border-radius: 11px;
+}
+.campaign .orders .ascButton {
+  color: var(--gold);
+}
+.campaign .orders p,
+.campaign .orders small {
+  line-height: 1.48;
+}
+.campaign .orders p {
+  color: #c2d2da;
+}
+.campaign .orders h2,
+.campaign .heroFace h2 {
+  font-weight: 840;
+  letter-spacing: -0.035em;
+}
+.campaign .portals {
+  gap: 0;
+  padding: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #0b1824f7;
+}
+.campaign .portals button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #ccd9df;
+  padding: 5px 1px;
+  min-height: 56px;
+}
+.campaign .portals button:nth-child(3) {
+  color: #fff0c0;
+  background: linear-gradient(140deg, #984429, #69291e);
+  box-shadow: inset 0 0 0 1px #efb46f77;
+}
+.campaign .portals button svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.65;
+}
+.campaign .portals button:hover {
+  background-color: #26434b;
+}
+.campaign .expControls {
+  grid-template-columns: repeat(auto-fit, minmax(min(85px, 100%), 1fr));
+}
+.campaign .expControls button {
+  white-space: normal;
+  padding: 6px 3px;
+  min-height: 41px;
+}
+.campaign .title {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.campaign article,
+.campaign section,
+.campaign .bio > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.campaign .bio .exhibition {
+  aspect-ratio: 2;
+  height: auto;
+  max-width: 48%;
+}
+.campaign .trySkill {
+  border-block: 1px solid #d7b87c44;
+  margin: 10px 0;
+}
+.trySkill summary {
+  cursor: pointer;
+  color: #ffdc93;
+  padding: 12px 4px;
+  font-weight: 750;
+}
+.trySkill summary::marker {
+  color: #fbb568;
+}
+.showcase {
+  display: grid;
+  gap: 9px;
+  text-align: center;
+  padding-bottom: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.showcase canvas {
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  background: radial-gradient(ellipse, #223d4c, #080f1a);
+  border-radius: 9px;
+}
+.ranks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.campaign .showcase button {
+  padding: 8px 1px;
+  font-size: 12px;
+  min-height: 39px;
+}
+.campaign .showcase .voiceLine {
+  font-size: 14px;
+  color: #e3f3ff;
+}
+.campaign.fighting :is(.mast, .portals),
+.campaign.fighting .squad button.vacancy {
+  display: none;
+}
+.campaign.fighting .commands button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 800;
+}
+.campaign.fighting .commands button svg {
+  width: 17px;
+  height: 17px;
+  color: var(--gold);
+}
+.campaign.fighting .commands button {
+  min-height: 58px;
+}
+.campaign.fighting .squad button {
+  flex: 1 1 0%;
+}
+.campaign.fighting .orders .retreat {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  color: #a3b5c1;
+}
+.campaign .limitArt small {
+  white-space: normal;
+  line-height: 1.3;
+}
+.campaign .shout {
+  max-width: 96%;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+}
+.campaign .squad small,
+.campaign .squad strong,
+.campaign .squad progress {
+  max-width: 100%;
+}
+@media (max-width: 1250px) {
+  .campaign .squad button {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    padding: 3px;
+  }
+  .campaign .squad .slotMeta {
+    font-size: 11px;
+  }
+}
+@media (max-width: 980px) and (orientation: portrait) {
+  .campaign:not(.fighting) .warapp {
+    padding: 8px 9px calc(90px + env(safe-area-inset-bottom));
+  }
+  .campaign:not(.fighting) .portals {
+    position: fixed;
+    z-index: 1;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    width: min(780px, 100%);
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    box-shadow: 0 -7px 24px #030c1899;
+    border-radius: 15px 15px 0 0;
+  }
+  .campaign .orders {
+    padding: 13px;
+    gap: 9px;
+  }
+  .campaign .orders .sortie {
+    order: -1;
+  }
+  .campaign .orders .expControls {
+    order: -2;
+  }
+  .campaign .orders .eyebrow {
+    order: -5;
+  }
+  .campaign .orders h2 {
+    order: -4;
+  }
+  .campaign .orders > p {
+    order: -3;
+  }
+  .campaign .orders:has(.goldbtn:not(.sortie)) > .goldbtn:not(.sortie) {
+    order: -2;
+  }
+  .campaign .mast {
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .campaign .mast button {
+    font-size: 13px;
+    padding: 6px 8px;
+    min-height: 38px;
+  }
+  .campaign .mast strong {
+    display: block;
+  }
+  .campaign .mast button svg:not(:only-child) {
+    display: block;
+  }
+  .campaign .squadtitle {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  .campaign .squadtitle button,
+  .campaign .squadtitle span {
+    font-size: 12px;
+  }
+  .campaign .squad {
+    padding: 0 7px 8px;
+    gap: 4px;
+  }
+  .campaign .squad strong {
+    font-size: 12px;
+  }
+  .campaign .squad .slotMeta {
+    font-size: 10px;
+  }
+  .campaign .links {
+    font-size: 11px;
+  }
+  .campaign.fighting .warapp {
+    padding: 0 0 env(safe-area-inset-bottom);
+    width: min(780px, 100%);
+  }
+  .campaign.fighting .playgrid {
+    gap: 8px;
+  }
+  .campaign.fighting .orders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+  .campaign.fighting .orders > * {
+    grid-column: 1/-1;
+  }
+  .campaign.fighting .orders .autoMode,
+  .campaign.fighting .orders .pace {
+    grid-column: auto;
+    grid-row: 2;
+  }
+  .campaign.fighting .orders .pace {
+    gap: 5px;
+  }
+  .campaign.fighting .pace button,
+  .campaign.fighting .orders .autoMode {
+    padding: 6px 2px;
+    font-size: 13px;
+    gap: 3px;
+    min-height: 42px;
+  }
+  .campaign.fighting .pace svg {
+    width: 16px;
+  }
+  .campaign.fighting .orders :is(.eyebrow, h2, p) {
+    display: none;
+  }
+  .campaign.fighting .orders .numbers {
+    grid-row: 1;
+    color: #dce5ed;
+    padding-inline: 4px;
+  }
+  .campaign.fighting .orders > small {
+    text-align: center;
+  }
+  .campaign.fighting .squad button {
+    max-width: 94px;
+    justify-content: start;
+  }
+  .campaign.fighting .squad .slotMeta {
+    margin-top: auto;
+  }
+  .campaign.fighting .squad button .portrait {
+    width: 100%;
+    max-width: 62px;
+    margin: 0;
+  }
+  .campaign.fighting .squad progress {
+    height: 6px;
+    margin: 1px auto;
+  }
+  .campaign.fighting .orders .retreat {
+    min-height: 34px;
+  }
+}
+@media (max-width: 520px) {
+  .campaign .mast button {
+    gap: 4px;
+    padding: 6px;
+  }
+  .campaign .mast strong {
+    margin-right: 0;
+  }
+  .campaign .stagepill {
+    max-width: 50%;
+    white-space: normal;
+    font-size: 11px;
+  }
+  .campaign .slotMeta em {
+    font-size: 9px;
+  }
+  .campaign .portals button {
+    font-size: 12px;
+  }
+  .campaign .squad strong {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .campaign .squad .slotMeta {
+    font-size: clamp(9px, 2.6vw, 12px);
+  }
+  .campaign .bio {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .campaign .bio .exhibition {
+    width: 100%;
+    max-width: 100%;
+  }
+  .campaign .bio > div {
+    text-align: center;
+  }
+}
+@media (max-width: 359px) {
+  .campaign .mast strong {
+    display: none;
+  }
+  .campaign .squad {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .campaign .squad button {
+    padding: 2px;
+  }
+  .campaign .squadtitle {
+    gap: 4px;
+  }
+  .campaign .title b {
+    display: none;
+  }
+  .campaign .mast button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .campaign.fighting .squad button {
+    display: grid;
+    grid-template-columns: minmax(0, 24px) minmax(0, 1fr);
+  }
+  .campaign.fighting .squad small,
+  .campaign.fighting .squad strong {
+    overflow: visible;
+    font-size: 10px;
+  }
+  .campaign.fighting .orders .commands button {
+    min-height: 36px;
+  }
+}
+
+.campaign .warapp[inert] .portals {
+  visibility: hidden;
+}
+.campaign .shade {
+  z-index: 20;
+}
+.campaign .squad .slotMeta em {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  background: #2d1a12e6;
+  border: 1px solid #be9357;
+  border-radius: 5px;
+  font-weight: 800;
+  padding: 1px 3px;
+  font-size: 10px;
+}
+.campaign .squad .slotMeta {
+  justify-content: start;
+}
+.campaign .squad .portrait {
+  flex-shrink: 0;
+}
+.campaign .orders .goldbtn:enabled:hover {
+  color: #402208;
+}
+.campaign .trySkill summary {
+  list-style-position: inside;
+}
+.campaign .squad button:focus-visible {
+  z-index: 1;
+}
+.campaign .shout {
+  width: max-content;
+  max-width: 93%;
+  bottom: 4%;
+  font-size: clamp(11px, 3.15cqw, 20px);
+}
+.campaign .limitArt .portrait {
+  align-self: flex-start;
+  margin-top: -2%;
+}
+.campaign .limitArt > div:last-child {
+  max-width: 54%;
+}
+.campaign .limitArt small {
+  letter-spacing: 0;
+}
+@media (min-width: 1251px) {
+  .campaign .squad button:not(.vacancy) {
+    text-align: center;
+  }
+  .campaign .squad .slotMeta {
+    justify-content: center;
+  }
+  .campaign .squad .slotMeta em {
+    position: static;
+  }
+}
+@media (max-width: 980px) and (orientation: portrait) {
+  .campaign .warapp {
+    scroll-padding-bottom: 86px;
+  }
+  .campaign .orders button {
+    scroll-margin-bottom: 85px;
+  }
+  .campaign .squad .slotMeta {
+    justify-content: center;
+  }
+  .campaign .squad .slotMeta em {
+    top: 2px;
+    right: 1px;
+  }
+  .campaign:not(.fighting) .orders .sortie {
+    order: -2;
+  }
+  .campaign .orders > .goldbtn:not(.sortie) {
+    order: -3 !important;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .campaign:not(.fighting) .orders {
+    padding: 10px;
+    gap: 6px;
+  }
+  .campaign:not(.fighting) .orders p {
+    order: 0;
+  }
+  .campaign .warapp .squadtitle {
+    padding-block: 5px;
+  }
+  .campaign .mast {
+    margin-bottom: 5px;
+  }
+  .campaign .orders .sortie {
+    min-height: 46px;
+  }
+}
