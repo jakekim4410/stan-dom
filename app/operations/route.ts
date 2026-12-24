@@ -1,3 +1,4 @@
+import { heroCount } from "../heroes";
 import { backend, notices } from "./store";
 import { read } from "../league/store";
 import { weekOf, today } from "../heroes";
@@ -92,12 +93,12 @@ export async function POST(req: Request) {
       pull: {} as Record<string, number>,
       plays: Array<number>(160).fill(0),
       wins: Array<number>(160).fill(0),
-      used: Array<number>(60).fill(0),
-      victories: Array<number>(60).fill(0),
+      used: Array<number>(heroCount).fill(0),
+      victories: Array<number>(heroCount).fill(0),
       stages: {} as Record<string, number>,
       draws: 0,
       owned: {} as Record<string, number>,
-      heroes: Array<number>(60).fill(0),
+      heroes: Array<number>(heroCount).fill(0),
       recent: 0,
     };
     for (let n = 0; n < Math.min(24, dirs.length); n += 6)

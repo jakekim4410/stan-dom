@@ -1,7 +1,7 @@
 import { styles } from "./moves";
 import { type Fort, construct, stats } from "./siege";
 import { attributes } from "./doctrine";
-import { side, tier } from "./heroes";
+import { side, tier, heroCount } from "./heroes";
 export const titles = ["의병", "명장", "무성", "군신", "천하무쌍"];
 export function threshold(f: Fort, id: number) {
   const n = f.asc[id],
@@ -35,11 +35,25 @@ export const arts = [
   ["정치", "둔전 · 첫 승 군량 +25", "공방 · 무기 비용 −20%"],
   ["매력", "구현 · 첫 승마다 인장 +1", "결의 · 출전 무훈 2배"],
 ];
-export const pair = (i: number) => [i % 60, ((i % 60) + (i < 60 ? 1 : 7)) % 60];
+const newPairs = [
+  [60, 16],
+  [61, 27],
+  [62, 7],
+  [63, 41],
+  [64, 32],
+  [65, 62],
+  [66, 6],
+  [67, 5],
+  [68, 6],
+  [69, 49],
+];
+export const pairCount = 100 + newPairs.length;
+export const pair = (i: number) =>
+  i >= 100 ? newPairs[i - 100] : [i % 60, ((i % 60) + (i < 60 ? 1 : 7)) % 60];
 export function concord(f: Fort) {
   const active: number[] = [];
   if (!f.epic || f.mode !== "normal") return active;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < pairCount; i++) {
     const [a, b] = pair(i);
     if (f.towers.includes(a + 1) && f.towers.includes(b + 1)) active.push(i);
   }
@@ -81,7 +95,7 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
     }
   } else if (name === "levelHero") {
     if (!levelHero(f, i)) return false;
-  } else if (name === "ascend" && i < 60) {
+  } else if (name === "ascend" && i < heroCount) {
     const { ok, cost, n } = threshold(f, i);
     if (!ok || path !== String(n)) return false;
     f.coins -= cost;
@@ -89,8 +103,13 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
   } else if (name === "art" && i < 10 && f.cleared >= 1 + Math.floor(i / 2) * 3)
     f.arts[Math.floor(i / 2)] = i % 2;
   else if (name === "banner" && i <= (f.fourCamps ? 4 : 3)) f.banner = i - 1;
-  else if (name === "wish" && i < 60) f.wish = i;
-  else if (name === "selectHero" && i === f.wish && i < 60 && f.seals >= 80) {
+  else if (name === "wish" && i < heroCount) f.wish = i;
+  else if (
+    name === "selectHero" &&
+    i === f.wish &&
+    i < heroCount &&
+    f.seals >= 80
+  ) {
     f.seals -= 80;
     f.owned[i]++;
     f.seen[i]++;
@@ -105,7 +124,8 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
       .filter(Boolean)
       .sort((a, b) => might(f, b - 1) - might(f, a - 1));
     if (!list.length) return false;
-    const score = (v: number) => tier(v - 1) + side(v - 1, f.fourCamps) * 0.01;
+    const score = (v: number) =>
+      tier(v - 1, f.expanded) + side(v - 1, f.fourCamps) * 0.01;
     f.towers = [
       ...list.slice(0, 6).sort((a, b) => score(b) - score(a)),
       0,

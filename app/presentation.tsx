@@ -275,7 +275,7 @@ export function useStage(
             set(1);
             unlock();
             score("overture");
-            speak(60, true);
+            speak(-1, true);
           }}
         >
           서막 다시 보기
@@ -364,7 +364,7 @@ function Prologue({
               onClick={() => {
                 unlock();
                 score("overture");
-                speak(60, true);
+                speak(-1, true);
                 set(1);
               }}
             >

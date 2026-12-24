@@ -10,6 +10,7 @@ import { previewMove } from "./paint";
 import { unit, chapter, chapters, years } from "./march";
 import { styles } from "./moves";
 import {
+  histories,
   quality,
   grade,
   links,
@@ -152,7 +153,7 @@ export function Roll({
             className="rays"
             style={
               {
-                "--aura": colors[Math.max(...ids.map(tier))],
+                "--aura": colors[Math.max(...ids.map((id) => tier(id)))],
               } as React.CSSProperties
             }
           />
@@ -213,10 +214,70 @@ export function GradeGrid({
   picked: number;
   pick: (id: number) => void;
 }) {
-  const [filter, setFilter] = useState(-1);
+  const [filter, setFilter] = useState(-1),
+    [country, setCountry] = useState(-1),
+    [ownedOnly, setOwned] = useState(false),
+    [query, search] = useState("");
+  const selected = faction ?? country;
+  const story = links.find(
+    ([name, ids]) => ids.length && name === query.trim(),
+  );
+  const eligible = (id: number) =>
+    (!ownedOnly || !!f.owned[id]) &&
+    (!query.trim() ||
+      (names[id] + han[id]).includes(query.trim()) ||
+      links.some(
+        ([name, ids]) => name.includes(query.trim()) && ids.includes(id),
+      ));
+  const matches = (id: number) =>
+    (selected < 0 || side(id) === selected) && eligible(id);
+  const visible = names
+    .map((_, i) => i)
+    .filter((i) => matches(i) && (filter < 0 || tier(i) === filter));
+
   return (
     <div className="grades">
-      <div className="gradeFilters">
+      {faction === undefined && (
+        <>
+          <div className="rosterSearch">
+            <input
+              type="search"
+              aria-label="장수 검색"
+              placeholder="이름 · 한자 · 인연 검색"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button
+              aria-pressed={ownedOnly}
+              onClick={() => setOwned(!ownedOnly)}
+            >
+              보유만 {ownedOnly ? "✓" : ""}
+            </button>
+          </div>
+          <div className="gradeFilters nations" aria-label="국가별 보기">
+            {["전체", ...camp].map((name, k) => (
+              <button
+                key={name}
+                aria-pressed={country === k - 1}
+                onClick={() => setCountry(k - 1)}
+              >
+                {name}
+                <small>
+                  {
+                    names.filter(
+                      (_, id) =>
+                        eligible(id) &&
+                        (k === 0 || side(id) === k - 1) &&
+                        (filter < 0 || tier(id) === filter),
+                    ).length
+                  }
+                </small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="gradeFilters" aria-label="등급별 보기">
         {[-1, 4, 3, 2, 1, 0].map((r) => (
           <button
             key={r}
@@ -228,24 +289,75 @@ export function GradeGrid({
           </button>
         ))}
       </div>
-      {[4, 3, 2, 1, 0].map((r) => {
-        const members = pools[r].filter(
-          (id) => faction === undefined || side(id) === faction,
-        );
-        if (!members.length || (filter >= 0 && filter !== r)) return null;
+      {faction === undefined && (
+        <>
+          <div className="storyButtons">
+            {[10, 11, 14, 13].map((j) => (
+              <button
+                key={j}
+                aria-pressed={story === links[j]}
+                onClick={() => {
+                  search(story === links[j] ? "" : links[j][0]);
+                  setCountry(-1);
+                  setFilter(-1);
+                  setOwned(false);
+                }}
+              >
+                {links[j][0]}
+              </button>
+            ))}
+          </div>
+          {story && (
+            <div className="bondStory">
+              <b>
+                {story[0]}　·　
+                {story[1].every((id) => f.towers.includes(id + 1))
+                  ? "발동 중"
+                  : "함께 출전 시 발동"}
+              </b>
+              <br />
+              {story[2]}
+              <br />
+              {story[3]}
+            </div>
+          )}
+        </>
+      )}
+      {faction === undefined && (
+        <div className="catalogCount">
+          <b>
+            {camp[selected] ?? "모든 국가"} · {grade[filter] ?? "모든 등급"}
+          </b>
+          <span>
+            보유 {visible.filter((n) => f.owned[n]).length} / {visible.length}명
+          </span>
+        </div>
+      )}
+      {(story ? [-1] : [4, 3, 2, 1, 0]).map((r) => {
+        if (!story && filter >= 0 && filter !== r) return null;
+        const members = story
+          ? story[1].filter((id) => visible.includes(id))
+          : pools[r].filter(matches).sort((a, b) => side(a) - side(b));
+        if (!members.length) return null;
         return (
           <div
             className="gradeGroup"
             key={r}
             style={{ "--rank-color": quality[r] } as React.CSSProperties}
           >
-            <div className="gradeHeader">
-              {grade[r]}　{"★".repeat(r + 1)} <small>{members.length}명</small>
-            </div>
-            <div className="pool gallery">
+            {!story && (
+              <div className="gradeHeader">
+                {grade[r]}　{"★".repeat(r + 1)}{" "}
+                <small>{members.length}명</small>
+              </div>
+            )}
+            <div className={"pool gallery" + (story ? " storyCast" : "")}>
               {members.map((i) => (
                 <button
                   key={i}
+                  style={
+                    { "--rank-color": quality[tier(i)] } as React.CSSProperties
+                  }
                   aria-pressed={picked === i}
                   onClick={(e) => {
                     pick(i);
@@ -260,21 +372,27 @@ export function GradeGrid({
                   <Portrait id={i} asc={f.asc[i]} />
                   <b>{names[i]}</b>
                   <small>
-                    {faction === undefined ? camp[side(i)] + " · " : ""}
-                    {grade[r]}
+                    {faction === undefined && !story
+                      ? camp[side(i)] + " · "
+                      : ""}
+                    {grade[tier(i)]}
                   </small>
-                  {f.owned[i] > 0 && <em>보유</em>}
+                  {f.owned[i] > 0 && (
+                    <em>
+                      {faction !== undefined
+                        ? "보유"
+                        : f.towers.includes(i + 1)
+                          ? "출전"
+                          : "대기"}
+                    </em>
+                  )}
                 </button>
               ))}
             </div>
           </div>
         );
       })}
-      {filter >= 0 &&
-        faction !== undefined &&
-        !pools[filter].some((i) => side(i) === faction) && (
-          <p>이 진영에는 {grade[filter]} 장수가 없습니다.</p>
-        )}
+      {!visible.length && <p>조건에 맞는 장수가 없습니다.</p>}
     </div>
   );
 }
@@ -291,7 +409,7 @@ function Recruit({
   const [faction, setFaction] = useState(0);
   return (
     <div className="recruit">
-      <h3>가입 선물 · 60명 중 한 명을 선택하세요</h3>
+      <h3>가입 선물 · {names.length}명 중 한 명을 선택하세요</h3>
       <p>신화 포함 · 계정당 1회. 보유 장수를 선택하면 자동 합성됩니다.</p>
       <div className="tabs">
         {camp.map((v, i) => (
@@ -315,6 +433,7 @@ function Recruit({
               {grade[tier(picked)]} · {styles[picked].weapon}
             </small>
             <h2>{names[picked]}</h2>
+            <small>{histories[picked]}</small>
             {picked === 59 && (
               <small>황제에 오른 손권 · 전설 손권과 별도 성장</small>
             )}
@@ -370,6 +489,7 @@ export function HQ({
   member: boolean;
   account: () => void;
 }) {
+  const preview = useRef<HTMLDetailsElement>(null);
   const [volume, page] = useState(Math.min(15, Math.floor((f.stage - 1) / 10))),
     [detail, inspect] = useState(Math.max(0, f.towers[slot] - 1)),
     [confirm, ask] = useState(false);
@@ -431,7 +551,12 @@ export function HQ({
   if (tab === 5)
     return (
       <>
-        <details key={detail} open={!owned}>
+        <details
+          ref={preview}
+          className="officerPreview"
+          key={detail}
+          open={!owned}
+        >
           <summary>{names[detail]} · 무예와 열전</summary>{" "}
           {owned > 0 ? (
             <Awakening id={detail} f={f} change={change} />
@@ -467,6 +592,12 @@ export function HQ({
                     <br />
                   </>
                 )}
+                {histories[detail] && (
+                  <>
+                    {histories[detail]}
+                    <br />
+                  </>
+                )}{" "}
                 {talents[detail]}
                 <br />
                 {explain(detail)}
@@ -496,29 +627,18 @@ export function HQ({
             {!canHear(detail) ? "자막" : "▷"} {names[detail]}　“{lines[detail]}”
           </button>
         </details>{" "}
-        <h3>장수록 · {f.seen.filter(Boolean).length} / 60</h3>
-        <p>보유 장수는 개인 성장, 미보유 장수는 무예 미리보기로 열립니다.</p>
-        <div className="benchList">
-          {f.owned.map((n, i) =>
-            n ? (
-              <button key={i} onClick={() => grow(i)}>
-                <Portrait id={i} asc={f.asc[i]} />
-                {names[i]}
-                <small>
-                  {f.towers.includes(i + 1) ? "출전" : "대기"} · Lv.
-                  {f.levels[i]}
-                </small>
-              </button>
-            ) : null,
-          )}
-        </div>
-        <h3>전체 도감</h3>
+        <h3>
+          장수록 · {f.seen.filter(Boolean).length} / {names.length}
+        </h3>
         <GradeGrid
           picked={detail}
           f={f}
           pick={(n) => {
             if (f.owned[n]) grow(n);
-            else inspect(n);
+            else {
+              inspect(n);
+              if (preview.current) preview.current.open = true;
+            }
           }}
         />
         <h3>인연 · 편성하면 발동</h3>
@@ -526,10 +646,10 @@ export function HQ({
           <p key={name}>
             <b>
               {g.linked[i] ? "✦ " : ""}
-              {f.found.includes(i) || g.linked[i] ? name : "???"}
+              {i >= 10 || f.found.includes(i) || g.linked[i] ? name : "???"}
             </b>
             　
-            {f.found.includes(i) || g.linked[i]
+            {i >= 10 || f.found.includes(i) || g.linked[i]
               ? ids.map((j) => names[j]).join(" + ") + " · " + reward
               : clue +
                 " · " +

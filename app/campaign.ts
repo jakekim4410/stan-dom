@@ -180,15 +180,17 @@ export function chronicle(f: Fort, g: Match, now: number) {
   if (Math.floor(now / 86400000) === data.firstDay + 1) data.returned = true;
 }
 
-export const collections = [10, 30, 60];
+export const collections = [10, 30, 60, 70];
 export function bannerTitle(n: number) {
-  return n >= 60
-    ? "천하의 주인"
-    : n >= 30
-      ? "군웅의 맹주"
-      : n >= 10
-        ? "인재의 주인"
-        : "의병장";
+  return n >= 70
+    ? "삼국의 기록자"
+    : n >= 60
+      ? "천하의 주인"
+      : n >= 30
+        ? "군웅의 맹주"
+        : n >= 10
+          ? "인재의 주인"
+          : "의병장";
 }
 export const phases = [
   "황건 증원",

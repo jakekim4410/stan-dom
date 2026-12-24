@@ -3,7 +3,8 @@ import {
   tier,
   extra,
   glyphs,
-  pools,
+  recruitment,
+  heroCount,
   links,
   tactics,
   starOf,
@@ -59,6 +60,7 @@ export const legacyPower = [
 export function defense(seed = 12345) {
   return {
     fourCamps: true,
+    expanded: true,
     stage: 1,
     cleared: 0,
     army: false,
@@ -71,8 +73,8 @@ export function defense(seed = 12345) {
     reportCard: {
       plays: Array<number>(160).fill(0),
       wins: Array<number>(160).fill(0),
-      used: Array<number>(60).fill(0),
-      victories: Array<number>(60).fill(0),
+      used: Array<number>(heroCount).fill(0),
+      victories: Array<number>(heroCount).fill(0),
       orders: 0,
       ults: 0,
       firstDay: 0,
@@ -101,7 +103,7 @@ export function defense(seed = 12345) {
     costume: 0,
     lessons: [] as number[],
     learned: [] as number[],
-    gear: Array<number>(60).fill(0),
+    gear: Array<number>(heroCount).fill(0),
     stars: Array<number>(160).fill(0),
     ticket: false,
     day: 0,
@@ -126,7 +128,7 @@ export function defense(seed = 12345) {
     treasure: false,
     mode: "normal",
     found: [] as number[],
-    seen: Array<number>(60).fill(0),
+    seen: Array<number>(heroCount).fill(0),
     free: 0,
     bonusGold: 0,
     wave: 1,
@@ -135,19 +137,19 @@ export function defense(seed = 12345) {
     towers: [0, 0, 1, 0, 0, 0],
     buff: Array<number>(10).fill(0),
     choice: false,
-    history: [] as string[],
+    history: ["roster:0:70"] as string[],
     origin: seed,
     seed,
-    owned: [1, ...Array<number>(59).fill(0)],
-    levels: Array<number>(60).fill(1),
+    owned: [1, ...Array<number>(heroCount - 1).fill(0)],
+    levels: Array<number>(heroCount).fill(1),
     last: -1,
     pity: 0,
     draws: 0,
     pulls: [] as number[],
     route: -1,
     epic: false,
-    asc: Array<number>(60).fill(0),
-    merits: Array<number>(60).fill(0),
+    asc: Array<number>(heroCount).fill(0),
+    merits: Array<number>(heroCount).fill(0),
     arts: [-1, -1, -1, -1, -1],
     decisions: [] as number[],
     wish: -1,
@@ -162,11 +164,21 @@ export function defense(seed = 12345) {
 export type Fort = ReturnType<typeof defense>;
 export function normalize(old: Fort) {
   const f = { ...defense(), ...old };
-  for (const k of ["owned", "seen", "levels", "buff"] as const) {
+  for (const k of [
+    "owned",
+    "seen",
+    "levels",
+    "buff",
+    "gear",
+    "asc",
+    "merits",
+  ] as const) {
     const arr = f[k];
-    while (arr.length < (k === "buff" ? 10 : 60))
+    while (arr.length < (k === "buff" ? 10 : heroCount))
       arr.push(k === "levels" ? 1 : 0);
   }
+  for (const row of [f.reportCard.used, f.reportCard.victories])
+    while (row.length < heroCount) row.push(0);
   f.seen = f.seen.map((v, i) => Math.max(v, f.owned[i]));
   return f;
 }
@@ -185,7 +197,7 @@ export function bonds(f: Fort) {
   for (const v of f.towers)
     if (v) {
       count[side(v - 1, f.fourCamps)]++;
-      if (tier(v - 1) === 0) common++;
+      if (tier(v - 1, f.expanded) === 0) common++;
     }
   return {
     count,
@@ -222,20 +234,31 @@ export function stats(v: number, f: Fort) {
         : num >= 2
           ? 1.4
           : 1) *
-    (tier(id) === 0 &&
+    (tier(id, f.expanded) === 0 &&
     ((f.legacy && group.common === 3) ||
       (group.linked[0] && [0, 4, 8].includes(id)))
       ? 3
       : 1) *
     (group.linked[8] ? 3 : 1) *
     (kind === 2 && group.linked[5] ? 2 : 1) *
-    (tier(id) === 0 ? 1 + b[7] * 0.65 : 1) *
+    (tier(id, f.expanded) === 0 ? 1 + b[7] * 0.65 : 1) *
     (1 + f.tree[0] * 0.1) *
-    (f.day && starOf(f.day) === id ? 1.5 : 1) *
+    (f.day && starOf(f.day, f.expanded) === id ? 1.5 : 1) *
+    (f.expanded
+      ? group.linked
+          .slice(10)
+          .reduce(
+            (m, on, j) =>
+              on && links[j + 10][1].includes(id)
+                ? m * [1.25, 1.3, 1.2, 1.2, 1.3][j]
+                : m,
+            1,
+          )
+      : 1) *
     (group.brothers && (id === 2 || id === 3) ? 1.5 : 1);
   const damage = Math.round(
     [8, 10, 17, 14][kind] *
-      [1, 1.25, 1.65, 2.15, 3.2][tier(id)] *
+      [1, 1.25, 1.65, 2.15, 3.2][tier(id, f.expanded)] *
       (f.reform ? 1 + 0.1 * (lv - 1) : Math.pow(1.36, lv - 1)) *
       (1 + 0.25 * b[0]) *
       mult *
@@ -294,6 +317,7 @@ export function construct(f: Fort, i: number, action: string) {
               : roll < 55
                 ? 1
                 : 0;
+    const pools = recruitment(f.expanded);
     const themed = pools[rarity].filter(
       (x) => side(x, f.fourCamps) === f.banner,
     );
@@ -318,7 +342,7 @@ export function construct(f: Fort, i: number, action: string) {
     f.coins -= a.cost;
     f.spent += a.cost;
     f.levels[v - 1]++;
-  } else if (/^([0-9]|[1-5][0-9])$/.test(action) && f.owned[+action]) {
+  } else if (/^([0-9]|[1-6][0-9])$/.test(action) && f.owned[+action]) {
     const other = f.towers.indexOf(+action + 1);
     if (other === i) return false;
     if (other >= 0) f.towers[other] = v;

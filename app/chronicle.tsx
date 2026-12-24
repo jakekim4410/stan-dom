@@ -13,6 +13,7 @@ import {
   arts,
   concord,
   pair,
+  pairCount,
   threshold,
   titles,
   strength,
@@ -313,7 +314,7 @@ export function Chronicle({ f, change }: Props) {
         기존 인연 외에 전우 한 쌍마다 전군 평타 피해 +4%. 현재 +
         {4 * active.length}%
       </p>
-      {Array.from({ length: 100 }, (_, i) => i)
+      {Array.from({ length: pairCount }, (_, i) => i)
         .sort((a, b) => Number(active.includes(b)) - Number(active.includes(a)))
         .map((i) => {
           const [a, b] = pair(i);
@@ -328,9 +329,11 @@ export function Chronicle({ f, change }: Props) {
   );
 }
 export function Wish({ f, change }: Props) {
-  const [featured] = useState(() => Math.floor(gameDay(Date.now()) / 7) % 60);
+  const [featured] = useState(
+    () => Math.floor(gameDay(Date.now()) / 7) % names.length,
+  );
   const target = f.wish >= 0 ? f.wish : featured;
-  const allies = Array.from({ length: 100 }, (_, i) => pair(i))
+  const allies = Array.from({ length: pairCount }, (_, i) => pair(i))
     .filter((p) => p.includes(target))
     .map((p) => p.find((n) => n !== target)!)
     .filter((n) => f.owned[n]);
@@ -348,8 +351,8 @@ export function Wish({ f, change }: Props) {
         ))}
       </div>
       <p>
-        지정 진영에서 우선 모집합니다. 위의 신화와 군의 희귀는 해당 장수가 없어
-        같은 등급 전체에서 모집합니다.
+        촉·위·오는 모든 등급에서 지정 국가의 장수가 나옵니다. 군의 희귀 등급은
+        전체 국가에서 모집합니다.
       </p>
       <div className="signature">
         <b>

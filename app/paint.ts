@@ -21,7 +21,11 @@ function asset(path: string) {
   return img;
 }
 const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
-const actors = (id: number) => asset("/units/" + Math.floor(id / 6) + ".png");
+// Reuse matching weapon rigs, with separate costume palettes and motion tracks.
+const rig = (id: number) =>
+  [25, 27, 38, 29, 23, 54, 31, 24, 30, 55][id - 60] ?? id;
+const actors = (id: number) =>
+  asset("/units/" + Math.floor(rig(id) / 6) + ".png");
 const foe = (model: number) => asset(model < 9 ? "/rebel.png" : "/guard.png");
 const impact = () => asset("/impact.png");
 export function loadedArt(g: Match) {
@@ -37,6 +41,8 @@ export function loadedArt(g: Match) {
 }
 const contours = new Map<number, Path2D[]>();
 function actor(c: C, id: number, pose: number, scale: number) {
+  const hero = id;
+  id = rig(id);
   const idx = id * 10 + pose;
   const [x, y, w, h, paths] = frames[idx] as [
     number,
@@ -52,6 +58,21 @@ function actor(c: C, id: number, pose: number, scale: number) {
     contours.set(idx, clips);
   }
   c.save();
+  if (hero >= 60)
+    c.filter =
+      (c.filter === "none" ? "" : c.filter + " ") +
+      [
+        "saturate(.55) brightness(1.22)",
+        "hue-rotate(-28deg) saturate(1.3)",
+        "hue-rotate(-20deg) brightness(1.2)",
+        "saturate(.65) contrast(1.3)",
+        "hue-rotate(101deg)",
+        "hue-rotate(208deg)",
+        "saturate(.4)",
+        "hue-rotate(128deg)",
+        "saturate(.85) brightness(1.16)",
+        "hue-rotate(-15deg) saturate(.68)",
+      ][hero - 60];
   c.scale(size, size);
   c.translate(-x - w / 2, -y - h);
   for (const clip of clips) c.clip(clip);

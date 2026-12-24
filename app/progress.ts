@@ -13,10 +13,12 @@ import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist, replayMatch, trialTeam } from "./march";
 import { defense, defend, normalize, type Fort } from "./siege";
-import { firstOfficers, pools, tier, today } from "./heroes";
+import { firstOfficers, recruitment, heroCount, tier, today } from "./heroes";
 export function upgrade(old: Fort, choose = false) {
   const f = normalize(old);
   f.peak = Math.max(f.peak, f.wave - 1);
+  if (f.expanded && !f.history.includes("roster:0:70"))
+    f.history.push("roster:0:70");
   enlist(f, choose);
   if (!f.history.some((a) => a.startsWith("expedition:")))
     f.history.push(f.choosingFirst ? "expedition:0:pick" : "expedition:0:");
@@ -24,6 +26,8 @@ export function upgrade(old: Fort, choose = false) {
   return f;
 }
 export function modernize(f: Fort) {
+  f.expanded = true;
+  if (!f.history.includes("roster:0:70")) f.history.push("roster:0:70");
   f.fourCamps = true;
   if (!f.history.includes("factions:0:4")) f.history.push("factions:0:4");
   if (!f.epic) {
@@ -153,7 +157,7 @@ export function perkAction(
     }
   } else if (
     name === "gear" &&
-    i < 60 &&
+    i < heroCount &&
     f.owned[i] &&
     f.gear[i] < 5 &&
     f.coins >= gearCost(f, i)
@@ -174,7 +178,7 @@ export function perkAction(
     f.signup &&
     Number.isInteger(i) &&
     i >= 0 &&
-    i < 60
+    i < heroCount
   ) {
     f.ticket = false;
     invite(f, i, path);
@@ -182,8 +186,8 @@ export function perkAction(
     name === "legend" &&
     f.peak >= 30 &&
     !f.choiceTicket &&
-    tier(i) === 3 &&
-    i < 60
+    tier(i, f.expanded) === 3 &&
+    i < heroCount
   ) {
     f.choiceTicket = true;
     invite(f, i, path);
@@ -254,6 +258,7 @@ export function perkAction(
       skin: f.skin,
       choiceTicket: f.choiceTicket,
       history: f.history,
+      expanded: f.expanded,
       origin: f.origin,
       loginDay: f.loginDay,
       day: f.day,
@@ -275,6 +280,7 @@ export function perkAction(
     f.coins -= 25;
     f.spent += 25;
     f.merchant = f.wave;
+    const pools = recruitment(f.expanded);
     invite(f, pools[2][(f.seed + i) % pools[2].length], path);
   } else return false;
   f.history.push([name === "march" ? "sortie" : name, i, path, now].join(":"));
@@ -292,6 +298,7 @@ function invite(f: Fort, i: number, path: string) {
 export function restoreFort(input: Fort, now: number) {
   let f = defense(input.origin);
   f.legacy = true;
+  f.expanded = false;
   f.fourCamps = false;
   const login = new Set<number>();
   for (const entry of input.history) {
@@ -300,6 +307,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "roster" && arg === "70") {
+      f.expanded = true;
+      continue;
+    }
     if (name === "factions") {
       f.fourCamps = true;
       continue;
@@ -401,6 +412,7 @@ export function restoreFort(input: Fort, now: number) {
   }
   f.legacy = false;
   enlist(f);
+  f.expanded = true;
   f.history = [];
   f.fourCamps = true;
   return normalize(f);

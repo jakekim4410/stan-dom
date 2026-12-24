@@ -3,7 +3,7 @@ import { applyContact, technique, bias } from "./talent";
 import { concord } from "./growth";
 import { bonds, stats, rankOf, type Fort } from "./siege";
 import { attributes, signature } from "./doctrine";
-import { bossOf, pools } from "./heroes";
+import { bossOf, recruitment } from "./heroes";
 export const six = [24, 3, 2, 25, 22, 27];
 import { styles } from "./moves";
 export const tints = [
@@ -147,7 +147,7 @@ export function enlist(f: Fort, choose = false) {
   recruit(f, choose ? 0 : 1);
 }
 export function recruit(f: Fort, grade: number) {
-  const all = pools[grade],
+  const all = recruitment(f.expanded)[grade],
     available = all.filter((n) => !f.owned[n]);
   const list = available.length ? available : all;
   f.seed = (f.seed * 16807) % 2147483647;

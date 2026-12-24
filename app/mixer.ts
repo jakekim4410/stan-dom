@@ -144,15 +144,15 @@ export function speak(i: number, force = false) {
     (!force && now - voiceAt < 3300)
   )
     return false;
-  if (i !== 60 && !canHear(i)) return false;
+  if (i !== -1 && !canHear(i)) return false;
   hush();
   voiceAt = now;
-  if (i !== 60 && mix.dialogue === "device")
+  if (i !== -1 && mix.dialogue === "device")
     return sayKorean(i, mix, (active) => {
       talking = active;
       if (current) current.volume = target();
     });
-  const a = (spoken = i === 60 ? clip("vo60") : lineClip(i));
+  const a = (spoken = i === -1 ? clip("vo60") : lineClip(i));
   a.currentTime = 0;
   talking = true;
   a.volume = mix.voice / 100;

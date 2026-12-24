@@ -642,3 +642,116 @@
   font-size: 13px;
   border-radius: 7px;
 }
+
+.campaign .grades .nations {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.campaign .nations button {
+  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff2dc;
+}
+.campaign .nations small {
+  font-size: 11px;
+  color: #bdcddd;
+}
+.campaign .nations button:nth-child(2) {
+  color: #7effc3;
+}
+.campaign .nations button:nth-child(3) {
+  color: #7ccaff;
+}
+.campaign .nations button:nth-child(4) {
+  color: #ff9982;
+}
+.campaign .nations button:nth-child(5) {
+  color: #deb2ff;
+}
+.rosterSearch,
+.catalogCount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.rosterSearch input,
+.rosterSearch button {
+  min-height: 42px;
+  background: #091624;
+  border: 1px solid #526274;
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: #ffe7b8;
+  font-size: 14px;
+}
+.rosterSearch input {
+  min-width: 0;
+  flex: 1;
+  color: #fff;
+}
+.rosterSearch button[aria-pressed="true"] {
+  background: #644217;
+}
+.catalogCount {
+  font-size: 13px;
+  color: #d7e4f5;
+}
+.catalogCount b {
+  color: #ffde96;
+}
+.campaign .grades {
+  gap: 9px;
+}
+
+.storyButtons {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr 1fr;
+  gap: 4px;
+}
+.campaign .grades .storyButtons button {
+  white-space: nowrap;
+  background: #2d2521;
+  color: #ffdc99;
+  border: 1px solid #766146;
+  min-height: 37px;
+  padding: 4px 0;
+  font-size: clamp(11px, 3vw, 14px);
+  border-radius: 7px;
+}
+.campaign .grades .storyButtons button[aria-pressed="true"] {
+  color: #2f1a0b;
+  background: #ffce7c;
+}
+.bondStory {
+  background: linear-gradient(105deg, #442421, #1d202b);
+  padding: 12px;
+  color: #ffeccc;
+  line-height: 1.6;
+  font-size: 14px;
+  border-left: 3px solid #f0bb66;
+  border-radius: 5px;
+}
+.bondStory b {
+  color: #ffce7c;
+}
+.officerPreview:not([open]) {
+  margin-bottom: 0;
+}
+
+.campaign .grades .gallery.storyCast {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.campaign .grades .storyCast button {
+  padding: 3px 2px;
+}
+.campaign .grades .storyCast button b {
+  font-size: clamp(10px, 3vw, 13px);
+}
+.campaign .grades .storyCast button em {
+  font-size: 9px;
+  right: 1px;
+  top: 2px;
+}

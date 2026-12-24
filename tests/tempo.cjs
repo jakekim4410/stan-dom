@@ -175,10 +175,10 @@ assert.ok(lines[51].includes("태워"));
 for (let i = 0; i <= 6; i++)
   assert.ok(fs.statSync("public/omen" + i + ".webp").size > 10000);
 
-assert.equal(new Set(lines).size, 60);
+assert.equal(new Set(lines).size, 70);
 const tracks = new Set(),
   patterns = new Set();
-for (let id = 0; id < 60; id++) {
+for (let id = 0; id < 70; id++) {
   if (recordings.includes(id))
     assert.ok(fs.statSync("public/audio/cast/" + id + ".mp3").size > 1024);
   tracks.add(
@@ -226,10 +226,10 @@ for (let id = 0; id < 60; id++) {
     patterns.add(JSON.stringify(calls));
   }
 }
-assert.equal(tracks.size, 60);
-assert.equal(patterns.size, 300);
+assert.equal(tracks.size, 70);
+assert.equal(patterns.size, 350);
 console.log(
-  "PASS: 60 unique motion tracks, 300 distinct geometry traces, 60 lines, 57 Korean clips and increasing damage across every awakening",
+  "PASS: 70 unique motion tracks, 350 distinct geometry traces, 70 lines, 57 Korean clips and increasing damage across every awakening",
 );
 
 // A cast at either edge must not move the battlefield or detach the hit from the target.
@@ -321,7 +321,7 @@ global.SpeechSynthesisUtterance = class {
   }
 };
 assert.deepEqual(local.listKorean(), ["기기"]);
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 70; i++) {
   if (i === 42) continue;
   assert.ok(local.sayKorean(i, opts, () => {}));
   const a = utterances.at(-1);
@@ -330,7 +330,7 @@ for (let i = 0; i < 60; i++) {
   assert.equal(a.lang, "ko-KR");
   a.onend();
 }
-assert.equal(utterances.length, 59);
+assert.equal(utterances.length, 69);
 global.window = {
   STAN_KO_VOICES: ["offline"],
   ReactNativeWebView: { postMessage: (v) => packets.push(JSON.parse(v)) },
@@ -347,7 +347,7 @@ assert.equal(
 );
 local.cancelLine();
 console.log(
-  "PASS: local Korean only, 59 caption matches, Android bridge and offline fallback",
+  "PASS: local Korean only, 69 caption matches, Android bridge and offline fallback",
 );
 const mixer = require("../app/mixer.ts");
 assert.equal(mixer.defaults.dialogue, "text");
@@ -359,7 +359,7 @@ assert.equal(legacyMix.music, 24);
 assert.equal(legacyMix.effect, 49);
 global.document.documentElement = { classList: { toggle() {} } };
 mixer.configure(mixer.loadMix({ ...legacyMix, dialogue: "cast" }));
-for (let id = 0; id < 60; id++)
+for (let id = 0; id < 70; id++)
   assert.equal(mixer.canHear(id), recordings.includes(id));
 assert.ok(mixer.canHear(51));
 console.log(

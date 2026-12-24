@@ -1,6 +1,6 @@
 // Historical guest logs only. Keep this ruleset stable for pre-expedition saves.
 import { bonds, stats, type Fort } from "./siege";
-import { bossOf, tier } from "./heroes";
+import { bossOf, oldTier as tier } from "./heroes";
 export const six = [24, 3, 2, 25, 22, 27];
 import { styles } from "./moves";
 export const tints = [

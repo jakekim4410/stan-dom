@@ -75,7 +75,17 @@ import {
   chapter,
   type Match,
 } from "./march";
-import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
+import {
+  quality,
+  histories,
+  grade,
+  tier,
+  today,
+  side,
+  cities,
+  bossOf,
+  links,
+} from "./heroes";
 import { type Command } from "./engine";
 import { Inbox, Operations } from "./post";
 import { useStage, Mail, Recruit } from "./presentation";
@@ -1075,7 +1085,7 @@ export default function Defense({
                     배치 변경
                   </button>
                   <button onClick={() => show(5)}>
-                    장수록 {f.seen.filter(Boolean).length}/60{" "}
+                    장수록 {f.seen.filter(Boolean).length}/{names.length}{" "}
                     <ChevronRight size={14} />
                   </button>
                 </>
@@ -1567,6 +1577,9 @@ export default function Defense({
                   <h2>
                     {names[id]}　Lv.{stat.lv}
                   </h2>
+                  <small style={{ color: quality[tier(id)] }}>
+                    {camp[side(id)]} · {grade[tier(id)]} · {styles[id].name}
+                  </small>
                   <p>보유 군량 {f.coins}</p>
                   {hint && (
                     <div role="status" className="signature">
@@ -1634,6 +1647,7 @@ export default function Defense({
                       {f.gear[id] === 5 ? "최대" : gearCost(f, id)}
                     </button>
                   </div>
+                  {histories[id] && <p>{histories[id]}</p>}
                   <button onClick={() => show(16)}>전우와 열전 ›</button>
                 </div>
               ) : tab === 17 ? (

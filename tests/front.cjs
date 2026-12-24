@@ -27,7 +27,7 @@ const { talents } = require("../app/talent.ts");
 const { metric } = require("../app/contest.ts");
 assert.equal(metric({ clean: true, mode: 0, wave: 5 }, 13), 5);
 assert.equal(metric({ clean: false, mode: 0, wave: 5 }, 13), 0);
-assert.equal(new Set(talents).size, 60);
+assert.equal(new Set(talents).size, 70);
 const cache = new Map();
 global.localStorage = {
   getItem: (k) => cache.get(k),
@@ -35,7 +35,7 @@ global.localStorage = {
   removeItem: (k) => cache.delete(k),
 };
 const now = 1789052000000;
-for (let id = 0; id < 60; id++) {
+for (let id = 0; id < 70; id++) {
   const f = modernize(upgrade(defense(48767)));
   f.towers = [0, id + 1, 0, 0, 0, 0];
   f.owned[id] = 1;
@@ -159,6 +159,6 @@ saved.seen.fill(1);
 assert(perkAction(saved, "collectionChest", 2, "", now));
 assert(!perkAction(saved, "collectionChest", 2, "", now));
 console.log(
-  "PASS 60 generals, replays, save restoration, checkpoint, reward limits",
+  "PASS 70 generals, replays, save restoration, checkpoint, reward limits",
   max,
 );

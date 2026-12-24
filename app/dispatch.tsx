@@ -1,4 +1,4 @@
-import { type Fort } from "./siege";
+import { names, type Fort } from "./siege";
 import { chapters } from "./march";
 import {
   bannerTitle,
@@ -117,7 +117,7 @@ export function Journal({
       </div>
       {prizes(live ? f.seasonMarks : 0)}
       <h3>
-        {bannerTitle(total)}　·　{total}/60명 수집
+        {bannerTitle(total)}　·　{total}/{names.length}명 수집
       </h3>
       <div className="prizeRow">
         {collections.map((n, i) => (

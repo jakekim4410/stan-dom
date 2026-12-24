@@ -6,16 +6,25 @@ export function Portrait({ id, asc = 0 }: { id: number; asc?: number }) {
       className="portrait"
       data-asc={asc}
       style={{
-        backgroundImage: "url(/ascend" + Math.floor(id / 12) + ".webp)",
-        backgroundSize: "400% 300%",
+        backgroundImage:
+          id >= 60
+            ? "url(/legends.png)"
+            : "url(/ascend" + Math.floor(id / 12) + ".webp)",
+        backgroundSize: id >= 60 ? "500% 200%" : "400% 300%",
         backgroundPosition:
-          ((id % 4) * 100) / 3 + "% " + Math.floor((id % 12) / 4) * 50 + "%",
+          id >= 60
+            ? (id % 5) * 25 + "% " + (id >= 65 ? 100 : 0) + "%"
+            : ((id % 4) * 100) / 3 +
+              "% " +
+              Math.floor((id % 12) / 4) * 50 +
+              "%",
         borderColor: quality[tier(id)],
       }}
     />
   );
 }
 export function Classic({ id }: { id: number }) {
+  if (id >= 60) return <Portrait id={id} />;
   const big = id >= 12,
     n = big ? id - 12 : id,
     x = big ? 8 : 4,

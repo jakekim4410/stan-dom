@@ -1,6 +1,6 @@
 // Frozen v1 simulation for validating guest histories written before fixed formations.
 import { bonds, stats, type Fort } from "./siege";
-import { bossOf, tier } from "./heroes";
+import { bossOf, oldTier as tier } from "./heroes";
 import { chapter, six } from "./march";
 export function kind(id: number) {
   const i = six.indexOf(id);

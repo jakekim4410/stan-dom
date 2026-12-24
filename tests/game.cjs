@@ -19,7 +19,8 @@ const f = defense();
 f.owned[4] = f.owned[8] = 1;
 assert.equal(defend(f, "build", 0, "4"), 1);
 assert.equal(defend(f, "build", 1, "8"), 1);
-assert.equal(bonds(f).common, 3);
+assert.equal(bonds({ ...f, expanded: false }).common, 3);
+assert.equal(bonds(f).common, 2);
 assert.equal(stats(1, f).damage, 24);
 for (let seed = 1; seed <= 100; seed++) {
   const a = defense(seed);
@@ -154,7 +155,7 @@ async function send(body, token = "alice", route = POST) {
     perkAction(f, "march", 1, "", now);
     assert.deepEqual(f.owned, owned);
   }
-  assert.equal(firsts.size, 15);
+  assert.deepEqual(firsts, new Set(require("../app/heroes.ts").pools[1]));
   const historical = require("../app/guardReplay.ts"),
     former = defense(71);
   historical.enlist(former);
@@ -229,13 +230,13 @@ async function send(body, token = "alice", route = POST) {
   assert.equal(frames.length, 600);
   const { signature, explain } = require("../app/doctrine.ts");
   assert.equal(
-    new Set(Array.from({ length: 60 }, (_, id) => signature(id))).size,
-    60,
+    new Set(Array.from({ length: 70 }, (_, id) => signature(id))).size,
+    70,
   );
-  for (let id = 0; id < 60; id++)
+  for (let id = 0; id < 70; id++)
     assert.equal(explain(id).split(" · ").filter(Boolean).length, 3);
-  assert.equal(new Set(styles.map((m) => m.name)).size, 60);
-  assert.equal(new Set(styles.map((m) => m.poses.join(""))).size, 60);
+  assert.equal(new Set(styles.map((m) => m.name)).size, 70);
+  assert.equal(new Set(styles.map((m) => m.poses.join(""))).size, 70);
   const v1 = defense();
   historical.enlist(v1);
   v1.history.push("update:0:");
@@ -244,7 +245,7 @@ async function send(body, token = "alice", route = POST) {
   while (!prev.end) old.advance(v1, prev, prev.tick === 8 ? 0 : -1);
   v1.history.push("march:1:" + prev.events.join(","));
   assert.equal(restoreFort(v1, now).stage, 2);
-  for (let id = 0; id < 60; id++) {
+  for (let id = 0; id < 70; id++) {
     const f = upgrade(defense());
     f.owned[id] = 1;
     f.towers = [id + 1, 0, 0, 0, 0, 0];
@@ -306,7 +307,7 @@ async function send(body, token = "alice", route = POST) {
   assert.ok(perkAction(army, "refund", 0, "", now));
   assert.equal(points(army), 10);
   console.log(
-    "PASS: 600 cells, 60 unique skills, mobile formation, delayed impacts, miss, skill tree, v1 save",
+    "PASS: 600 cells, 70 unique skills, mobile formation, delayed impacts, miss, skill tree, v1 save",
   );
   // Forced ranged encounter with no friendly archers or casters.
   const front = upgrade(defense());
@@ -365,7 +366,7 @@ async function send(body, token = "alice", route = POST) {
   advance(lastStand, fight, 7);
   assert.ok(fight.end && !fight.won && fight.life > 0);
   console.log("PASS: permanent death, manual boss rescue once, wipe defeat");
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 70; i++) {
     const reward = upgrade(defense());
     assert.ok(!perkAction(reward, "gift", i, "", now));
     require("../app/progress.ts").benefit(reward, now);
@@ -470,7 +471,7 @@ async function send(body, token = "alice", route = POST) {
   assert.equal(capMinutes(camp), 960);
   assert.ok(perkAction(camp, "formation", 4, "", now));
   assert.ok(perkAction(camp, "deploy", 4, "", now));
-  const oldV3 = upgrade(defense(76));
+  const oldV3 = upgrade({ ...defense(76), expanded: false, history: [] });
   oldV3.reform = false;
   oldV3.history = ["expedition:0:", "advance:1:"];
   assert.ok(require("../app/march.ts").complete(oldV3, 1, ""));
@@ -549,7 +550,7 @@ async function send(body, token = "alice", route = POST) {
   assert.equal(rewardSave.save.fort.coins, restore.save.fort.coins + 1200);
   global.fetch = originalFetch;
   console.log(
-    "PASS: melee vs archer, casualties, 60 gift selections, Google account binding and Toss mock checkout",
+    "PASS: melee vs archer, casualties, 70 gift selections, Google account binding and Toss mock checkout",
   );
   const resetRequest = {
     version: rewardSave.version,

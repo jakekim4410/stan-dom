@@ -79,6 +79,16 @@ const tracks: Keys[] = [
   [-17, -5, 12, 5, 42, -13, 27, 4, 19, 19, -3, 14],
   [-7, -6, 5, -11, 26, -9, 4, 15, 8, -9, 6, -7],
   [-10, -4, -5, -4, 46, -14, 13, 26, 16, 9, 11, 3],
+  [-14, 2, -14, 23, 43, -9, 41, 4, 23, 12, 3, 8],
+  [-8, 3, -7, -16, 31, -17, 10, 18, 10, 5, 1, 4],
+  [-4, 7, 5, -7, 23, -16, 14, 9, 17, 0, 4, -6],
+  [-17, 1, -21, -5, 35, -30, 28, 1, 34, 7, 2, 12],
+  [-9, 3, 4, -22, 23, -25, 29, 17, 22, 9, 0, -5],
+  [-4, 1, 6, 5, 24, 2, 8, 4, 14, 6, 1, 2],
+  [-7, 1, -6, -5, 5, -13, 18, 1, 9, 1, 0, 4],
+  [-11, 2, 9, 9, 25, -24, 33, 7, 31, 8, 3, 6],
+  [-14, 3, -12, 22, 36, -16, 38, 4, 28, 8, 0, 2],
+  [-6, 1, -9, 16, 6, -14, 34, 10, 24, 9, 2, 14],
 ];
 export function motion(id: number, phase: number) {
   const v = [0, 0, 0, ...tracks[id], 0, 0, 0],
@@ -102,8 +112,10 @@ function sheet(index: number) {
   }
   return image;
 }
+const emblem = (id: number) =>
+  [25, 49, 38, 41, 23, 54, 31, 24, 30, 48][id - 60] ?? id;
 export function summonReady(id: number) {
-  const group = [sheet(1 + Math.floor(id / 12)), sheet(6)];
+  const group = [sheet(1 + Math.floor(emblem(id) / 12)), sheet(6)];
   if ([3, 10, 12, 14, 18, 29, 41, 43, 53].includes(id)) group.push(sheet(0));
   return group.every((s) => s.complete && s.naturalWidth > 0);
 }
@@ -206,8 +218,8 @@ export function summon(
     ratio = 0.5,
   ) {
     draw(
-      1 + Math.floor(id / 12),
-      id % 12,
+      1 + Math.floor(emblem(id) / 12),
+      emblem(id) % 12,
       x,
       y,
       w * scale,
@@ -654,6 +666,55 @@ export function summon(
     case 59:
       rush(456, 138, -0.15);
       if (hit) fx(spark, 66, 10, 404);
+      break;
+    case 60:
+      rush(485, 52, -0.08);
+      if (hit) {
+        fx(dust, -56, 12, 350);
+        fx(slash, 44, -22, 310, -0.23);
+      }
+      break;
+    case 61:
+      rise(402, -48);
+      if (hit) batch(5, (j) => fx(fire, (j - 2) * 62, -12, 180 + j * 15));
+      break;
+    case 62:
+      descend(331, -0.21);
+      if (hit) fx(thunder, 0, -89, 391, 0.13);
+      break;
+    case 63:
+      descend(399, 0.42);
+      if (hit) {
+        fx(rock, 24, 0, 321);
+        fx(blast, 0, 9, 382);
+      }
+      break;
+    case 64:
+      rush(382, 114, 0.13);
+      if (hit) salvo(7, -0.12);
+      break;
+    case 65:
+      rise(411, -16);
+      if (hit) fx(petals, 0, -51, 394);
+      break;
+    case 66:
+      rise(362, 8);
+      if (hit) fx(ice, 0, -36, 360);
+      break;
+    case 67:
+      rush(357, 66, -0.23);
+      if (hit) batch(3, (j) => fx(slash, 20, -26, 321, j * 1.05));
+      break;
+    case 68:
+      rush(418, 85, -0.12);
+      if (hit) fx(spark, 32, -7, 344);
+      break;
+    case 69:
+      rush(451, 34, 0.08);
+      if (hit) {
+        fx(surf, 6, 5, 414);
+        fx(fire, -38, -23, 231);
+      }
       break;
   }
   if (hit) {

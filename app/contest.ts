@@ -1,6 +1,6 @@
 import { replayMatch } from "./march";
 import { defense } from "./siege";
-import { today, weekOf, raidHP, cities, tier } from "./heroes";
+import { today, weekOf, raidHP, cities, tier, heroCount } from "./heroes";
 export type Entry = {
   stamps?: number[];
   support?: number;
@@ -53,22 +53,24 @@ export const awards = [
   "정복자",
   "불패의 군단",
 ];
-export function roster(day: number) {
+export function roster(day: number, expanded = true) {
+  const size = expanded ? heroCount : 60;
   const ids = [1, 5, 9, 13, 29, 45, 3, 4, 25, 26, 23, 28];
-  for (let i = 0; i < 60; i++) {
-    const id = 1 + ((day * 13 + i * 17) % 60);
+  for (let i = 0; i < size; i++) {
+    const id = 1 + ((day * 13 + i * 17) % size);
     if (!ids.includes(id) && ids.length < 18) ids.push(id);
   }
   return ids;
 }
 export function scenario(run: Run) {
   const f = defense(run.day);
+  f.expanded = run.rules === undefined || run.rules >= 4;
   f.fourCamps = run.rules === undefined || run.rules >= 3;
   f.epic = run.rules !== 1;
   f.wave = run.wave;
   f.towers = run.line.slice();
   f.owned.fill(0);
-  for (const v of roster(run.day)) f.owned[v - 1] = 1;
+  for (const v of roster(run.day, f.expanded)) f.owned[v - 1] = 1;
   f.mode = run.mode === 1 ? "raid" : "contest";
   f.day = run.day;
   return f;
@@ -100,13 +102,20 @@ export function evaluate(
   const ids = line.filter((v) => v !== 0);
   if (
     !ids.length ||
-    ids.some((v) => !roster(day).includes(v)) ||
+    ids.some(
+      (v) =>
+        !roster(day, run.rules === undefined || run.rules >= 4).includes(v),
+    ) ||
     new Set(ids).size !== ids.length
   )
     return null;
   const g = replayMatch(scenario(run), bolts);
   if (!g?.won) return null;
-  const cost = ids.reduce((v, i) => v + 10 + tier(i - 1) * 8, 0);
+  const cost = ids.reduce(
+    (v, i) =>
+      v + 10 + tier(i - 1, run.rules === undefined || run.rules >= 4) * 8,
+    0,
+  );
   const score =
     mode === 1
       ? g.damage
@@ -116,7 +125,7 @@ export function evaluate(
     mode,
     wave,
     line,
-    rules: run.rules === 2 ? 2 : 3,
+    rules: run.rules === 2 ? 2 : run.rules === 3 ? 3 : 4,
     bolts: g.events.join(","),
     id: player.id,
     score,
@@ -142,7 +151,7 @@ export function metric(r: RecordRow, i: number) {
       r.wave % 3 === 0 ? 2000 - r.time : 0,
       r.life === 100 ? r.wave : 0,
       r.wave * 1000 - r.cost,
-      heroes.every((v) => !tier(v - 1)) ? r.wave : 0,
+      heroes.every((v) => !tier(v - 1, (r.rules ?? 1) >= 4)) ? r.wave : 0,
       heroes.length === 1 ? r.wave : 0,
       r.collection,
       r.rookie ? r.wave : 0,

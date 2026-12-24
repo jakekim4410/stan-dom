@@ -63,14 +63,26 @@ export const talents = [
   "패왕 | 연속 처치마다 공격 범위 확대",
   "일제 | 네 발마다 화살 세 발 추가",
   "제왕 | 여섯 타마다 전군 기력과 체력 회복",
+  "서량 | 첫 타 두 배 · 기병 상대 피해 +40%",
+  "연환 | 세 타마다 두 적 추가 공격 · 주 대상 둔화",
+  "기습 | 적장 시전 중 공격하면 시전 차단",
+  "호위 | 네 타마다 체력이 낮은 동료 보호",
+  "절로 | 궁병 우선 공격 · 피해 +45%",
+  "군량 | 다섯 타마다 전군 체력 6% 회복",
+  "엄진 | 세 타마다 자신에게 보호막",
+  "제위 | 적 처치마다 피해 +8% · 최대 5중첩",
+  "선등 | 첫 세 타의 공격 간격 35% 단축",
+  "잠행 | 네 타마다 한 적 추가 공격 · 기절",
 ];
 export function bias(u: Unit, e: Unit) {
   switch (u.id) {
     case 6:
+    case 64:
     case 22:
       return e.k === 2 ? -760 : 0;
     case 12:
       return e.k === 3 ? -750 : 0;
+    case 62:
     case 27:
       return e.wind ? -410 : 0;
     case 32:
@@ -344,6 +356,42 @@ export function technique(g: Match, u: Unit, v: Unit, modern = true) {
           gain(h, 10);
           heal(h, 0.07);
         });
+      break;
+    case 60:
+      power = (n === 1 ? 2 : 1) * (v.k === 1 ? 1.4 : 1);
+      break;
+    case 61:
+      if (n % 3 === 0) {
+        extra = 2;
+        chill = 35;
+      }
+      break;
+    case 62:
+      if (v.k === 5 && v.wind) stun(15);
+      break;
+    case 63:
+      if (n % 4 === 0) guard(weak);
+      break;
+    case 64:
+      if (v.k === 2) power = 1.45;
+      break;
+    case 65:
+      if (n % 5 === 0) live.forEach((h) => heal(h, 0.06));
+      break;
+    case 66:
+      if (n % 3 === 0) guard(u);
+      break;
+    case 67:
+      power += 0.08 * Math.min(u.kills, 5);
+      break;
+    case 68:
+      if (n <= 3) haste = 0.65;
+      break;
+    case 69:
+      if (n % 4 === 0) {
+        extra = 1;
+        stun(18);
+      }
       break;
   }
   return { power, extra, haste, force, interrupt, chill };
