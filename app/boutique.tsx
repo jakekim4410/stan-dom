@@ -1,4 +1,6 @@
-import { useEffect, useState, useEffectEvent } from "react";
+import { previewMove } from "./paint";
+import { unit } from "./march";
+import { useRef, useEffect, useState, useEffectEvent } from "react";
 import { client } from "./cloud";
 import type { Fort } from "./siege";
 import type { Command } from "./engine";
@@ -226,6 +228,9 @@ export function Boutique({
   account: () => void;
   allow: boolean;
 }) {
+  const [group, groupBy] = useState(0);
+  const [preview, tryOn] = useState(0);
+  const leader = (f.towers.find(Boolean) || 1) - 1;
   return (
     <div className="storefront">
       <h2>보급과 외형</h2>
@@ -233,66 +238,108 @@ export function Boutique({
         계정당 상품별 1회 · 경쟁전 능력치와 승패에는 영향을 주지 않습니다. 기간
         상품은 첫 지급부터 30일입니다.
       </p>
-      {offers.map((item) => {
-        const owned = f.paid.includes(item.id),
-          available = shop.native
-            ? !!shop.prices[item.id] && !!shop.account
-            : shop.mode !== "off";
-        const until =
-          item.id === "season"
-            ? f.seasonUntil
-            : item.id === "supply"
-              ? f.supplyUntil
-              : 0;
-        const skin =
-          item.id === "legend_skin" ? 1 : item.id === "war_god" ? 2 : 0;
-        return (
-          <div className="depot" key={item.id}>
-            <strong>{item.name}</strong>
-            <p>{item.info}</p>
-            {owned ? (
-              skin ? (
+      <div className="tabs">
+        {["전체", "성장", "30일", "외형"].map((name, i) => (
+          <button
+            key={name}
+            className={group === i ? "marked" : ""}
+            aria-pressed={group === i}
+            onClick={() => groupBy(i)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {(!group || group === 3) && (
+        <div className="shopTry">
+          <div className="commandGrid">
+            {["기본", "은빛 갑옷", "무신 각성"].map((name, i) => (
+              <button
+                key={i}
+                aria-pressed={preview === i}
+                onClick={() => tryOn(i)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p>출전 장수 외형 미리보기 · 구매 없이 확인</p>
+          <CostumePreview id={leader} rank={f.asc[leader]} costume={preview} />
+        </div>
+      )}
+      {offers
+        .slice()
+        .sort((a, b) => a.price - b.price)
+        .filter(
+          (item) =>
+            !group ||
+            group ===
+              (["legend_skin", "war_god"].includes(item.id)
+                ? 3
+                : ["season", "supply"].includes(item.id)
+                  ? 2
+                  : 1),
+        )
+        .map((item) => {
+          const owned = f.paid.includes(item.id),
+            available = shop.native
+              ? !!shop.prices[item.id] && !!shop.account
+              : shop.mode !== "off";
+          const until =
+            item.id === "season"
+              ? f.seasonUntil
+              : item.id === "supply"
+                ? f.supplyUntil
+                : 0;
+          const skin =
+            item.id === "legend_skin" ? 1 : item.id === "war_god" ? 2 : 0;
+          return (
+            <div className="depot" key={item.id}>
+              <strong>{item.name}</strong>
+              <p>{item.info}</p>
+              {owned ? (
+                skin ? (
+                  <button
+                    className="row"
+                    onClick={() =>
+                      change(["costume", f.costume === skin ? 0 : skin])
+                    }
+                  >
+                    {f.costume === skin ? "착용 해제" : "착용"}
+                  </button>
+                ) : (
+                  <small>
+                    {until
+                      ? until > now
+                        ? Math.ceil((until - now) / 86400000) + "일 남음"
+                        : "이용 종료"
+                      : "지급 완료"}
+                  </small>
+                )
+              ) : (
                 <button
                   className="row"
-                  onClick={() =>
-                    change(["costume", f.costume === skin ? 0 : skin])
-                  }
+                  disabled={!available || shop.busy || (member && !allow)}
+                  onClick={() => (member ? shop.buy(item.id) : account())}
                 >
-                  {f.costume === skin ? "착용 해제" : "착용"}
+                  {!available
+                    ? "판매 준비 중"
+                    : !member
+                      ? "로그인 후 구매"
+                      : shop.native
+                        ? "Google Play"
+                        : shop.mode === "test"
+                          ? "테스트 결제"
+                          : "카드 결제"}
+                  <b>
+                    {(shop.native && shop.prices[item.id]) ||
+                      item.price.toLocaleString("ko-KR") + "원"}
+                  </b>
                 </button>
-              ) : (
-                <small>
-                  {until
-                    ? until > now
-                      ? Math.ceil((until - now) / 86400000) + "일 남음"
-                      : "이용 종료"
-                    : "지급 완료"}
-                </small>
-              )
-            ) : (
-              <button
-                className="row"
-                disabled={!available || shop.busy || (member && !allow)}
-                onClick={() => (member ? shop.buy(item.id) : account())}
-              >
-                {!available
-                  ? "판매 준비 중"
-                  : !member
-                    ? "로그인 후 구매"
-                    : shop.native
-                      ? "Google Play"
-                      : shop.mode === "test"
-                        ? "테스트 결제"
-                        : "카드 결제"}
-                <b>
-                  {(shop.native && shop.prices[item.id]) ||
-                    item.price.toLocaleString("ko-KR") + "원"}
-                </b>
-              </button>
-            )}
-          </div>
-        );
-      })}
+              )}
+            </div>
+          );
+        })}
       <div className="palaceView">
         <strong>金龍　금룡야연</strong>
       </div>
@@ -352,5 +399,36 @@ export function Boutique({
         </button>
       )}
     </div>
+  );
+}
+
+function CostumePreview({
+  id,
+  rank,
+  costume,
+}: {
+  id: number;
+  rank: number;
+  costume: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx) return;
+    const u = unit(id, 0, 0, 0, 100),
+      low =
+        matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.classList.contains("lowMotion");
+    let step = 0;
+    const t = setInterval(() => {
+      if (previewMove(ctx, u, step, low, rank, costume)) {
+        step++;
+        if (low) clearInterval(t);
+      }
+    }, 67);
+    return () => clearInterval(t);
+  }, [id, rank, costume]);
+  return (
+    <canvas width={360} height={180} ref={ref} aria-label="출전 장수 외형" />
   );
 }

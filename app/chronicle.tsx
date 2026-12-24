@@ -1,5 +1,7 @@
+import { PactList } from "./council";
+import { oaths } from "./oath";
 import { talents } from "./talent";
-import { grade, pools, today as gameDay } from "./heroes";
+import { weekOf, grade, pools, today as gameDay } from "./heroes";
 import { useState, useEffect, useRef } from "react";
 import { type Fort, names, han, camp } from "./siege";
 import { type Command } from "./engine";
@@ -56,14 +58,25 @@ export function CutIn({ g }: { g: Match }) {
         <small>
           {names[id]} {han[id]}　·　{titles[rank]} {"✦".repeat(rank)}
         </small>
-        <b>{g.caster === 6 ? "도원결의" : s.name}</b>
+        <b>
+          {g.oath >= 0
+            ? oaths[g.oath].skill
+            : g.caster === 6
+              ? "도원결의"
+              : (rank === 5 ? "진 · " : "") + s.name}
+        </b>
       </div>
     </div>
   ) : g.impactCount ? (
     <div className="totalHit">
       <small>
         {rank > 0 ? rank + "각 · " : ""}
-        {g.impactCount}명 적중　·　{g.caster === 6 ? "도원결의" : s.name}
+        {g.impactCount}명 적중　·　
+        {g.oath >= 0
+          ? oaths[g.oath].skill
+          : g.caster === 6
+            ? "도원결의"
+            : (rank === 5 ? "진 · " : "") + s.name}
       </small>
       <b>{g.impact.toLocaleString()}</b>
     </div>
@@ -112,7 +125,11 @@ export function Showcase({ id, n }: { id: number; n: number }) {
       </div>
       <small>
         {styles[id].name} · 공격 계수 ×{(1.8 + rank * 0.18).toFixed(2)} ·{" "}
-        {["기본", "충격 불꽃", "강화 연출", "광역 연출", "최종 연출"][rank]}
+        {
+          ["기본", "충격 불꽃", "강화 연출", "광역 연출", "광륜", "진 궁극기"][
+            rank
+          ]
+        }
       </small>
       <button
         className="voiceLine"
@@ -143,7 +160,7 @@ export function Awakening({ f, change, id }: { id: number } & Props) {
   const [reveal, open] = useState(false),
     { n, cost, ok, xp, need } = threshold(f, id);
   const next = structuredClone(f);
-  next.asc[id] = Math.min(4, n + 1);
+  next.asc[id] = Math.min(5, n + 1);
   const a = attributes(f, id),
     b = attributes(next, id);
   return (
@@ -159,16 +176,16 @@ export function Awakening({ f, change, id }: { id: number } & Props) {
           </h2>
           <strong>
             {"✦".repeat(n)}
-            {"◇".repeat(4 - n)}
+            {"◇".repeat(5 - n)}
           </strong>
           <p>
             전투력 {might(f, id).toLocaleString()}
-            {n < 4 ? " → " + might(next, id).toLocaleString() : ""}
+            {n < 5 ? " → " + might(next, id).toLocaleString() : ""}
           </p>
         </div>
       </div>
       <Demo key={id + "_" + n} id={id} n={n} />
-      {n < 4 ? (
+      {n < 5 ? (
         <>
           <div className="ascTrack">
             <b>
@@ -187,6 +204,7 @@ export function Awakening({ f, change, id }: { id: number } & Props) {
                 "금빛 후광",
                 "삼색 깃과 진영 군마 · 이동 시 탑승",
                 "천상의 광륜",
+                "진 궁극기 · 추가 대상 3명과 금룡 인장",
               ][n]
             }{" "}
             해금 · 궁극기 배율 +0.18
@@ -205,7 +223,7 @@ export function Awakening({ f, change, id }: { id: number } & Props) {
           </button>
         </>
       ) : (
-        <h3>최종 각성 · 천하무쌍</h3>
+        <h3>최종 각성 · 진 무신</h3>
       )}
       {reveal && (
         <button className="ascReveal" onClick={() => open(false)}>
@@ -276,6 +294,7 @@ export function Chronicle({ f, change }: Props) {
       <h3>
         전투력 {strength(f).toLocaleString()} · 군량 {f.coins}
       </h3>
+      <PactList f={f} change={change} />
       {k < 16 && (
         <div className="chapterEvent">
           <small>
@@ -309,28 +328,34 @@ export function Chronicle({ f, change }: Props) {
           </p>
         ))}
       </details>
-      <h3>전우 인연 · {active.length}쌍 발동</h3>
-      <p>
-        기존 인연 외에 전우 한 쌍마다 전군 평타 피해 +4%. 현재 +
-        {4 * active.length}%
-      </p>
-      {Array.from({ length: pairCount }, (_, i) => i)
-        .sort((a, b) => Number(active.includes(b)) - Number(active.includes(a)))
-        .map((i) => {
-          const [a, b] = pair(i);
-          return (
-            <p key={i}>
-              {active.includes(i) ? "✦" : "◇"} {names[a]} × {names[b]}　
-              {[a, b].filter((id) => f.owned[id]).length}/2
-            </p>
-          );
-        })}
+      <details>
+        <summary>기본 인연 더보기</summary>
+        <h3>전우 인연 · {active.length}쌍 발동</h3>
+        <p>
+          기존 인연 외에 전우 한 쌍마다 전군 평타 피해 +4%. 현재 +
+          {4 * active.length}%
+        </p>
+        {Array.from({ length: pairCount }, (_, i) => i)
+          .sort(
+            (a, b) => Number(active.includes(b)) - Number(active.includes(a)),
+          )
+          .map((i) => {
+            const [a, b] = pair(i);
+            return (
+              <p key={i}>
+                {active.includes(i) ? "✦" : "◇"} {names[a]} × {names[b]}　
+                {[a, b].filter((id) => f.owned[id]).length}/2
+              </p>
+            );
+          })}
+      </details>
     </>
   );
 }
 export function Wish({ f, change }: Props) {
   const [featured] = useState(
-    () => Math.floor(gameDay(Date.now()) / 7) % names.length,
+    () =>
+      pools[3][Math.floor(weekOf(gameDay(Date.now())) / 7) % pools[3].length],
   );
   const target = f.wish >= 0 ? f.wish : featured;
   const allies = Array.from({ length: pairCount }, (_, i) => pair(i))
@@ -362,7 +387,8 @@ export function Wish({ f, change }: Props) {
         <br />
         보유 전우 · {allies.map((i) => names[i]).join(" · ") || "없음"}
         <br />
-        추천은 모집 확률에 영향을 주지 않습니다.
+        희망 명단은 일반 모집 확률에 영향을 주지 않습니다. 이번 주{" "}
+        {names[featured]} 확률 상승은 천하의 주간 열전 1승 보상에만 적용됩니다.
       </div>
       <div className="pact">
         <select
@@ -393,6 +419,37 @@ export function Wish({ f, change }: Props) {
           확정 영입 · {f.seals}/80
         </button>
       </div>
+      <details className="edictList">
+        <summary>희망 명단 · 대표 1명과 후보 2명</summary>
+        <p>
+          후보를 누르면 대표와 교체합니다. 확정 영입은 대표 장수에게 적용됩니다.
+        </p>
+        {f.reserveWishes.map((i) => (
+          <div className="commandGrid" key={i}>
+            <button onClick={() => change(["wish", i])}>
+              {names[i]} · 대표로
+            </button>
+            <button onClick={() => change(["pinWish", i])}>후보 해제</button>
+          </div>
+        ))}
+        <select
+          aria-label="희망 후보 추가"
+          value=""
+          disabled={f.reserveWishes.length >= 2}
+          onChange={(e) =>
+            e.target.value && change(["pinWish", +e.target.value])
+          }
+        >
+          <option value="">후보 추가</option>
+          {names.map((n, i) =>
+            i !== f.wish && !f.reserveWishes.includes(i) ? (
+              <option key={i} value={i}>
+                {n}
+              </option>
+            ) : null,
+          )}
+        </select>
+      </details>
       <small>모집 1회당 인장 1개 · 80개로 선택한 장수를 추가 영입</small>
     </>
   );

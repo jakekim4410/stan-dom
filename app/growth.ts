@@ -2,11 +2,11 @@ import { styles } from "./moves";
 import { type Fort, construct, stats } from "./siege";
 import { attributes } from "./doctrine";
 import { side, tier, heroCount } from "./heroes";
-export const titles = ["의병", "명장", "무성", "군신", "천하무쌍"];
+export const titles = ["의병", "명장", "무성", "군신", "천하무쌍", "진 무신"];
 export function threshold(f: Fort, id: number) {
   const n = f.asc[id],
-    need = [1, 5, 15, 35][n],
-    cost = [25, 100, 300, 800][n],
+    need = [1, 5, 15, 35, 60][n],
+    cost = [25, 100, 300, 800, 1200][n],
     xp =
       f.merits[id] +
       (f.owned[id] - 1) * 3 +
@@ -17,7 +17,8 @@ export function threshold(f: Fort, id: number) {
     need,
     cost,
     xp,
-    ok: !!f.owned[id] && n < 4 && f.coins >= cost && xp >= need,
+    ok:
+      !!f.owned[id] && n < (f.dynasty ? 5 : 4) && f.coins >= cost && xp >= need,
   };
 }
 export function might(f: Fort, id: number) {
@@ -63,7 +64,23 @@ export const gearCost = (f: Fort, i: number) =>
   Math.ceil((50 + 25 * f.gear[i]) * (f.arts[3] === 1 ? 0.8 : 1));
 export function evolve(f: Fort, name: string, i: number, path: string) {
   if (!f.epic || !Number.isInteger(i) || i < 0) return false;
-  if (name === "prepare") {
+  if (
+    f.dynasty &&
+    name === "equipOrder" &&
+    i < heroCount &&
+    f.owned[i] &&
+    f.gear[i] < 5 &&
+    f.weaponOrders > 0
+  ) {
+    f.gear[i]++;
+    f.weaponOrders--;
+  } else if (f.dynasty && name === "pinWish" && i < heroCount) {
+    if (f.reserveWishes.includes(i))
+      f.reserveWishes = f.reserveWishes.filter((n) => n !== i);
+    else if (f.reserveWishes.length < 2 && i !== f.wish)
+      f.reserveWishes.push(i);
+    else return false;
+  } else if (name === "prepare") {
     if (
       i !== f.stage ||
       f.mode !== "normal" ||
@@ -103,8 +120,13 @@ export function evolve(f: Fort, name: string, i: number, path: string) {
   } else if (name === "art" && i < 10 && f.cleared >= 1 + Math.floor(i / 2) * 3)
     f.arts[Math.floor(i / 2)] = i % 2;
   else if (name === "banner" && i <= (f.fourCamps ? 4 : 3)) f.banner = i - 1;
-  else if (name === "wish" && i < heroCount) f.wish = i;
-  else if (
+  else if (name === "wish" && i < heroCount) {
+    if (f.reserveWishes.includes(i))
+      f.reserveWishes = f.reserveWishes
+        .map((n) => (n === i ? f.wish : n))
+        .filter((n) => n >= 0);
+    f.wish = i;
+  } else if (
     name === "selectHero" &&
     i === f.wish &&
     i < heroCount &&

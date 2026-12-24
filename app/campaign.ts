@@ -1,3 +1,4 @@
+import { scenarios } from "./oath";
 import type { Match } from "./march";
 import type { Fort } from "./siege";
 export const goals = [
@@ -19,7 +20,7 @@ export const lessons = [
   "활을 든 적을 눌러 전군의 공격을 집중하세요.",
   "낙뢰 직전 사수를 누르면 반격 시간이 늘어납니다.",
   "돌격은 4초간 공격 +65% · 받는 피해 +25%입니다.",
-  "궁병을 먼저 제압하세요. 조운과 황충은 궁병을 추격합니다.",
+  "궁병을 먼저 제압하세요. 집중한 궁병에게 피해가 65% 증가합니다.",
   "적장 체력이 66%, 33%가 되면 궁극기를 쓰세요. 적장에게 피해가 2.2배 들어갑니다.",
   "같은 나라 장수 둘은 공격 +10%입니다. 강화로 시간을 단축하세요.",
   "장각의 체력이 줄면 증원이 옵니다. 낙뢰를 막고 반격하세요.",
@@ -165,6 +166,20 @@ export function chronicle(f: Fort, g: Match, now: number) {
   }
   if (s === f.campaignSeason && g.won)
     f.seasonMarks += 1 + Number(!g.fallen.length) + Number(achieved(g));
+  if (
+    g.dynasty &&
+    g.won &&
+    g.w >= 5 &&
+    g.w % 5 === 0 &&
+    f.alternateSeason < s &&
+    scenarios[s % scenarios.length].ids.every((id) =>
+      g.heroes.some((u) => u.id === id && u.hp > 0),
+    )
+  ) {
+    f.alternateSeason = s;
+    f.seals += 15;
+    f.free += 3;
+  }
   const data = f.reportCard;
   const index = Math.min(160, g.w) - 1;
   data.plays[index] = (data.plays[index] || 0) + 1;

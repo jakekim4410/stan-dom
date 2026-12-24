@@ -387,7 +387,7 @@ export function summon(
       const x = lerp(sx - 31, -w * 0.25, age) + tail * 339;
       const y = v - 47 - 55 * swell + Math.sin(tail * 5) * 45 - tail * 107;
       if (!low) fx(surf, x - 103, y + 76, w * 0.85, -0.14, 0.83);
-      if (rank === 4 && !low)
+      if (rank >= 4 && !low)
         draw(0, Math.max(0, index - 1), x - 86, y - 62, w * 0.74, -0.15, 0.6);
       draw(0, index, x, y, w, -0.12 * swell, 1);
       if (hit) {
@@ -756,6 +756,7 @@ export function summon(
   c.restore();
 }
 
+import { oaths } from "./oath";
 export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
   if (!g.epic || !g.banner) return;
   const actor = g.heroes[g.origin],
@@ -779,6 +780,26 @@ export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
   const to = target
     ? { x: target.x, y: ground(target.y) - 48 }
     : { x: g.impactX, y: contact(g.impactY, 48) };
+  if (g.oath >= 0 && !low) {
+    const partner = g.heroes.find(
+      (h) => h.id !== id && oaths[g.oath].ids.includes(h.id) && h.hp > 0,
+    );
+    if (partner) {
+      c.save();
+      c.globalAlpha = 0.65;
+      summon(
+        c,
+        partner.id,
+        g.attrs[partner.i].asc,
+        Math.max(0, phase - 1),
+        true,
+        { x: partner.x, y: ground(partner.y) - 50 },
+        to,
+        [],
+      );
+      c.restore();
+    }
+  }
   const victims = g.contacts.map((v) => ({ ...v, y: contact(v.y, 48) }));
   summon(
     c,

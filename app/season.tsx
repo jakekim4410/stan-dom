@@ -213,6 +213,27 @@ export function Season({
                   "위 · 바로 위 기록 " +
                   rankText(leaders[mine - 1])}
           </div>
+          {mine > 0 && (
+            <button
+              className="primary"
+              onClick={() => {
+                const r = leaders[mine - 1];
+                play({
+                  run: { ...r, rules: r.rules ?? 1, bolts: "" },
+                  send: false,
+                  replay: false,
+                  challenge: {
+                    time: r.time,
+                    life: r.life,
+                    damage: r.score,
+                    name: person(r.id)?.name || "군주",
+                  },
+                });
+              }}
+            >
+              한 단계 위 기록에 도전 · 순위 미반영
+            </button>
+          )}
           {!leaders.length && (
             <button className="primary" onClick={() => show(3)}>
               첫 기록에 도전하기
@@ -364,6 +385,41 @@ export function Season({
                     ? "참전 보급 수령 완료"
                     : "오늘 국가전 기록 등록 · 군량 300 받기"}
                 </button>
+              )}
+              {player && (
+                <div className="edictList">
+                  <strong>이번 주 가장 가까운 탈환 목표</strong>
+                  {cities
+                    .map((name, i) => {
+                      const score = w.points[i].map((n, k) =>
+                        Math.round(n / Math.sqrt(w.army[k] || 1)),
+                      );
+                      return {
+                        name,
+                        i,
+                        gap: Math.max(...score) - score[player.nation],
+                      };
+                    })
+                    .filter((x) => w.owners[x.i] !== player.nation)
+                    .sort((a, b) => a.gap - b.gap)
+                    .slice(0, 3)
+                    .map((x) => (
+                      <button
+                        key={x.i}
+                        onClick={() => target(x.i)}
+                        aria-pressed={city === x.i}
+                      >
+                        {x.name} ·{" "}
+                        {x.gap
+                          ? "환산 " + x.gap.toLocaleString() + "점 차"
+                          : "동점 또는 미점령"}{" "}
+                        ›
+                      </button>
+                    ))}
+                  {w.owners.every((x) => x === player.nation) && (
+                    <p>천하통일 · 아홉 성을 지켜내세요.</p>
+                  )}
+                </div>
               )}
               <div className="territory atlas">
                 <svg

@@ -185,7 +185,7 @@ for (let id = 0; id < 70; id++) {
     JSON.stringify(Array.from({ length: 22 }, (_, i) => motion(id, i))),
   );
   let previous = 0;
-  for (let rank = 0; rank <= 4; rank++) {
+  for (let rank = 0; rank <= 5; rank++) {
     const f = modernize(upgrade(defense(87)));
     f.towers = [id + 1, 0, 0, 0, 0, 0];
     f.owned[id] = 1;
@@ -227,9 +227,9 @@ for (let id = 0; id < 70; id++) {
   }
 }
 assert.equal(tracks.size, 70);
-assert.equal(patterns.size, 350);
+assert.equal(patterns.size, 420);
 console.log(
-  "PASS: 70 unique motion tracks, 350 distinct geometry traces, 70 lines, 57 Korean clips and increasing damage across every awakening",
+  "PASS: 70 unique motion tracks, 420 distinct geometry traces, 70 lines, 57 Korean clips and increasing damage across every awakening",
 );
 
 // A cast at either edge must not move the battlefield or detach the hit from the target.

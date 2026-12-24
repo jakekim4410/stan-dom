@@ -298,7 +298,10 @@ function fighter(
           (1 + rank * 0.045) +
           ")";
     }
-    const mounted = rank >= 3 && live && (preview || u.walk || u.skill > 12);
+    const mounted =
+      (rank >= 3 || g.mount === u.id + 1) &&
+      live &&
+      (preview || u.walk || u.skill > 12);
     if (mounted) {
       const steed = asset("/steeds.webp");
       if (ready(steed)) {
@@ -440,6 +443,39 @@ export function paint(
     c.fillStyle = i % 2 ? "#ffdc6b" : "#ff892d";
     c.fillRect((i * 237 + t * 2) % 960, 465 - ((t * 1.6 + i * 53) % 295), 3, 2);
   }
+  if (g.fireUntil > g.tick) {
+    c.save();
+    const flame = c.createRadialGradient(g.fireX, 330, 0, g.fireX, 330, 147);
+    flame.addColorStop(0, "#ff461b55");
+    flame.addColorStop(1, "#ff732000");
+    c.fillStyle = flame;
+    c.fillRect(g.fireX - 150, 178, 300, 302);
+    if (!low)
+      for (let i = 0; i < 36; i++) {
+        const z = (i * 47 + t * 2) % 98;
+        disc(
+          c,
+          i % 2 ? "#ffb33ac9" : "#ff653caa",
+          g.fireX + Math.sin(i * 34) * 134,
+          423 - z,
+          2,
+          6,
+        );
+      }
+    c.restore();
+  }
+  if (g.linkedUntil > g.tick)
+    for (const e of g.foes)
+      if (e.hp > 0 && e.delay <= 0) {
+        c.save();
+        c.strokeStyle = "#dcadff";
+        c.lineWidth = 2;
+        c.setLineDash([6, 3]);
+        c.beginPath();
+        c.ellipse(e.x, ground(e.y) - 3, 30, 7, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
   if (g.costume === 2 && !low)
     for (const z of g.foes)
       if (z.dead)
@@ -614,6 +650,13 @@ export function paint(
         -1,
       );
   }
+  if (g.finalBlow && !low) {
+    c.save();
+    c.fillStyle = "#fff0ac";
+    c.globalAlpha = g.finalBlow / 110;
+    c.fillRect(0, 0, 960, 480);
+    c.restore();
+  }
   finisher(c, g, low, sub);
   for (const e of g.effects)
     if (e.kind === 0) {
@@ -651,7 +694,14 @@ export function paint(
   c.restore();
 }
 
-export function previewMove(c: C, u: Unit, t: number, low: boolean, rank = 0) {
+export function previewMove(
+  c: C,
+  u: Unit,
+  t: number,
+  low: boolean,
+  rank = 0,
+  costume = 0,
+) {
   const img = actors(u.id);
   if (!ready(img) || !summonReady(u.id)) return false;
   const phase = low ? 12 : t % 36;
@@ -665,6 +715,9 @@ export function previewMove(c: C, u: Unit, t: number, low: boolean, rank = 0) {
   c.translate(m.x, -m.y - 52);
   c.rotate(m.angle);
   c.translate(0, 52);
+  if (costume === 1)
+    c.filter = "saturate(.45) brightness(1.3) hue-rotate(165deg)";
+  if (costume === 2) c.filter = "sepia(.55) saturate(1.8)";
   mantle(c, u.id, t, rank, low);
   actor(c, u.id, pose, 0.9 + rank * 0.035);
   c.restore();

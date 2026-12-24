@@ -13,6 +13,7 @@ import {
   Check,
   Castle,
 } from "lucide-react";
+import { Headquarters } from "./council";
 import { begin, chapter, supportNames } from "./march";
 import type { Fort } from "./siege";
 import type { Command } from "./engine";
@@ -400,6 +401,7 @@ export default function Outpost({
                 {f.support ? supportNames[f.support] + " 적용 · " : ""}진영 복귀{" "}
                 <ChevronRight size={16} />
               </button>
+              <Headquarters f={f} change={change} />
               {!!f.support && (
                 <button
                   className="postCancel"

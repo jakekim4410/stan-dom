@@ -61,6 +61,23 @@ export function defense(seed = 12345) {
   return {
     fourCamps: true,
     expanded: true,
+    dynasty: false,
+    mythPity: 0,
+    rareOrders: 0,
+    campOrders: 0,
+    weaponOrders: 0,
+    reserveWishes: [] as number[],
+    relayCount: 0,
+    lostTo: [0, 0, 0],
+    historyQuest: 0,
+    dispatchWeek: -1,
+    dispatchGoals: [] as number[],
+    alternateSeason: -1,
+    spotlightOfficer: -1,
+    spotlightWeek: -1,
+    lastPatron: -1,
+    horse: 0,
+
     stage: 1,
     cleared: 0,
     army: false,
@@ -291,8 +308,11 @@ export function construct(f: Fort, i: number, action: string) {
     a = stats(v, f);
   const cost = Math.max(25, 40 - f.tree[1] * 2);
   if (
-    (action === "draw" || action === "reserve") &&
-    (f.coins >= cost || f.free > 0)
+    ((action === "draw" || action === "reserve") &&
+      (f.coins >= cost || f.free > 0)) ||
+    (f.dynasty &&
+      ((action === "rareOrder" && f.rareOrders > 0) ||
+        (action === "campOrder" && f.banner >= 0 && f.campOrders > 0)))
   ) {
     if (f.reportCard?.firstPull < 0) f.reportCard.firstPull = f.cleared;
     const rand = (n: number) => {
@@ -300,7 +320,7 @@ export function construct(f: Fort, i: number, action: string) {
       return f.seed % n;
     };
     const roll = rand(100),
-      rarity = f.legacy
+      baseTier = f.legacy
         ? f.pity >= 9 || roll < 6
           ? 3
           : roll < 21
@@ -317,6 +337,13 @@ export function construct(f: Fort, i: number, action: string) {
               : roll < 55
                 ? 1
                 : 0;
+    const rarity =
+      f.dynasty && f.mythPity >= 79
+        ? 4
+        : action === "rareOrder"
+          ? Math.max(1, baseTier)
+          : baseTier;
+    if (f.dynasty) f.mythPity = rarity === 4 ? 0 : f.mythPity + 1;
     const pools = recruitment(f.expanded);
     const themed = pools[rarity].filter(
       (x) => side(x, f.fourCamps) === f.banner,
@@ -324,7 +351,10 @@ export function construct(f: Fort, i: number, action: string) {
     const pool = f.epic && themed.length ? themed : pools[rarity],
       id = f.legacy ? rand(3) * 4 + rarity : pool[rand(pool.length)];
     if (f.epic) f.seals++;
-    if (f.free > 0) f.free--;
+    if (f.dynasty && f.asc[id] >= 5) f.seals += 5;
+    if (action === "rareOrder") f.rareOrders--;
+    else if (action === "campOrder") f.campOrders--;
+    else if (f.free > 0) f.free--;
     else {
       f.coins -= cost;
       f.spent += cost;

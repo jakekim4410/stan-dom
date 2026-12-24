@@ -13,7 +13,15 @@ import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist, replayMatch, trialTeam } from "./march";
 import { defense, defend, normalize, type Fort } from "./siege";
-import { firstOfficers, recruitment, heroCount, tier, today } from "./heroes";
+import {
+  side,
+  weekOf,
+  firstOfficers,
+  recruitment,
+  heroCount,
+  tier,
+  today,
+} from "./heroes";
 export function upgrade(old: Fort, choose = false) {
   const f = normalize(old);
   f.peak = Math.max(f.peak, f.wave - 1);
@@ -26,6 +34,10 @@ export function upgrade(old: Fort, choose = false) {
   return f;
 }
 export function modernize(f: Fort) {
+  if (!f.dynasty) {
+    f.dynasty = true;
+    f.history.push("dynasty:0:1");
+  }
   f.expanded = true;
   if (!f.history.includes("roster:0:70")) f.history.push("roster:0:70");
   f.fourCamps = true;
@@ -59,7 +71,54 @@ export function perkAction(
     f.history.push([name, i, path, now].join(":"));
     return true;
   }
-  if (name === "collectionChest") {
+  if (f.dynasty && name === "visitor") {
+    if (i !== f.historyQuest || i >= 3 || f.cleared < [3, 7, 10][i])
+      return false;
+    f.historyQuest++;
+    if (i === 0) f.coins += 80;
+    if (i === 1) f.free++;
+    if (i === 2) invite(f, 27, "reserve");
+  } else if (f.dynasty && name === "mount") {
+    if (
+      i > heroCount ||
+      i === f.horse ||
+      f.cleared < 5 ||
+      (i && !f.owned[i - 1])
+    )
+      return false;
+    f.horse = i;
+  } else if (f.dynasty && name === "spotlight") {
+    if (
+      i !== weekOf(day) ||
+      i <= f.spotlightWeek ||
+      f.dispatchWeek !== i ||
+      !f.dispatchGoals.length
+    )
+      return false;
+    f.spotlightWeek = i;
+    const pool = recruitment(true)[3],
+      featured = pool[Math.floor(i / 7) % pool.length];
+    f.seed = (f.seed * 16807) % 2147483647;
+    const others = pool.filter((id) => id !== featured);
+    invite(
+      f,
+      f.seed % 2 ? featured : others[Math.floor(f.seed / 2) % others.length],
+      "reserve",
+    );
+    f.spotlightOfficer = f.last;
+    f.pulls = [f.last, ...f.pulls].slice(0, 30);
+  } else if (f.dynasty && name === "weeklyGuest") {
+    if (
+      i !== weekOf(day) ||
+      i <= f.lastPatron ||
+      f.dispatchWeek !== i ||
+      f.dispatchGoals.length < 3
+    )
+      return false;
+    f.lastPatron = i;
+    const pool = recruitment(true)[3];
+    invite(f, pool[Math.floor(i / 7) % pool.length], "reserve");
+  } else if (name === "collectionChest") {
     if (
       !Number.isInteger(i) ||
       i < 0 ||
@@ -151,6 +210,25 @@ export function perkAction(
   else if (name === "march" || name === "campaign") {
     if (!complete(f, i, path, name === "campaign" ? now : undefined))
       return false;
+    if (
+      f.dynasty &&
+      name === "campaign" &&
+      f.stage === i + 1 &&
+      f.towers.filter(Boolean).length >= 3
+    ) {
+      const week = weekOf(day);
+      if (week > f.dispatchWeek) {
+        f.dispatchWeek = week;
+        f.dispatchGoals = [];
+      }
+      const nation = side(f.towers.find(Boolean)! - 1, true);
+      if (
+        week === f.dispatchWeek &&
+        f.towers.every((v) => !v || side(v - 1, true) === nation) &&
+        !f.dispatchGoals.includes(i)
+      )
+        f.dispatchGoals.push(i);
+    }
     if (f.stage === i + 1) {
       if (!f.campAt && !f.patrolAt) f.campAt = now;
       mission(f, now);
@@ -207,6 +285,23 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      dynasty: f.dynasty,
+      mythPity: f.mythPity,
+      pity: f.pity,
+      rareOrders: f.rareOrders,
+      campOrders: f.campOrders,
+      weaponOrders: f.weaponOrders,
+      reserveWishes: f.reserveWishes,
+      relayCount: f.relayCount,
+      lostTo: f.lostTo,
+      historyQuest: f.historyQuest,
+      dispatchWeek: f.dispatchWeek,
+      dispatchGoals: f.dispatchGoals,
+      alternateSeason: f.alternateSeason,
+      spotlightOfficer: f.spotlightOfficer,
+      spotlightWeek: f.spotlightWeek,
+      lastPatron: f.lastPatron,
+      horse: f.horse,
       fourCamps: f.fourCamps,
       epic: f.epic,
       asc: f.asc,
@@ -307,6 +402,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "dynasty" && arg === "1") {
+      f.dynasty = true;
+      continue;
+    }
     if (name === "roster" && arg === "70") {
       f.expanded = true;
       continue;
@@ -342,7 +441,12 @@ export function restoreFort(input: Fort, now: number) {
       complete(f, +id, arg);
       continue;
     }
-    if (name === "campaign" || name === "seasonChest") {
+    if (
+      name === "campaign" ||
+      name === "spotlight" ||
+      name === "weeklyGuest" ||
+      name === "seasonChest"
+    ) {
       if (f.reform && +stamp > 0 && +stamp <= now + 60000)
         perkAction(f, name, +id, arg, Math.min(now, +stamp));
       continue;

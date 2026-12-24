@@ -246,16 +246,20 @@ export const supportNames = [
   "체력 +15%",
   "시작 기력 +20",
 ];
+import { partner, combine, firstSpoils, oaths } from "./oath";
 export function begin(f: Fort, vanguard = false) {
   vanguard = vanguard && f.mode === "normal";
   const w = f.mode === "normal" ? f.stage : f.wave,
     stage = chapter(w),
     raid = f.mode === "raid";
+  const dynasty = !!(vanguard && f.dynasty);
   const group = bonds(f);
   const harmony = concord(f).length;
   const support = vanguard ? f.support || 0 : 0;
   const bonuses = f.towers.map((v) => {
     const a = attributes(f, Math.max(0, v - 1));
+    if (dynasty && v && f.horse && f.horse === v)
+      a.hp = Math.round(a.hp * 1.08);
     if (v && support === 1) a.attack = Math.round(a.attack * 1.1);
     if (v && support === 2) a.hp = Math.round(a.hp * 1.15);
     return a;
@@ -360,6 +364,8 @@ export function begin(f: Fort, vanguard = false) {
     }
     u.delay = i * (f.mode === "normal" && w <= 3 ? 24 : 14);
     if (vanguard) {
+      if (dynasty && w === 8)
+        u.max = u.hp = Math.round(u.max * (k === 5 ? 0.85 : 0.97));
       if (w === 4 && k === 2) u.delay = Math.max(0, u.delay - 36);
       if (w === 5 && k !== 5) u.max = u.hp = Math.round(u.max * 0.88);
       if (w === 5 && k === 5) u.max = u.hp = Math.round(u.max * 0.84);
@@ -369,6 +375,15 @@ export function begin(f: Fort, vanguard = false) {
     return u;
   });
   return {
+    dynasty,
+    mount: dynasty ? f.horse : 0,
+    oath: -1,
+    oathUsed: false,
+    injury: [0, 0, 0],
+    finalBlow: 0,
+    fireUntil: 0,
+    fireX: 0,
+    linkedUntil: 0,
     vanguard,
     support,
     event,
@@ -500,6 +515,12 @@ function hit(
   force = 0,
 ) {
   if (b.hp <= 0) return;
+  if (g.dynasty && !a.enemy && b.enemy) {
+    if (g.order === 10 && b.i === g.focus) value *= b.k === 2 ? 1.65 : 1.22;
+    if (g.order === 8 && b.k === 3) value *= 1.4;
+    if (g.fireUntil > g.tick && Math.abs(b.x - g.fireX) < 145) value *= 1.25;
+    if (g.linkedUntil > g.tick) value *= 1.18;
+  }
   const crit = !a.enemy && (g.tick * 13 + a.i * 7 + b.i) % 7 === 0;
   if (b.enemy && b.k === 5 && g.campaign && b.wind > 0)
     value *= g.modern ? 0.25 : 0.4;
@@ -543,6 +564,7 @@ function hit(
       (g.heroes.some((h) => h.hp > 0 && h.id === 24) ? 0.9 : 1) *
       (g.order === 9 ? 0.45 : g.order === 8 ? 1.25 : 1) *
       (g.boon === 1 ? 0.65 : 1);
+    if (g.dynasty && a.k === 2 && g.focus === a.i) value *= 0.45;
     if (a.k === 5) {
       g.bossHits++;
       if (b.id === 38) value *= 0.5;
@@ -576,6 +598,8 @@ function hit(
     g.lastHit = g.tick;
     g.best = Math.max(g.combo, g.best);
   }
+  if (a.enemy && !b.enemy)
+    g.injury[a.k === 5 ? 2 : a.k === 2 ? 1 : 0] += Math.min(n, b.hp);
   b.hp = Math.max(0, b.hp - n);
   b.hurt += n;
   b.flash = 3;
@@ -590,6 +614,10 @@ function hit(
   }
   if (crit || force) g.shake = Math.max(g.shake, force ? 6 : 3);
   if (!b.hp) {
+    if (g.dynasty && b.enemy && b.k === 5) {
+      g.finalBlow = 12;
+      g.freeze = Math.max(5, g.freeze);
+    }
     b.dead = b.enemy ? 16 : 1;
     if (!b.enemy) {
       if (!g.fallen.length) g.firstLoss = g.tick;
@@ -686,6 +714,9 @@ export function boonReady(g: Match) {
     g.kills >= Math.ceil(g.foes.length / 3)
   );
 }
+function teamHasCommander(g: Match) {
+  return g.heroes.some((h) => h.id === 7 && alive(h));
+}
 export function advance(f: Fort, g: Match, skill = -1) {
   if (g.end) return;
   if (g.events.length >= 50) skill = -1;
@@ -695,6 +726,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
   g.lantern = Math.max(0, g.lantern - 1);
   g.shake *= 0.69;
   g.cool = Math.max(0, g.cool - 1);
+  g.finalBlow = Math.max(0, g.finalBlow - 1);
   g.banner = Math.max(0, g.banner - 1);
   g.effects = g.effects.filter((e) => --e.life > 0);
   for (const e of g.foes) if (e.delay > 0) e.delay--;
@@ -745,7 +777,15 @@ export function advance(f: Fort, g: Match, skill = -1) {
 
     g.order = marked ? 10 : skill;
     g.orderUntil = g.tick + 80;
-    g.nextOrder = g.tick + 180;
+    g.nextOrder = g.tick + (g.dynasty && teamHasCommander(g) ? 150 : 180);
+    if (g.dynasty && skill === 8 && g.counter > 0)
+      g.counter = Math.max(100, g.counter);
+    if (g.dynasty && skill === 8 && g.w === 10 && g.breaks > 0)
+      g.counter = Math.max(75, g.counter);
+    if (g.dynasty && skill === 8 && g.w === 6)
+      for (const h of g.heroes.filter(alive)) h.ward = 65;
+    if (g.dynasty && skill === 8)
+      for (const h of g.heroes.filter(alive)) h.slow = 0;
     if (skill === 10)
       g.focus = [...enemies].sort(
         (a, b) => priority(b) - priority(a) || a.x - b.x,
@@ -811,6 +851,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
   const actor = g.heroes[skill],
     combo =
       skill === 6 &&
+      !g.dynasty &&
       g.group.linked[1] &&
       [24, 2, 3].every((id) =>
         team.some((u) => u.id === id && !u.lock && u.energy >= 100),
@@ -829,6 +870,15 @@ export function advance(f: Fort, g: Match, skill = -1) {
           u.energy = 0;
           u.skill = 22;
         });
+    g.oath = g.dynasty ? (combo ? 1 : partner(g, a, team)) : -1;
+    if (g.oath >= 0) {
+      g.oathUsed = true;
+      for (const h of team)
+        if (oaths[g.oath].ids.includes(h.id) && h !== a) {
+          h.skill = 21;
+          h.wind = 0;
+        }
+    }
     a.energy = 0;
     a.skill = 22;
     g.events.push(g.tick * 10 + skill);
@@ -870,6 +920,21 @@ export function advance(f: Fort, g: Match, skill = -1) {
       if (has("령")) h.energy = Math.min(100, h.energy + 8);
       if (has("유")) h.hp = Math.min(h.max, h.hp + Math.ceil(h.max * 0.08));
     }
+    if (g.oath >= 0 && !combo) combine(g, team);
+    if (g.dynasty) {
+      if (a.id === 61) g.linkedUntil = g.tick + 100;
+      if (a.id === 25) {
+        const weak = team
+          .slice()
+          .sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+        weak.ward = 100;
+        weak.hp = Math.min(weak.max, weak.hp + Math.ceil(weak.max * 0.2));
+      }
+      if (a.id === 38) {
+        g.counter = 100;
+        for (const h of team) h.ward = 60;
+      }
+    }
     const victims = enemies
       .filter(alive)
       .sort(
@@ -878,7 +943,14 @@ export function advance(f: Fort, g: Match, skill = -1) {
             Number(b.i === g.focus || (b.k === 5 && b.wind > 0)) ||
           distance(a, b) - distance(a, c),
       )
-      .slice(0, [5, 7, 6, 4, 14, 12, 30][k] + (has("광") ? 2 : 0));
+      .slice(
+        0,
+        g.oath >= 0
+          ? 40
+          : (g.attrs[a.i].asc >= 5 ? 3 : 0) +
+              [5, 7, 6, 4, 14, 12, 30][k] +
+              (has("광") ? 2 : 0),
+      );
     const before = g.damage;
     const dmg =
       ((g.epic
@@ -889,6 +961,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
         g.attrs[a.i].mind) /
       100;
     if (g.epic && victims.length) {
+      if (g.dynasty && (a.id === 11 || a.id === 49 || g.oath === 3)) {
+        g.fireX = victims[0].x;
+        g.fireUntil = g.tick + 100;
+      }
       g.impactX = victims[0].x;
       g.impactY = victims[0].y - 48;
       g.contacts = victims.map((e) => ({ i: e.i, x: e.x, y: e.y - 48 }));
@@ -903,7 +979,17 @@ export function advance(f: Fort, g: Match, skill = -1) {
     for (const e of victims) {
       fx(g, 2, a, e, 9, k);
       if (has("빙") || f.arts[2] === 1) e.ice = 60;
+      if (g.dynasty && a.id === 27) e.ice = Math.max(e.ice, 45);
+      if (g.oath === 2 || g.oath === 7) e.stun = 60;
       const scale =
+        (g.oath === 0 && e.k === 5
+          ? 1.55
+          : g.oath === 3
+            ? 1.35
+            : g.oath >= 0 && !combo
+              ? 1.15
+              : 1) *
+        (g.dynasty && a.id === 43 ? 1 + 0.12 * (6 - team.length) : 1) *
         (has("장") && e.k === 5 ? 1.4 : 1) *
         (has("궁") && e.k === 2 ? 2 : 1) *
         (has("수") && e.k === 3 ? 2 : 1) *
@@ -911,12 +997,19 @@ export function advance(f: Fort, g: Match, skill = -1) {
         (has("격") && e.hp <= e.max * 0.5 ? 1.35 : 1) *
         (has("배") && a.hp <= a.max * 0.5 ? 1.5 : 1);
 
-      if (k === 2 || k === 5 || combo) {
+      if (
+        k === 2 ||
+        k === 5 ||
+        combo ||
+        g.oath === 2 ||
+        g.oath === 6 ||
+        (g.dynasty && a.id === 38)
+      ) {
         if (g.modern && e.k === 5 && e.wind) {
           g.blocked++;
           g.counter = 85;
         }
-        e.stun = has("봉") ? 64 : 44;
+        e.stun = Math.max(e.stun, has("봉") ? 64 : 44);
         e.wind = 0;
         g.warning = 0;
       }
@@ -1034,20 +1127,26 @@ export function advance(f: Fort, g: Match, skill = -1) {
       ? targets[0]
       : dest && inReach(dest)
         ? dest
-        : dest &&
-            (dest.i === g.focus ||
-              (g.vanguard && bias(u, dest) < -500) ||
-              dest.x < 155 ||
-              team.some(
-                (h) =>
-                  h !== u &&
-                  h.i === dest.target &&
-                  alive(h) &&
-                  h.hp < h.max * 0.5,
-              ) ||
-              (u.id === 25 && dest.k === 2))
-          ? undefined
-          : targets[0];
+        : g.dynasty &&
+            !u.enemy &&
+            g.order === 10 &&
+            targets.length &&
+            (ranged || dest?.k !== 2 || u.id !== 25)
+          ? targets[0]
+          : dest &&
+              (dest.i === g.focus ||
+                (g.vanguard && bias(u, dest) < -500) ||
+                dest.x < 155 ||
+                team.some(
+                  (h) =>
+                    h !== u &&
+                    h.i === dest.target &&
+                    alive(h) &&
+                    h.hp < h.max * 0.5,
+                ) ||
+                (u.id === 25 && dest.k === 2))
+            ? undefined
+            : targets[0];
     if (u.wind > 0) {
       if (--u.wind > 0) continue;
       const v = targets.find((x) => x.i === u.target);
@@ -1113,6 +1212,11 @@ export function advance(f: Fort, g: Match, skill = -1) {
           ? technique(g, u, v, f.fourCamps)
           : { extra: 0, force: 0, haste: 1, power: 1, chill: 0, interrupt: 0 };
         const impact =
+          (g.dynasty && u.id === 60 && u.swings % 3 === 1
+            ? 1.45
+            : g.dynasty && u.id === 22 && distance(u, v) > 420
+              ? 1.4
+              : 1) *
           move.power *
           attr.attack *
           (1 + 0.04 * g.harmony) *
@@ -1323,6 +1427,12 @@ export function complete(
   const first = index > f.cleared;
   const g = replayMatch(f, log, campaignTime !== undefined);
   if (!g) return false;
+  if (g.dynasty) {
+    if (g.oathUsed) f.relayCount++;
+    if (!g.won && Math.max(...g.injury) > 0)
+      f.lostTo[g.injury.indexOf(Math.max(...g.injury))]++;
+    if (first && g.won && index <= 10) firstSpoils(f, index);
+  }
   if (g.vanguard) f.support = 0;
   if (campaignTime !== undefined) chronicle(f, g, campaignTime);
   if (!g.won) {

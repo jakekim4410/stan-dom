@@ -1,3 +1,6 @@
+import { Council, Triage, Weekly } from "./council";
+import { battleAdvice, forms, opening } from "./oath";
+import { Castle, ShoppingBag } from "lucide-react";
 import { ranking } from "./contest";
 import { talents } from "./talent";
 import {
@@ -99,7 +102,7 @@ import { styles } from "./moves";
 import { points, attributes, passive } from "./doctrine";
 import { Boutique, useBoutique } from "./boutique";
 import { Camp } from "./camp";
-import { idleFood, supply, sweepFood } from "./logistics";
+import { idleFood, sweepFood } from "./logistics";
 import { Manual } from "./manual";
 import { ground } from "./ground";
 import { loadedArt } from "./paint";
@@ -160,6 +163,7 @@ const labels = [
   "장수 배치",
   "장수 성장",
   "전공과 시즌",
+  "본진",
 ];
 const icons = [
   Trophy,
@@ -198,6 +202,7 @@ type Result = {
   stars: number;
   food: number | null;
   report: string;
+  advice: string;
   reward: boolean;
   won: boolean;
   summary: string;
@@ -322,9 +327,10 @@ export default function Defense({
   const canDraw = f.free + Math.floor(f.coins / cost);
   const mode = play?.duel?.run.mode;
   const available =
-    !!f.cleared &&
-    ((f.days.length < 7 && !f.days.includes(day)) ||
-      feats(f).some(([, n, t], i) => n >= t && !f.claims.includes(i)));
+    f.loginDay < day ||
+    (!!f.cleared &&
+      ((f.days.length < 7 && !f.days.includes(day)) ||
+        feats(f).some(([, n, t], i) => n >= t && !f.claims.includes(i))));
   const track = rolled.length
     ? rolled.some((x) => tier(x) === 4)
       ? "mythic"
@@ -395,7 +401,12 @@ export default function Defense({
       stageUI.intro !== 3
     )
       return;
-    if (member && f.ticket && !f.choosingFirst && !localStorage.getItem("stan.gift")) {
+    if (
+      member &&
+      f.ticket &&
+      !f.choosingFirst &&
+      !localStorage.getItem("stan.gift")
+    ) {
       const id = requestAnimationFrame(() => {
         localStorage.setItem("stan.gift", "1");
         show(6);
@@ -466,6 +477,13 @@ export default function Defense({
     fx("seal");
     reveal(ids);
     if (audio) cue(ids.some((x) => tier(x) >= 3) ? "rare" : "summon");
+  }
+  function special(action: string) {
+    const copy = structuredClone(f);
+    if (construct(copy, slot, action)) {
+      change(["build", slot, action]);
+      roll([copy.last]);
+    }
   }
   function draw(n: number) {
     const copy = structuredClone(f),
@@ -594,6 +612,7 @@ export default function Defense({
           (speed * (g.banner > 12 || (g.banner < 12 && g.banner >= 6) ? 2 : 1))
       )
         return;
+      if (g.finalBlow > 0 && !g.end && slowFrame++ % 2) return;
       if (!loadedArt(g)) {
         if (++waiting > 400 * speed) {
           clearInterval(timer);
@@ -707,13 +726,12 @@ export default function Defense({
         stars: stars(g),
         task:
           g.vanguard && g.w <= 160
-            ? (achieved(g) ? "달성 · " : "미달 · ") +
-              goal(g.w) +
-              (g.won && g.w === 2 && initial.cleared < 2 ? "　모집권 +1" : "")
+            ? (achieved(g) ? "달성 · " : "미달 · ") + goal(g.w)
             : "",
         food:
           !trial && !duel && g.won && initial.stage > initial.cleared
             ? g.score +
+              (g.dynasty ? (g.w === 2 ? 50 : g.w === 3 ? 60 : 0) : 0) +
               (initial.epic && initial.arts[3] === 0 ? 25 : 0) +
               (initial.stage % 10 === 0 &&
               initial.stage <= 100 &&
@@ -722,6 +740,7 @@ export default function Defense({
                 : 0)
             : null,
         report,
+        advice: battleAdvice(g),
         reward:
           !trial &&
           !duel &&
@@ -866,7 +885,7 @@ export default function Defense({
             <i className="dragonMark" aria-hidden="true" />
             <span className="dragonName">삼국지 용장난무</span>
           </strong>
-          <button disabled={!!play} onClick={() => show(13)}>
+          <button disabled={!!play} onClick={() => show(20)}>
             <Gift />
             {tr("보상")}
             {available ? " •" : ""}
@@ -874,9 +893,9 @@ export default function Defense({
           <button
             className="shopLink"
             disabled={!!play}
-            onClick={() => show(9)}
+            onClick={() => show(4)}
           >
-            {tr("상점")}
+            지도
           </button>
           <button
             className="lordShortcut"
@@ -1293,7 +1312,11 @@ export default function Defense({
                       <small>
                         {g.warning && i === 1
                           ? (g.warning / 20).toFixed(1) + "초"
-                          : ["공격 +65%", "피해 −55%", "적장·궁병"][i]}
+                          : [
+                              "공격 +65%",
+                              "피해 −55%",
+                              g.dynasty ? "궁병 +65%" : "적장·궁병",
+                            ][i]}
                       </small>
                     </button>
                   ))}
@@ -1310,7 +1333,20 @@ export default function Defense({
                         "초"
                       : "적을 누르면 해당 적에게 집중 공격"}
                 </small>
-                {(rescue || group.linked[1]) && (
+                {g.dynasty && !g.oathUsed && forms(current).length > 0 && (
+                  <small className="relayState">
+                    합동 준비 ·{" "}
+                    {forms(current)
+                      .filter((o) =>
+                        o.ids.every((i) =>
+                          g.heroes.some((h) => h.id === i && h.hp > 0),
+                        ),
+                      )
+                      .map((o) => o.skill)
+                      .join(" / ") || "전사로 해제"}
+                  </small>
+                )}
+                {(rescue || (group.linked[1] && !g.dynasty)) && (
                   <button
                     className="goldbtn"
                     disabled={
@@ -1363,13 +1399,23 @@ export default function Defense({
                     <b>{tales[stage.c][0]}</b>　{tales[stage.c][1]}
                   </div>
                 )}
-                {f.stage === 2 && f.cleared < 2 && (
-                  <small>첫 승리 · 모집권 1장</small>
-                )}
-                {f.stage > f.cleared && recruitGrade(f.stage) > 0 && (
-                  <small>
-                    첫 승리 · {grade[recruitGrade(f.stage)]} 장수 영입
+                {f.stage > f.cleared && (
+                  <small className="victoryLoot">
+                    첫 승 ·{" "}
+                    {opening[f.stage] ||
+                      (recruitGrade(f.stage)
+                        ? grade[recruitGrade(f.stage)] + " 장수 영입"
+                        : "무훈과 훈련점")}
                   </small>
+                )}
+                {forms(f).length > 0 && (
+                  <button className="oathBadge" onClick={() => show(16)}>
+                    합동기 ·{" "}
+                    {forms(f)
+                      .map((o) => o.skill)
+                      .join(" / ")}{" "}
+                    ›
+                  </button>
                 )}
                 {!!saved && (
                   <small>
@@ -1429,7 +1475,13 @@ export default function Defense({
                 {!free && (
                   <>
                     <div className="outlook">{outlook}</div>
-                    <small>낙뢰 예고에 사수 → 반격 4초 · 적장 피해 ×2.2</small>
+                    <small>
+                      {f.stage === 8
+                        ? "추천 · 망루 기력 +20 → 약점 노출에 궁극기"
+                        : f.stage === 10
+                          ? "장각 · 사수 직후 궁극기로 반격 ×2.2"
+                          : "낙뢰 직전에 사수 → 적장 반격 피해 ×2.2"}
+                    </small>
                   </>
                 )}
                 {loaded && member && f.ticket && (
@@ -1458,7 +1510,7 @@ export default function Defense({
                       onClick={() => launch()}
                     >
                       <Swords />
-                      {loaded ? tr("전투 시작") : "기록 확인 중…"}
+                      {loaded ? tr("출진") : "기록 확인 중…"}
                       <ChevronRight />
                     </button>
                   </>
@@ -1472,40 +1524,38 @@ export default function Defense({
                       전군 훈련 {points(f)}점
                     </button>
                   )}
-                  <button onClick={() => show(11)}>
-                    모집 {f.free ? "무료 " + f.free + "회" : cost}
-                  </button>
-                  <button className="fieldLord" onClick={() => show(6)}>
-                    군주
-                  </button>
-                  <button onClick={() => show(19)}>
-                    전공 · 시즌 {prize ? "✦" : ""}
-                  </button>
+                  <button onClick={() => arrange(slot)}>진형 편성</button>
+                  <button onClick={() => show(16)}>합동기 · 열전</button>
                 </div>
-                {f.cleared >= 3 && (
+                {!f.choice && (
                   <button
-                    className="study"
+                    className="marshalTip"
                     onClick={() =>
-                      f.cleared >= 10
-                        ? show(14)
-                        : f.cleared >= 8
-                          ? show(10)
-                          : f.cleared >= 5
-                            ? (inspect(f.towers[slot] - 1), show(15))
-                            : arrange(slot)
+                      points(f)
+                        ? show(8)
+                        : f.free
+                          ? show(11)
+                          : upgradeReady
+                            ? grow(id)
+                            : show(4)
                     }
                   >
-                    {f.cleared >= 10
-                      ? f.cleared >= 20
-                        ? "월드 보스 · 시련의 탑"
-                        : "명예의 전당 · 국가전"
-                      : f.cleared >= 8
-                        ? "순찰과 소탕"
-                        : f.cleared >= 5
-                          ? "장수 각성"
-                          : "전열 · 후열 편성"}{" "}
+                    {points(f)
+                      ? "추천 · 전군 훈련 " + points(f) + "점 사용"
+                      : f.free
+                        ? "무료 모집 " + f.free + "회"
+                        : upgradeReady
+                          ? names[id] +
+                            " 공격 " +
+                            ability.attack +
+                            " → " +
+                            better.attack
+                          : "출정 지도 · 별 보상 확인"}{" "}
                     ›
                   </button>
+                )}
+                {prize && (
+                  <button onClick={() => show(19)}>전공 보상 받기 ›</button>
                 )}
                 {f.wave % 4 === 0 && f.merchant !== f.wave && (
                   <button
@@ -1526,29 +1576,21 @@ export default function Defense({
           </div>
         </div>
         <div className="portals">
-          {[4, 17, 5, 8, 14].map((i) => {
-            const I = i === 17 ? Users : icons[i];
-            return (
-              <button
-                key={i}
-                onClick={() => (i === 17 ? arrange(slot) : show(i))}
-                disabled={!!play}
-              >
-                <I />
-                {
-                  (
-                    {
-                      4: tr("출정 지도"),
-                      5: tr("장수"),
-                      17: "진형",
-                      8: "병법",
-                      14: tr("천하"),
-                    } as Record<number, string>
-                  )[i]
-                }
-              </button>
-            );
-          })}
+          {(
+            [
+              ["본진", 20, Castle],
+              ["장수", 5, Users],
+              ["모집", 11, Gift],
+              ["천하", 14, MapIcon],
+              ["상점", 9, ShoppingBag],
+            ] as const
+          ).map(([name, i, I]) => (
+            <button key={i} disabled={!!play} onClick={() => show(i)}>
+              <I />
+              {name}
+              {i === 11 && f.free > 0 ? " · " + f.free : ""}
+            </button>
+          ))}
         </div>
       </div>
       {tab >= 0 && (
@@ -1566,7 +1608,15 @@ export default function Defense({
               </button>
             </div>
             <article key={tab}>
-              {tab === 19 ? (
+              {tab === 20 ? (
+                <Council
+                  f={f}
+                  now={now}
+                  change={change}
+                  visit={village}
+                  show={(i) => (i === 17 ? arrange(slot) : show(i))}
+                />
+              ) : tab === 19 ? (
                 <Journal f={f} now={now} change={change} show={show} />
               ) : tab === 18 ? (
                 <div className="upgradeSheet">
@@ -1668,6 +1718,7 @@ export default function Defense({
                 <Awakening f={f} change={change} id={id} />
               ) : tab === 14 ? (
                 <div className="worldMenu">
+                  <Weekly f={f} now={now} change={change} />
                   <button
                     className="row"
                     disabled={f.cleared < 3 || f.floor >= 32}
@@ -1725,7 +1776,17 @@ export default function Defense({
                       완전 초기화
                     </button>
                   </div>
-                  <a href="/privacy" style={{display:"block",padding:"14px 4px",color:"#8ee9dc",textAlign:"center"}}>개인정보처리방침 · 계정 및 데이터 삭제</a>
+                  <a
+                    href="/privacy"
+                    style={{
+                      display: "block",
+                      padding: "14px 4px",
+                      color: "#8ee9dc",
+                      textAlign: "center",
+                    }}
+                  >
+                    개인정보처리방침 · 계정 및 데이터 삭제
+                  </a>
                   {stageUI.settings}
                   {member && <Operations />}
                   <button className="row" onClick={village}>
@@ -1734,6 +1795,25 @@ export default function Defense({
                 </>
               ) : tab === 11 ? (
                 <>
+                  {!!(f.rareOrders + f.campOrders) && (
+                    <div className="commandGrid">
+                      {f.rareOrders > 0 && (
+                        <button onClick={() => special("rareOrder")}>
+                          희귀 이상 모집 ×{f.rareOrders}
+                        </button>
+                      )}
+                      {f.campOrders > 0 && (
+                        <button
+                          disabled={f.banner < 0}
+                          onClick={() => special("campOrder")}
+                        >
+                          {f.banner < 0
+                            ? "아래 국가 선택"
+                            : camp[f.banner] + " 모집 ×" + f.campOrders}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <Recruit
                     f={f}
                     cost={cost}
@@ -1889,6 +1969,13 @@ export default function Defense({
                 )}
                 <div className="battleReport">
                   {result.report}
+                  {result.normal &&
+                    result.won &&
+                    result.food !== null &&
+                    opening[result.stage] && (
+                      <div>첫 승 · {opening[result.stage]}</div>
+                    )}
+                  {result.normal && !result.won && <div>{result.advice}</div>}
                   {result.task && <div>{result.task}</div>}
                 </div>
                 {result.normal &&
@@ -1977,19 +2064,14 @@ export default function Defense({
                   )}
                 {result.normal && !result.won && (
                   <>
-                    <p>
-                      {stat.lv >= 15
-                        ? "최대 레벨입니다. 진형 교체와 전군 훈련을 확인하세요."
-                        : stat.cost <= f.coins
-                          ? "보유 군량으로 장수를 강화할 수 있습니다."
-                          : names[id] +
-                            " 강화까지 군량 " +
-                            (stat.cost - f.coins) +
-                            " · 소탕 약 " +
-                            Math.ceil((stat.cost - f.coins) / supply(f, now)) *
-                              0.5 +
-                            "분"}
-                    </p>
+                    <Triage
+                      f={f}
+                      change={change}
+                      show={(i) => {
+                        end(null);
+                        show(i);
+                      }}
+                    />
                     <button
                       className="outcomeLink"
                       onClick={() => {

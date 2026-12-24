@@ -73,6 +73,10 @@ export function Inbox({
   );
 }
 type Dashboard = {
+  oath: number;
+  lostTo: number[];
+  buyers: number;
+  introClear: number;
   orders: number;
   ults: number;
   returned: number;
@@ -143,6 +147,14 @@ export function Operations() {
           <p>
             표본 {stats.sampled}계정 중 24시간 이내 저장 {stats.recent}명 · 누적
             모집 {stats.draws}회
+          </p>
+          <p>
+            10전 돌파 {stats.introClear}명 · 유료 상품 보유 {stats.buyers}명 ·
+            합동기 {stats.oath}회
+          </p>
+          <p>
+            패배 시 최대 피해원 · 근접 {stats.lostTo[0]} / 궁병{" "}
+            {stats.lostTo[1]} / 적장 {stats.lostTo[2]}
           </p>
           <p>진행 전투별 인원 {JSON.stringify(stats.stages)}</p>
           <p>

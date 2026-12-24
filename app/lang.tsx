@@ -45,6 +45,7 @@ for (const row of [
   "모집|登用|招募|招募|Draw|Chiêu",
   "천하|天下|天下|天下|World|Thiên hạ",
   "전투 시작|出陣|出战|出戰|Battle|Xuất trận",
+  "출진|出陣|出战|出戰|Battle|Xuất trận",
   "공격|攻撃|攻击|攻擊|ATK|Công",
   "방어|防御|防御|防禦|DEF|Thủ",
   "체력|体力|体力|體力|HP|Máu",

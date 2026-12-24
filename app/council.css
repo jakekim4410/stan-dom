@@ -1,0 +1,206 @@
+.council,
+.edictList[open],
+.pactEntry,
+.triage,
+.shopTry {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.commandBanner,
+.edict,
+.triage,
+.pactEntry,
+.shopTry,
+.edictList {
+  padding: 15px;
+  border: 1px solid #d7ae6040;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #1b3441, #0c1b29 85%);
+  margin: 6px 0;
+  color: #e7e9e7;
+  line-height: 1.55;
+  font-size: 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.commandBanner {
+  background: linear-gradient(115deg, #1e4247, #142434 68%, #533628);
+  border-top: 2px solid #dbb874;
+}
+.commandBanner h2,
+.edict h3,
+.pactEntry strong {
+  margin: 3px 0;
+  color: #ffdc91;
+}
+.edict small,
+.commandBanner small,
+.triage small {
+  color: #94e8d1;
+  font-weight: 700;
+}
+.edict {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 13px;
+}
+.edict .portrait,
+.pactEntry .portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 9px;
+  background-repeat: no-repeat;
+  border: 2px solid;
+}
+.pactEntry > div {
+  display: flex;
+  gap: 6px;
+}
+.pactEntry > div > span {
+  width: min(64px, 18%);
+  text-align: center;
+  font-size: 12px;
+}
+.edictList summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: #ffdb93;
+  padding: 4px 0;
+}
+.edictList p,
+.triage p,
+.shopTry p,
+.edict p {
+  margin: 3px 0;
+}
+.commandGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+.commandGrid button,
+.edictList button,
+.edictList select,
+.orders .marshalTip,
+.orders .oathBadge {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #9dc3cf45;
+  border-radius: 9px;
+  background: #20394a;
+  color: #e6edf0;
+  white-space: normal;
+  word-break: keep-all;
+  font-size: 14px;
+  padding: 9px;
+  line-height: 1.4;
+}
+.commandGrid svg,
+.orders .marshalTip {
+  color: #8fefd2;
+}
+.orders .oathBadge,
+.orders .victoryLoot {
+  color: #ffdd97;
+}
+.commandGrid button[aria-pressed="true"],
+.edictList button[aria-pressed="true"] {
+  background: #684624;
+  border-color: #efc080;
+  color: #fff3c9;
+}
+.shopTry .commandGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.shopTry canvas {
+  width: min(100%, 360px);
+  justify-self: center;
+}
+.campaign .ranks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.campaign .portrait[data-asc="5"] {
+  box-shadow:
+    0 0 12px #ffe277aa,
+    inset 0 0 8px #ffe277;
+  outline: 2px solid #ffe08e;
+}
+.campaign .campTools button:only-child,
+.campaign .campTools button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.campaign .warapp .portals {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.campaign .warapp .portals button {
+  min-width: 0;
+  font-size: clamp(11px, 3vw, 14px);
+  white-space: normal;
+}
+@media (max-width: 980px) and (orientation: portrait) {
+  .campaign:not(.fighting) .warapp:not([inert]) .portals {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(100%, 720px);
+    box-shadow: 0 -10px 26px #030b17a3;
+    background: #101f2df7;
+    border-radius: 15px 15px 0 0;
+    z-index: 4;
+  }
+  .campaign:not(.fighting) .warapp {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .campaign:not(.fighting) .warapp .orders .marshalTip {
+    order: -1;
+  }
+  .campaign .orders .campTools button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .edict,
+  .edictList,
+  .pactEntry,
+  .triage,
+  .shopTry {
+    padding: 10px;
+  }
+  .edict {
+    grid-template-columns: 46px 1fr;
+  }
+  .commandGrid button {
+    font-size: 13px;
+  }
+}
+
+.seasonTale {
+  padding-top: 12px;
+  border-top: 1px solid #e0bb7230;
+  margin-top: 14px;
+}
+.edict summary,
+.relayState {
+  color: #fce2a1;
+  cursor: pointer;
+  font-weight: 700;
+}
+.edict details {
+  padding: 10px 0;
+}
+.campaign .orders .marshalTip {
+  font-size: 13px;
+  background: #153934;
+  border-color: #387c74;
+}
+.campaign .orders .oathBadge {
+  background: linear-gradient(115deg, #452849, #2f2741);
+  border-color: #9b7195;
+}

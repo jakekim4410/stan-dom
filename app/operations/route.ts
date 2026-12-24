@@ -80,6 +80,10 @@ export async function POST(req: Request) {
     if (list.error) throw list.error;
     const dirs = list.data.filter((x) => /^[a-f0-9-]{36}$/.test(x.name));
     const stats = {
+      oath: 0,
+      lostTo: [0, 0, 0],
+      buyers: 0,
+      introClear: 0,
       army: dirs.length,
       registered: board.players.length,
       records: board.records.length,
@@ -115,6 +119,10 @@ export async function POST(req: Request) {
           if (!file.data) return;
           const f = (JSON.parse(await file.data.text()) as Save).fort;
           stats.sampled++;
+          stats.oath += f.relayCount || 0;
+          if (f.paid?.length) stats.buyers++;
+          if (f.cleared >= 10) stats.introClear++;
+          f.lostTo?.forEach((x, i) => (stats.lostTo[i] += x));
           if (Date.parse(latest.created_at ?? "") > Date.now() - 86400000)
             stats.recent++;
           stats.draws += f.draws;

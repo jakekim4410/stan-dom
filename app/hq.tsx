@@ -86,7 +86,7 @@ export function Roll({
       data-tier={tier(highest)}
       role="dialog"
       aria-label="등용 결과"
-      style={{ "--aura": colors[r] } as React.CSSProperties}
+      style={{ "--aura": colors[tier(highest)] } as React.CSSProperties}
     >
       <div className="sealBreak" aria-hidden="true">
         <span>{["令", "將", "英", "天", "神"][tier(highest)]}</span>
@@ -410,7 +410,10 @@ function Recruit({
   return (
     <div className="recruit">
       <h3>가입 선물 · {names.length}명 중 한 명을 선택하세요</h3>
-      <p>신화 포함 · 1명 선택. 완전 초기화하면 다시 선택할 수 있습니다. 보유 장수는 자동 합성됩니다.</p>
+      <p>
+        신화 포함 · 1명 선택. 완전 초기화하면 다시 선택할 수 있습니다. 보유
+        장수는 자동 합성됩니다.
+      </p>
       <div className="tabs">
         {camp.map((v, i) => (
           <button
@@ -663,10 +666,11 @@ export function HQ({
         <h3>모집 확률</h3>
         <p>
           일반 45% · 희귀 30% · 영웅 18% · 전설 6% · 신화 1%. 각 등급 내 확률은
-          같아요. 9회 연속 전설 미만이면 다음은 전설 99%, 신화 1%입니다. 같은
-          장수는 총 2·4·7·11·16장에 자동 승급합니다. 단계마다 기본 공격력 +15%,
-          3단계부터 궁극기 사용 시 기력 15 회복, 5단계는 생존 아군 체력 10%도
-          회복합니다.
+          같아요. 9회 연속 전설 미만이면 다음은 전설 99%, 신화 1%입니다. 신화
+          없이 79회 모집하면 다음은 신화 100%로 우선 적용됩니다. 희귀 이상
+          모집권은 일반을 희귀로 바꿉니다. 같은 장수는 총 2·4·7·11·16장에 자동
+          승급합니다. 단계마다 기본 공격력 +15%, 3단계부터 궁극기 사용 시 기력
+          15 회복, 5단계는 생존 아군 체력 10%도 회복합니다.
         </p>
       </>
     );

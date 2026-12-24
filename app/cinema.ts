@@ -51,13 +51,31 @@ export function mantle(
     c.quadraticCurveTo(-18, -65, 0, -62);
     c.fill();
   }
+  if (rank >= 5) {
+    c.save();
+    c.translate(0, -68);
+    c.fillStyle = "#ffe295";
+    c.strokeStyle = "#ffe295";
+    c.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      c.rotate(tau / 5);
+      c.beginPath();
+      c.moveTo(-7, -61);
+      c.lineTo(0, -80 - wave * 3);
+      c.lineTo(7, -61);
+      c.lineTo(0, -56);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
   if (rank >= 2) {
     c.translate(0, -65);
     c.rotate(low ? 0 : t * 0.012);
     for (let k = 0; k < 8; k++) {
       c.rotate(tau / 8);
       cut(c, 0, -47, 0, 14, 2, "#ffdd8e");
-      if (rank === 4) cut(c, 0, -59, Math.PI / 2, 12, 3, color);
+      if (rank >= 4) cut(c, 0, -59, Math.PI / 2, 12, 3, color);
     }
   }
   c.restore();
