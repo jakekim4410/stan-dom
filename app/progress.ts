@@ -1,3 +1,4 @@
+import { evolve, gearCost } from "./growth";
 import { attendance, feats, depth } from "./rewards";
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
 import { logistics, mission } from "./logistics";
@@ -13,6 +14,13 @@ export function upgrade(old: Fort) {
   if (!f.history.some((a) => a.startsWith("expedition:")))
     f.history.push("expedition:0:");
   if (!f.history.includes("command:0:")) f.history.push("command:0:");
+  return f;
+}
+export function modernize(f: Fort) {
+  if (!f.epic) {
+    f.epic = true;
+    f.history.push("awakening:0:");
+  }
   return f;
 }
 export function benefit(f: Fort, now: number) {
@@ -32,6 +40,10 @@ export function perkAction(
   const day = today(now);
   if (logistics(f, name, i, now)) {
     f.history.push([name, i, now].join(":"));
+    return true;
+  }
+  if (evolve(f, name, i, path)) {
+    f.history.push([name, i, path, now].join(":"));
     return true;
   }
   if (name === "trial" && f.cleared >= 3 && i === f.floor + 1 && i <= 32) {
@@ -75,9 +87,9 @@ export function perkAction(
     i < 60 &&
     f.owned[i] &&
     f.gear[i] < 5 &&
-    f.coins >= 50 + 25 * f.gear[i]
+    f.coins >= gearCost(f, i)
   ) {
-    f.coins -= 50 + 25 * f.gear[i];
+    f.coins -= gearCost(f, i);
     f.gear[i]++;
   } else if (name === "stage" && i > 0 && i <= f.cleared + 1 && !f.choice) {
     f.stage = i;
@@ -121,6 +133,15 @@ export function perkAction(
     f.tree[i]++;
   } else if (name === "reincarnate" && f.wave >= 11 && i === f.wave) {
     const keep = {
+      epic: f.epic,
+      asc: f.asc,
+      merits: f.merits,
+      arts: f.arts,
+      decisions: f.decisions,
+      wish: f.wish,
+      banner: f.banner,
+      seals: f.seals,
+      seasonGifts: f.seasonGifts,
       days: f.days,
       floor: f.floor,
       claims: f.claims,
@@ -205,6 +226,10 @@ export function restoreFort(input: Fort, now: number) {
     const [name, id, arg, stamp] = entry.split(":");
     if (!Number.isInteger(+id) || +id < 0 || arg === undefined)
       throw Error("Invalid save ID");
+    if (name === "awakening") {
+      f.epic = true;
+      continue;
+    }
     if (name === "update" && f.expedition) continue;
     if (name === "update") {
       f.legacy = false;

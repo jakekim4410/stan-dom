@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useText, Language, useLocale } from "./lang";
+import { Wish } from "./chronicle";
 import { Portrait } from "./portrait";
 import { names, type Fort } from "./siege";
 import {
@@ -81,6 +83,7 @@ export function useStage(
       ) : null,
     settings: (
       <div className="mixPanel">
+        <Language />
         <QuickStart />
         <h3>음량 조절</h3>
         {(["music", "effect", "voice"] as const).map((k, i) => (
@@ -132,12 +135,12 @@ export function useStage(
   };
 }
 function QuickStart() {
-  const [idx, choose] = useState(0);
+  const [idx, choose] = useState(useLocale());
   return (
     <details className="guide">
       <summary>게임 안내 · 日本語 · 中文 · EN</summary>
       <div className="tabs">
-        {["한국어", "日本語", "简体", "繁體", "EN"].map((name, i) => (
+        {["한국어", "日本語", "简体", "繁體", "EN", "VI"].map((name, i) => (
           <button key={name} aria-pressed={i === idx} onClick={() => choose(i)}>
             {name}
           </button>
@@ -150,7 +153,8 @@ function QuickStart() {
             "「전투 시작」で自動戦闘を開始。金色のゲージが満タンになった武将をタップして奥義を発動。落雷の直前に「사수」で反撃。「저장」でアカウントを連携できます。",
             "点击「전투 시작」自动开战。金色能量满时点击武将释放绝技。落雷前点击「사수」反击。点击「저장」绑定账号。",
             "點擊「전투 시작」自動開戰。金色能量滿時點擊武將施放絕技。落雷前點擊「사수」反擊。點擊「저장」綁定帳號。",
-            "Tap 전투 시작 to start automatic combat. Tap a general with a full gold bar to unleash their ultimate. Use 사수 just before lightning strikes to counter. Tap 저장 to link your account.",
+            "Tap Battle to start combat. Tap a general with a full gold bar to unleash their ultimate. Use Guard before lightning strikes. Tap Save to link your account.",
+            "Nhấn Xuất trận để bắt đầu. Khi thanh vàng đầy, chạm vào tướng để dùng tuyệt kỹ. Dùng Phòng thủ trước khi sét đánh. Chọn Lưu để liên kết tài khoản.",
           ][idx]
         }
       </p>
@@ -168,6 +172,7 @@ function Prologue({
   set: (n: number) => void;
   done: () => void;
 }) {
+  const tr = useText();
   const [line, caption] = useState(0);
   useEffect(() => {
     if (step !== 1) return;
@@ -199,8 +204,9 @@ function Prologue({
             ".png)",
         }}
       />
+      {step === 0 && <Language />}
       <button className="skipStory" onClick={done}>
-        건너뛰기 ›
+        {tr("건너뛰기")} ›
       </button>
       <div className="storyText">
         {step === 0 ? (
@@ -217,7 +223,7 @@ function Prologue({
                 set(1);
               }}
             >
-              이야기 시작　▷
+              {tr("이야기 시작")}　▷
             </button>
             <small>소리와 함께 재생됩니다</small>
           </>
@@ -246,7 +252,7 @@ function Prologue({
               기력이 차면 장수를 눌러 궁극기를 쓰세요.
             </p>
             <button className="storyGo" onClick={done}>
-              진영으로 가기　›
+              {tr("진영으로 가기")}　›
             </button>
           </>
         )}
@@ -266,6 +272,27 @@ export function Mail({
   const day = today(now);
   return (
     <>
+      <button
+        className="row"
+        disabled={
+          !(f.cleared && f.days.length < 7 && !f.days.includes(day)) &&
+          !feats(f).some(([, n, t], i) => n >= t && !f.claims.includes(i)) &&
+          f.loginDay >= day &&
+          !(f.missionDay === day && f.sorties >= 3 && !f.dailyPaid)
+        }
+        onClick={() => {
+          if (f.loginDay < day) change(["daily", day]);
+          if (f.cleared && f.days.length < 7 && !f.days.includes(day))
+            change(["checkin", day]);
+          if (f.missionDay === day && f.sorties >= 3 && !f.dailyPaid)
+            change(["mission", 0]);
+          feats(f).forEach(([, n, t], i) => {
+            if (n >= t && !f.claims.includes(i)) change(["feat", i]);
+          });
+        }}
+      >
+        출석 · 공적 · 3승 보상 한 번에 받기
+      </button>
       <h3>출정 지원 · 누적 7일</h3>
       <p>
         첫 승리부터 하루 한 번, 놓친 날이 있어도 이어집니다. 자정 기준은 한국
@@ -309,18 +336,21 @@ export function Mail({
   );
 }
 export function Recruit({
+  change,
   f,
   draw,
   cost,
   can,
 }: {
   f: Fort;
+  change: (c: Command) => void;
   draw: (n: number) => void;
   cost: number;
   can: number;
 }) {
   return (
     <>
+      <Wish f={f} change={change} />
       <div className="recruitBanner">
         <small>인재를 찾아 천하로</small>
         <h2>군웅 모집</h2>

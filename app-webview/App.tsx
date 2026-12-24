@@ -313,7 +313,7 @@ if(data.type==='PLAY_BILLING'){void billing(event.nativeEvent.url,data.action,da
           injectedJavaScriptBeforeContentLoaded={`
             window.isAppEnv = true;
             window.STAN_DOM_APP = true;
-            window.STAN_DOM_APP_VERSION = "v1.0.8";window.STAN_AUTH_BROWSER=true;
+            window.STAN_DOM_APP_VERSION = "v1.0.9";window.STAN_AUTH_BROWSER=true;
             window.STAN_PLAY_BILLING = ${Platform.OS==="android"};
             
             // 이미지 저장을 위한 기본 터치 동작 허용 (long-press 저장 활성화)

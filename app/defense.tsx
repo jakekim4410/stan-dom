@@ -1,3 +1,4 @@
+import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Cloud,
@@ -48,6 +49,7 @@ import {
 } from "./march";
 import { grade, tier, today, side, cities, bossOf, links } from "./heroes";
 import { type Command } from "./engine";
+import { Inbox, Operations } from "./post";
 import { useStage, Mail, Recruit } from "./presentation";
 import { fx, pulse, speak, hush } from "./mixer";
 import { lines } from "./lines";
@@ -64,6 +66,9 @@ import { Manual } from "./manual";
 import { loadedArt } from "./paint";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
+import { checkpoint, resumeBattle, savedTurn } from "./checkpoint";
+import { PowerDelta, CutIn, Awakening, Chronicle } from "./chronicle";
+import { threshold, gearCost, strength, titles } from "./growth";
 import { Portrait } from "./portrait";
 const labels = [
   "명예의 전당",
@@ -81,6 +86,8 @@ const labels = [
   "소리와 화면",
   "보급과 공적",
   "천하 쟁패",
+  "장수 각성",
+  "전우와 열전",
 ];
 const icons = [
   Trophy,
@@ -143,6 +150,7 @@ export default function Defense({
 
   now: number;
 }) {
+  const tr = useText();
   const [auto, setAuto] = useState(false),
     [chain, setChain] = useState(false),
     [continuing, proceed] = useState(false);
@@ -273,7 +281,7 @@ export default function Defense({
     }
     if (
       member ||
-      f.cleared < 3 ||
+      (f.cleared < 3 && !f.owned.some((v, i) => v && tier(i) >= 3)) ||
       Number(localStorage.getItem("stan.skips")) >= 2 ||
       Number(localStorage.getItem("stan.next")) > Date.now()
     )
@@ -288,6 +296,7 @@ export default function Defense({
     loaded,
     f.ticket,
     f.cleared,
+    f.owned,
     play,
     result,
     continuing,
@@ -330,6 +339,7 @@ export default function Defense({
   function roll(ids: number[]) {
     if (!ids.length) return;
     show(-1);
+    fx("seal");
     reveal(ids);
     if (audio) cue(ids.some((x) => tier(x) >= 3) ? "rare" : "summon");
   }
@@ -343,7 +353,26 @@ export default function Defense({
       }
     roll(out);
   }
-  function launch(duel?: Duel, trial = false) {
+  const [saved, setSaved] = useState(0);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      setSaved(loaded && !play ? savedTurn(f) : 0),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [loaded, play, f]);
+  useEffect(() => {
+    if (!play || play.trial || play.duel) return;
+    const flush = () => checkpoint(play.f, play.g);
+    const id = setInterval(flush, 1200);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, [play]);
+  function launch(duel?: Duel, trial = false, resume = false) {
     if (!loaded || play) return;
     const team = trial
       ? trialTeam(structuredClone(f))
@@ -353,7 +382,8 @@ export default function Defense({
     hush();
     subtitle("");
     fx("hooves", 0.38);
-    const match = begin(team);
+    const match = resume ? resumeBattle(team) : begin(team);
+    if (!trial && !duel && !resume) checkpoint(team, match);
     skill.current = -1;
     show(-1);
     end(null);
@@ -403,8 +433,15 @@ export default function Defense({
     let frames = 0,
       waiting = 0,
       linger = 0;
+    let slowFrame = 0;
     const timer = setInterval(() => {
-      if (!g.tick && !loadedArt(g)) {
+      if (
+        g.epic &&
+        g.banner > 5 &&
+        slowFrame++ % (speed * (g.banner > 12 ? 2 : 1))
+      )
+        return;
+      if (!loadedArt(g)) {
         if (++waiting > 400 * speed) {
           clearInterval(timer);
           setPlay(null);
@@ -430,9 +467,10 @@ export default function Defense({
         );
       skill.current = -1;
       if (audio && !linger) {
-        if (g.lantern === 24 || g.banner === 12) {
+        if (g.lantern === 24 || (g.banner === 12 && g.impactCount)) {
           cue("skill", 0.45);
-          fx("thunder", 0.34);
+          fx("sunder", 0.93);
+          if (g.caster === 5 || g.caster === 6) fx("thunder", 0.33);
           pulse();
         } else if (g.banner === 22) {
           const actor = g.heroes[g.origin];
@@ -440,12 +478,13 @@ export default function Defense({
             speak(actor.id);
             subtitle(names[actor.id] + " · " + lines[actor.id]);
           }
-          cue("wind", 0.3);
+          fx("unsheathe", 0.72);
         } else if (g.hits !== before && frames++ % 2 === 0)
           fx("hit" + g.strike, 0.55);
       }
       update(readout(g));
       if (!g.end) return;
+      if (!duel && !trial) checkpoint(initial, g);
       if (linger++ < 8) {
         g.effects = g.effects.filter((e) => --e.life > 0);
         for (const u of g.foes) if (u.dead) u.dead--;
@@ -509,7 +548,27 @@ export default function Defense({
           initial.stage > initial.cleared &&
           !!recruitGrade(initial.stage),
         won: g.won,
-        summary: text,
+        summary: duel?.challenge
+          ? duel.challenge.name +
+            "의 기록 · " +
+            (g.raid
+              ? duel.challenge.damage + " 피해"
+              : duel.challenge.life +
+                "% / " +
+                (duel.challenge.time / 20).toFixed(1) +
+                "초") +
+            " · " +
+            (g.won &&
+            (g.raid
+              ? g.damage > duel.challenge.damage
+              : g.life > duel.challenge.life ||
+                (g.life === duel.challenge.life &&
+                  g.tick < duel.challenge.time))
+              ? "기록 경신"
+              : "재도전") +
+            "　" +
+            text
+          : text,
         normal: !trial && !duel,
         run,
       });
@@ -536,7 +595,9 @@ export default function Defense({
   const gates =
     group.linked[1] &&
     [24, 2, 3].every((n) =>
-      g.heroes.some((u) => u.id === n && u.hp > 0 && u.energy >= 100),
+      g.heroes.some(
+        (u) => u.id === n && u.hp > 0 && !u.lock && u.energy >= 100,
+      ),
     );
   const isReplay = play?.duel?.replay;
   const enemyBoss =
@@ -567,22 +628,24 @@ export default function Defense({
           </strong>
           <button disabled={!!play} onClick={() => show(13)}>
             <Gift />
-            보상{available ? " •" : ""}
+            {tr("보상")}
+            {available ? " •" : ""}
           </button>
           <button
             className="shopLink"
             disabled={!!play}
             onClick={() => show(9)}
           >
-            상점
+            {tr("상점")}
           </button>
           <button disabled={!!play} onClick={() => show(6)}>
             <Crown />
-            군주{member && f.ticket ? " ✦" : ""}
+            {tr("군주")}
+            {member && f.ticket ? " ✦" : ""}
           </button>
           <button disabled={!!play} onClick={accountOpen}>
             <Cloud />
-            {status}
+            {tr(status)}
           </button>
           <button
             aria-label="소리와 화면 설정"
@@ -687,36 +750,50 @@ export default function Defense({
               )}
               {enemyBoss && (
                 <div className="enemy">
-                  {g.raid ? mission : g.boss}
+                  {g.raid ? mission : g.boss}{" "}
+                  {g.epic && !g.raid
+                    ? "◆".repeat(Math.max(0, 2 - g.breaks))
+                    : ""}
                   <progress value={enemyBoss.hp} max={enemyBoss.max} />
                 </div>
               )}
               {play && g.counter > 0 && (
                 <div className="callout">
-                  반격 · 적장 피해 ×2.2　{Math.ceil(g.counter / 20)}초
+                  {g.counter > 85
+                    ? "완벽 방어"
+                    : g.breaks
+                      ? "적장 균열"
+                      : "반격"}{" "}
+                  · 적장 피해 ×2.2　{Math.ceil(g.counter / 20)}초
                 </div>
               )}
-              {play && hud.combo > 1 && g.tick - g.lastHit < 30 && (
-                <div className="combo" key={hud.combo}>
-                  {hud.combo} <i>HIT</i>
-                </div>
-              )}
+              {play &&
+                !g.banner &&
+                hud.combo > 1 &&
+                g.tick - g.lastHit < 30 && (
+                  <div className="combo" key={hud.combo}>
+                    {hud.combo} <i>HIT</i>
+                  </div>
+                )}
               {paused && play && (
                 <button className="resume" onClick={() => pause(false)}>
                   ▶ 이어하기
                 </button>
               )}
+              {play ? <CutIn g={g} /> : <PowerDelta value={strength(f)} />}
               {play && g.banner > 0 && shout && (
                 <div className="shout">{shout}</div>
               )}
               {hint && !play && <div className="callout">{hint}</div>}
             </div>
             <div className="squadtitle">
-              <b>{play ? "궁극기" : "출전 장수"}</b>{" "}
+              <b>{tr(play ? "궁극기" : "출전 장수")}</b>{" "}
               <span>
                 {play
-                  ? "금색 기력 · 녹색 체력 · 눌러 발동"
-                  : "장수를 눌러 강화 · 교체"}
+                  ? g.cool
+                    ? "전군 재사용 " + (g.cool / 20).toFixed(1) + "초"
+                    : "금색 기력 100 · 눌러 발동"
+                  : tr("전투력") + " " + strength(f).toLocaleString()}
               </span>
               {!play && (
                 <button onClick={() => show(5)}>
@@ -740,7 +817,7 @@ export default function Defense({
                     style={{ "--camp": hue[side(n)] } as React.CSSProperties}
                     className={
                       play
-                        ? u.energy >= 100 && u.hp > 0 && !g.cool
+                        ? u.energy >= 100 && u.hp > 0 && !g.cool && !u.lock
                           ? "charged"
                           : ""
                         : slot === i
@@ -750,6 +827,7 @@ export default function Defense({
                     disabled={
                       !!play &&
                       (u.energy < 100 ||
+                        !!u.lock ||
                         !u.hp ||
                         !!g.cool ||
                         paused ||
@@ -763,14 +841,23 @@ export default function Defense({
                       }
                     }}
                   >
-                    <Portrait id={n} />
+                    <Portrait id={n} asc={current.asc[n]} />
                     <strong>{names[n]}</strong>
                     <small>
                       {play
                         ? u.hp
-                          ? styles[n]?.name
+                          ? u.lock
+                            ? Math.ceil(u.lock / 20) + "초"
+                            : u.energy >= 100
+                              ? styles[n]?.name
+                              : Math.floor(u.energy) + "%"
                           : "전사"
-                        : "Lv." + current.levels[n] + " · " + grade[tier(n)]}
+                        : "Lv." +
+                          current.levels[n] +
+                          " · " +
+                          (current.asc[n]
+                            ? titles[current.asc[n]]
+                            : grade[tier(n)])}
                     </small>
                     {play && (
                       <>
@@ -789,6 +876,14 @@ export default function Defense({
             </div>
             {!play && (
               <div className="links">
+                {g.harmony > 0 && <span>전우 +{4 * g.harmony}%</span>}
+                <button className="chron" onClick={() => show(16)}>
+                  열전 · 편성{" "}
+                  {f.cleared >= f.decisions.length * 10 + 3 &&
+                  f.decisions.length < 16
+                    ? "✦"
+                    : "›"}
+                </button>
                 {group.count.map((n, i) => (
                   <span key={i} style={{ color: hue[i] }}>
                     {camp[i]} {n}명{" "}
@@ -835,7 +930,7 @@ export default function Defense({
                       if (auto) setChain(false);
                     }}
                   >
-                    자동 궁극기 · {auto ? "켜짐" : "꺼짐"}
+                    {tr("자동 궁극기")} · {auto ? "켜짐" : "꺼짐"}
                   </button>
                 )}
                 <div className="commands">
@@ -853,7 +948,7 @@ export default function Defense({
                       }
                       onClick={() => cast(8 + i)}
                     >
-                      {g.warning && i === 1 ? "사수!" : s}
+                      {g.warning && i === 1 ? tr("사수") + "!" : tr(s)}
                       <small>
                         {g.warning && i === 1
                           ? (g.warning / 20).toFixed(1) + "초"
@@ -899,6 +994,8 @@ export default function Defense({
                 </div>
                 <button
                   onClick={() => {
+                    if (!play.duel && !play.trial)
+                      checkpoint(play.f, begin(play.f));
                     setPlay(null);
                     end(null);
                   }}
@@ -925,9 +1022,17 @@ export default function Defense({
                       첫 승리 보상 · {grade[recruitGrade(f.stage)]} 장수 영입
                     </small>
                   )}
+                {!!saved && (
+                  <button
+                    className="goldbtn"
+                    onClick={() => launch(undefined, false, true)}
+                  >
+                    중단한 전투 이어하기 · {Math.floor(saved / 20)}초
+                  </button>
+                )}
                 <div className="expControls">
                   <button onClick={() => show(10)}>
-                    군량 · 소탕{" "}
+                    {tr("군량 · 소탕")}{" "}
                     {f.patrolAt
                       ? "+" + sweepFood(f, now)
                       : idleFood(f, now)
@@ -941,7 +1046,7 @@ export default function Defense({
                       if (auto) setChain(false);
                     }}
                   >
-                    자동 궁극기 {auto ? "ON" : "OFF"}
+                    {tr("자동 궁극기")} {auto ? "ON" : "OFF"}
                   </button>
                   {free && (
                     <button
@@ -951,7 +1056,7 @@ export default function Defense({
                         if (!chain) setAuto(true);
                       }}
                     >
-                      연속 {chain ? "ON" : "OFF"}
+                      {tr("연속")} {chain ? "ON" : "OFF"}
                     </button>
                   )}
                 </div>
@@ -995,8 +1100,18 @@ export default function Defense({
                       onClick={() => launch()}
                     >
                       <Swords />
-                      {loaded ? "전투 시작" : "기록 확인 중…"}
+                      {loaded ? tr("전투 시작") : "기록 확인 중…"}
                       <ChevronRight />
+                    </button>
+                    <button className="ascButton" onClick={() => show(15)}>
+                      {names[id]} 각성　
+                      {threshold(f, id).ok
+                        ? "✦ 각성 가능"
+                        : titles[f.asc[id]] +
+                          " · " +
+                          threshold(f, id).xp +
+                          "점"}
+                      　›
                     </button>
                     <div className="officer">
                       <b>
@@ -1025,12 +1140,10 @@ export default function Defense({
                           if (audio) cue("win");
                         }}
                       >
-                        강화 {stat.lv >= 15 ? "최대" : stat.cost}
+                        {tr("강화")} {stat.lv >= 15 ? "최대" : stat.cost}
                       </button>
                       <button
-                        disabled={
-                          f.gear[id] >= 5 || f.coins < 50 + 25 * f.gear[id]
-                        }
+                        disabled={f.gear[id] >= 5 || f.coins < gearCost(f, id)}
                         onClick={() => {
                           change(["gear", id]);
                           hintFor(
@@ -1041,7 +1154,7 @@ export default function Defense({
                         }}
                       >
                         무기 +{f.gear[id]} ·{" "}
-                        {f.gear[id] === 5 ? "최대" : 50 + 25 * f.gear[id]}
+                        {f.gear[id] === 5 ? "최대" : gearCost(f, id)}
                       </button>
                     </div>
                     <div className="duo">
@@ -1050,7 +1163,7 @@ export default function Defense({
                         disabled={!loaded || !canDraw}
                         onClick={() => draw(1)}
                       >
-                        장수 모집 · {f.free ? "무료" : cost}
+                        {tr("장수 모집")} · {f.free ? "무료" : cost}
                       </button>
                       <button disabled={canDraw < 10} onClick={() => draw(10)}>
                         10회 모집
@@ -1090,11 +1203,11 @@ export default function Defense({
                 {
                   (
                     {
-                      4: "출정 지도",
-                      5: "장수",
-                      11: "모집",
-                      14: "천하",
-                      6: "군주",
+                      4: tr("출정 지도"),
+                      5: tr("장수"),
+                      11: tr("모집"),
+                      14: tr("천하"),
+                      6: tr("군주"),
                     } as Record<number, string>
                   )[i]
                 }
@@ -1107,18 +1220,22 @@ export default function Defense({
         <div className="shade" onClick={() => show(-1)}>
           <section
             role="dialog"
-            aria-label={labels[tab]}
+            aria-label={tr(labels[tab])}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="title">
-              {labels[tab]}
+              {tr(labels[tab])}
               <b>STAN_DOM</b>
               <button aria-label="닫기" onClick={() => show(-1)}>
                 <X />
               </button>
             </div>
             <article>
-              {tab === 14 ? (
+              {tab === 16 ? (
+                <Chronicle f={f} change={change} />
+              ) : tab === 15 ? (
+                <Awakening f={f} change={change} id={id} />
+              ) : tab === 14 ? (
                 <div className="worldMenu">
                   <button
                     className="row"
@@ -1144,7 +1261,7 @@ export default function Defense({
                     return (
                       <button className="row" key={i} onClick={() => show(i)}>
                         <Icon />
-                        {labels[i]}
+                        {tr(labels[i])}
                         <b>
                           {
                             [
@@ -1161,16 +1278,28 @@ export default function Defense({
                   })}
                 </div>
               ) : tab === 13 ? (
-                <Mail now={now} f={f} change={change} />
+                <>
+                  <Inbox f={f} change={change} member={member} />
+                  <Mail now={now} f={f} change={change} />
+                </>
               ) : tab === 12 ? (
                 <>
                   {stageUI.settings}
+                  {member && <Operations />}
                   <button className="row" onClick={village}>
                     본성 방문 · 마을 재료 수집
                   </button>
                 </>
               ) : tab === 11 ? (
-                <Recruit f={f} cost={cost} can={canDraw} draw={draw} />
+                <>
+                  <Recruit
+                    f={f}
+                    cost={cost}
+                    can={canDraw}
+                    draw={draw}
+                    change={change}
+                  />
+                </>
               ) : tab === 10 ? (
                 <Camp f={f} now={now} change={change} />
               ) : tab === 9 ? (
@@ -1266,7 +1395,7 @@ export default function Defense({
                     ? result.chapterName
                     : "천하 쟁패"}
               </small>
-              <h1>{result.won ? "전투 승리" : "전열 재정비"}</h1>
+              <h1>{tr(result.won ? "전투 승리" : "전열 재정비")}</h1>
               <h3>{result.summary}</h3>
               <p>{result.report}</p>
               {result.normal && !result.won && (
@@ -1353,7 +1482,7 @@ export default function Defense({
                 </button>
               )}
               <button className="primary" onClick={() => end(null)}>
-                진영으로
+                {tr("진영으로")}
               </button>
             </article>
           </section>
@@ -1368,7 +1497,7 @@ export default function Defense({
             accountOpen();
           }}
         >
-          저장한 계정으로 시작
+          {tr("저장한 계정으로 시작")}
         </button>
       )}
       {ask && !play && !result && !member && tab < 0 && !rolled.length && (

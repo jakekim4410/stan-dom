@@ -2,6 +2,8 @@ import { replayMatch } from "./march";
 import { defense } from "./siege";
 import { today, weekOf, raidHP, cities, tier } from "./heroes";
 export type Entry = {
+  stamps?: number[];
+  support?: number;
   id: string;
   name: string;
   nation: number;
@@ -10,6 +12,7 @@ export type Entry = {
   title: number;
 };
 export type Run = {
+  rules?: number;
   day: number;
   mode: number;
   wave: number;
@@ -17,6 +20,8 @@ export type Run = {
   bolts: string;
 };
 export type RecordRow = Run & {
+  peakHit?: number;
+  chain?: number;
   id: string;
   score: number;
   life: number;
@@ -25,7 +30,11 @@ export type RecordRow = Run & {
   rookie: boolean;
   collection: number;
 };
-export type Board = { players: Entry[]; records: RecordRow[] };
+export type Board = {
+  messages?: import("./company").Dispatch[];
+  players: Entry[];
+  records: RecordRow[];
+};
 export const empty = (): Board => ({ players: [], records: [] });
 export const awards = [
   "천하제일인",
@@ -38,6 +47,9 @@ export const awards = [
   "신흥 강자",
   "일일 도전",
   "토벌대",
+  "일격필살",
+  "연격왕",
+  "정복자",
 ];
 export function roster(day: number) {
   const ids = [1, 5, 9, 13, 29, 45, 3, 4, 25, 26, 23, 28];
@@ -49,6 +61,7 @@ export function roster(day: number) {
 }
 export function scenario(run: Run) {
   const f = defense(run.day);
+  f.epic = run.rules !== 1;
   f.wave = run.wave;
   f.towers = run.line.slice();
   f.owned.fill(0);
@@ -65,6 +78,7 @@ export function evaluate(
 ): RecordRow | null {
   const { day, mode, wave, line, bolts } = run;
   if (
+    run.rules === 1 ||
     day !== today(now) ||
     !Number.isInteger(mode) ||
     mode < 0 ||
@@ -99,9 +113,12 @@ export function evaluate(
     mode,
     wave,
     line,
+    rules: 2,
     bolts: g.events.join(","),
     id: player.id,
     score,
+    peakHit: g.peakHit,
+    chain: g.best,
     life: g.life,
     time: g.tick,
     cost,
@@ -110,6 +127,7 @@ export function evaluate(
   };
 }
 export function metric(r: RecordRow, i: number) {
+  if (i === 12) return r.mode >= 2 ? r.score : 0;
   if (i === 9) return r.mode === 1 ? r.score : 0;
   if (r.mode !== 0) return 0;
   const heroes = r.line.filter(Boolean);
@@ -124,6 +142,9 @@ export function metric(r: RecordRow, i: number) {
       r.collection,
       r.rookie ? r.wave : 0,
       r.score,
+      0,
+      r.peakHit || 0,
+      r.chain || 0,
     ][i] || 0
   );
 }

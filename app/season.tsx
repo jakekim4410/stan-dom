@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { CompanyPanel } from "./companyPanel";
 import { client } from "./cloud";
 import {
   type Board,
@@ -14,7 +15,12 @@ import { camp, hue, names, type Fort } from "./siege";
 import { today, weekOf, bossOf, raidHP, cities, crowns } from "./heroes";
 import type { Command } from "./engine";
 import { Portrait } from "./portrait";
-export type Duel = { run: Run; send: boolean; replay: boolean };
+export type Duel = {
+  challenge?: { name: string; time: number; life: number; damage: number };
+  run: Run;
+  send: boolean;
+  replay: boolean;
+};
 export async function postLeague(body: object) {
   const session = (await client().auth.getSession()).data.session;
   if (!session) throw Error("로그인이 필요해요.");
@@ -87,10 +93,17 @@ export function Season({
       }
     }
     void load();
+    const poll =
+      tab === 1
+        ? setInterval(() => {
+            if (!document.hidden) void load();
+          }, 15000)
+        : undefined;
     return () => {
+      clearInterval(poll);
       current = false;
     };
-  }, [member, p, refresh]);
+  }, [member, p, refresh, tab]);
   const person = (id: string) => board.players.find((a) => a.id === id);
   const player = person(me),
     week = weekOf(day),
@@ -171,6 +184,9 @@ export function Season({
                     "가입 7일 이내",
                     "최고 전공",
                     "하루 최대 피해",
+                    "최대 단일 피해",
+                    "최대 연속 적중",
+                    "도시 전투 전공",
                   ][i]
                 }
               </option>
@@ -178,7 +194,8 @@ export function Season({
           </select>
           <p>
             일일 도전의 검증된 기록을 집계합니다. 이름을 누르면 전투를
-            재생합니다.
+            재생합니다. 도전은 해당 군주의 부대와 같은 조건에서 기록을 겨룹니다.
+            도전 결과는 순위에 반영되지 않습니다.
           </p>
           {!leaders.length && (
             <button className="primary" onClick={() => show(3)}>
@@ -186,15 +203,40 @@ export function Season({
             </button>
           )}
           {leaders.slice(0, 100).map((r, i) => (
-            <button
-              className="row"
-              key={r.id}
-              onClick={() => play({ run: r, send: false, replay: true })}
-            >
-              {i + 1} · {person(r.id)?.name}{" "}
-              <small>{crowns[person(r.id)?.title || 0]}</small>
-              <b>{rankText(r)} ▶</b>
-            </button>
+            <div className="rivalRow" key={r.id}>
+              <button
+                className="row"
+                key={r.id}
+                onClick={() =>
+                  play({
+                    run: { ...r, rules: r.rules ?? 1 },
+                    send: false,
+                    replay: true,
+                  })
+                }
+              >
+                {i + 1} · {person(r.id)?.name}{" "}
+                <small>{crowns[person(r.id)?.title || 0]}</small>
+                <b>{rankText(r)} ▶</b>
+              </button>
+              <button
+                onClick={() =>
+                  play({
+                    run: { ...r, rules: r.rules ?? 1, bolts: "" },
+                    send: false,
+                    replay: false,
+                    challenge: {
+                      time: r.time,
+                      life: r.life,
+                      damage: r.score,
+                      name: person(r.id)?.name || "군주",
+                    },
+                  })
+                }
+              >
+                도전
+              </button>
+            </div>
           ))}
           {p === 4 && (
             <>
@@ -236,8 +278,9 @@ export function Season({
               >
                 <h3>주간 참전 등록</h3>
                 <p>
-                  군주명, 진영, 동맹명과 전적이 공개돼요. 매주 월요일 0시(한국
-                  시간)에 진영을 다시 고릅니다.
+                  같은 진영에서 군단명을 같게 쓰면 합류합니다. 군주명, 진영,
+                  군단명과 전적이 공개돼요. 매주 월요일 0시(한국 시간)에 진영을
+                  다시 고릅니다.
                 </p>
                 <input
                   name="name"
@@ -249,7 +292,7 @@ export function Season({
                 <input
                   name="clan"
                   maxLength={8}
-                  placeholder="동맹명 8자 이내 · 선택"
+                  placeholder="군단 생성 또는 가입 · 8자 이내"
                 />
                 <div className="tabs">
                   {camp.map((c, i) => (
@@ -266,6 +309,26 @@ export function Season({
                 <button className="primary">이번 주 등록</button>
               </form>
             )
+          )}
+          {member && player && tab === 1 && (
+            <CompanyPanel
+              board={board}
+              me={player}
+              day={day}
+              f={f}
+              change={change}
+              submit={async (body) => {
+                try {
+                  const data = await postLeague(body);
+                  set(data.board);
+                  say("");
+                  return true;
+                } catch {
+                  say("전송 실패 · 중복 또는 대기 시간 확인");
+                  return false;
+                }
+              }}
+            />
           )}
           {tab === 1 ? (
             <>

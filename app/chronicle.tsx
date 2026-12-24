@@ -1,0 +1,309 @@
+import { useState, useEffect, useRef } from "react";
+import { type Fort, names, han, camp } from "./siege";
+import { type Command } from "./engine";
+import { Portrait } from "./portrait";
+import { styles } from "./moves";
+import { type Match, chapters, years } from "./march";
+import {
+  arts,
+  concord,
+  pair,
+  threshold,
+  titles,
+  trainCost,
+  strength,
+  might,
+} from "./growth";
+import { attributes } from "./doctrine";
+import { fx, speak } from "./mixer";
+type Props = { f: Fort; change: (a: Command) => void };
+export function PowerDelta({ value }: { value: number }) {
+  const old = useRef(value),
+    [diff, set] = useState(0);
+  useEffect(() => {
+    const d = value - old.current;
+    old.current = value;
+    const id = requestAnimationFrame(() => set(d));
+    const end = setTimeout(() => set(0), 1900);
+    return () => {
+      cancelAnimationFrame(id);
+      clearTimeout(end);
+    };
+  }, [value]);
+  return diff > 0 ? (
+    <b className="powerDelta" key={value}>
+      전투력 +{diff.toLocaleString()}
+    </b>
+  ) : null;
+}
+export function CutIn({ g }: { g: Match }) {
+  if (!g.banner || !g.epic) return null;
+  const id = g.casterId,
+    s = styles[id],
+    rank = g.attrs[g.origin].asc;
+  return g.banner > 12 ? (
+    <div
+      className="limitArt"
+      style={{ "--tint": s.color } as React.CSSProperties}
+    >
+      <Portrait id={id} asc={rank} />
+      <div>
+        <small>
+          {han[id]}　/　{titles[rank]}
+        </small>
+        <b>{g.caster === 6 ? "도원결의" : s.name}</b>
+      </div>
+    </div>
+  ) : g.impactCount ? (
+    <div className="totalHit">
+      <small>
+        {g.impactCount}명 적중　·　{g.caster === 6 ? "도원결의" : s.name}
+      </small>
+      <b>{g.impact.toLocaleString()}</b>
+    </div>
+  ) : null;
+}
+export function Awakening({ f, change, id }: { id: number } & Props) {
+  const [reveal, open] = useState(false),
+    { n, cost, ok, xp, need } = threshold(f, id);
+  const next = structuredClone(f);
+  next.asc[id] = Math.min(4, n + 1);
+  const a = attributes(f, id),
+    b = attributes(next, id);
+  return (
+    <div className="ascPanel">
+      <div className="heroFace" key={id + "-" + n} data-rank={n}>
+        <Portrait id={id} asc={n} />
+        <div>
+          <small>
+            {styles[id].weapon} +{f.gear[id]}　·　무훈 {f.merits[id]}
+          </small>
+          <h2>
+            {titles[n]} {names[id]}
+          </h2>
+          <strong>
+            {"✦".repeat(n)}
+            {"◇".repeat(4 - n)}
+          </strong>
+          <p>
+            전투력 {might(f, id).toLocaleString()}
+            {n < 4 ? " → " + might(next, id).toLocaleString() : ""}
+          </p>
+        </div>
+      </div>
+      {n < 4 ? (
+        <>
+          <div className="ascTrack">
+            <b>
+              각성치 {xp} / {need}
+            </b>
+            <progress value={xp} max={need} />
+          </div>
+          <p>
+            첫 돌파 +1 · 중복 +3 · 레벨 +1 · 무기 +2
+            <br />
+            공격 {a.attack} → {b.attack}　체력 {a.hp} → {b.hp}
+            <br />
+            {
+              [
+                "전장의 비단 깃",
+                "금빛 후광",
+                "삼색 깃과 진영 군마 · 이동 시 탑승",
+                "천상의 광륜",
+              ][n]
+            }{" "}
+            해금 · 궁극기 배율 +0.18
+          </p>
+          <button
+            className="primary"
+            disabled={!ok}
+            onClick={() => {
+              change(["ascend", id, String(n)]);
+              open(true);
+              fx("seal");
+              speak(id, true);
+            }}
+          >
+            {titles[n + 1]} 각성 · 군량 {cost}
+          </button>
+        </>
+      ) : (
+        <h3>최종 각성 · 천하무쌍</h3>
+      )}
+      {reveal && (
+        <button className="ascReveal" onClick={() => open(false)}>
+          <small>覺　醒</small>
+          <Portrait id={id} asc={n} />
+          <strong>
+            {titles[n]} {names[id]}
+          </strong>
+          <b>
+            공격 {a.attack}　체력 {a.hp}
+          </b>
+          <span>눌러서 계속</span>
+        </button>
+      )}
+    </div>
+  );
+}
+export function Skills({ f, change }: Props) {
+  return (
+    <details className="school">
+      <summary>병법 5계열 · 전술 선택</summary>
+      <p>각 계열에서 한 가지를 선택합니다. 변경은 무료입니다.</p>
+      {arts.map(([name, a, b], i) => (
+        <div key={name}>
+          <h3>
+            {name} · {i * 3 + 1}전 해금
+          </h3>
+          <div className="duo">
+            {[a, b].map((x, j) => (
+              <button
+                key={x}
+                aria-pressed={f.arts[i] === j}
+                disabled={f.cleared < 1 + i * 3}
+                onClick={() => change(["art", 2 * i + j])}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </details>
+  );
+}
+const events = [
+  "탁현을 지킨 밤, 황건군에 끌려갔던 농민들이 창고 앞에 모였다.",
+  "불타는 낙양에서 수레 한 대가 빠져나왔다. 황실의 인장이 찍혀 있다.",
+  "호로관의 문이 닫혔다. 흩어진 연합군이 새 지휘관을 기다린다.",
+  "복양의 골목에서 길을 안내하겠다는 상인이 나타났다.",
+  "물이 빠진 하비성 아래 버려진 군선이 드러났다.",
+  "오소에서 돌아온 정찰대가 적의 군량 수레를 붙잡았다.",
+  "장판교를 건넌 피란민들이 의병으로 나서겠다 한다.",
+  "적벽의 불길이 잦아들었다. 강변에 배 부품이 쌓였다.",
+  "동관의 말들이 주인을 잃고 평원을 달린다.",
+  "합비의 성문에서 밀서를 든 전령이 붙잡혔다.",
+  "한중의 산길에서 사라진 보급대를 찾았다.",
+  "맥성의 포위망 사이로 마지막 길이 열렸다.",
+  "이릉의 숲에서 화재를 피한 부대가 합류했다.",
+  "남만의 마을에서 산길을 아는 이들이 찾아왔다.",
+  "오장원의 가을밤, 장수들이 군막에 모였다.",
+  "천하를 통일한 날, 마지막 봉화가 꺼졌다.",
+];
+export function Chronicle({ f, change }: Props) {
+  const k = f.decisions.length,
+    cost = trainCost(f),
+    active = concord(f);
+  return (
+    <>
+      <h3>
+        전투력 {strength(f).toLocaleString()} · 군량 {f.coins}
+      </h3>
+      <div className="duo">
+        <button onClick={() => change(["formationBest"])}>
+          전투력 추천 편성
+        </button>
+        <button
+          disabled={!cost || cost > f.coins}
+          onClick={() => change(["trainAll"])}
+        >
+          전원 +1 · {cost}
+        </button>
+      </div>
+      {k < 16 && (
+        <div className="chapterEvent">
+          <small>
+            {years[k]}년 · {chapters[k]}
+          </small>
+          <h3>{events[k]}</h3>
+          {f.cleared < k * 10 + 3 ? (
+            <p>{k * 10 + 3}전 돌파 시 선택</p>
+          ) : (
+            [
+              "물자 확보 · 군량 120",
+              "의병 모집 · 모집권 2장",
+              "훈련 지원 · 출전 무훈 +3",
+            ].map((title, j) => (
+              <button
+                className="row"
+                key={title}
+                onClick={() => change(["decision", k, String(j)])}
+              >
+                {title}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+      <details>
+        <summary>군주의 기록 · {k}/16</summary>
+        {f.decisions.map((v, i) => (
+          <p key={i}>
+            {chapters[i]} · {["물자 확보", "의병 모집", "훈련 지원"][v]}
+          </p>
+        ))}
+      </details>
+      <h3>전우 인연 · {active.length}쌍 발동</h3>
+      <p>
+        기존 인연 외에 전우 한 쌍마다 전군 평타 피해 +4%. 현재 +
+        {4 * active.length}%
+      </p>
+      {Array.from({ length: 100 }, (_, i) => i)
+        .sort((a, b) => Number(active.includes(b)) - Number(active.includes(a)))
+        .map((i) => {
+          const [a, b] = pair(i);
+          return (
+            <p key={i}>
+              {active.includes(i) ? "✦" : "◇"} {names[a]} × {names[b]}　
+              {[a, b].filter((id) => f.owned[id]).length}/2
+            </p>
+          );
+        })}
+    </>
+  );
+}
+export function Wish({ f, change }: Props) {
+  return (
+    <>
+      <div className="tabs">
+        {["전체", ...camp].map((x, i) => (
+          <button
+            className={f.banner === i - 1 ? "marked" : ""}
+            key={x}
+            onClick={() => change(["banner", i])}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+      <p>진영 지정 시 해당 진영에서만 모집합니다. 등급 확률은 동일합니다.</p>
+      <div className="pact">
+        <select
+          aria-label="희망 장수"
+          value={f.wish}
+          onChange={(e) => change(["wish", +e.target.value])}
+        >
+          <option value={-1} disabled>
+            희망 장수 선택
+          </option>
+          {names.map((x, i) => (
+            <option key={i} value={i}>
+              {x}
+            </option>
+          ))}
+        </select>
+        <button
+          disabled={f.wish < 0 || f.seals < 80}
+          onClick={() => {
+            change(["selectHero", f.wish]);
+            fx("seal");
+          }}
+        >
+          확정 영입 · {f.seals}/80
+        </button>
+      </div>
+      <small>모집 1회당 인장 1개 · 80개로 선택한 장수를 추가 영입</small>
+    </>
+  );
+}

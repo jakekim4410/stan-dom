@@ -1,3 +1,5 @@
+import { side } from "./heroes";
+import { mantle, camera, finisher } from "./cinema";
 import { type Match, type Unit, tints } from "./march";
 import { styles } from "./moves";
 import { names } from "./siege";
@@ -207,7 +209,48 @@ function fighter(c: C, u: Unit, t: number, g: Match, preview: boolean) {
             5,
           );
     }
-    actor(c, u.id, pose, scale);
+    const rank = g.attrs[u.i].asc;
+    if (rank) {
+      mantle(
+        c,
+        u.id,
+        t,
+        rank,
+        document.documentElement.classList.contains("lowMotion"),
+      );
+      if (!u.flash && !g.costume)
+        c.filter =
+          "saturate(" +
+          (1.15 + rank * 0.1) +
+          ") brightness(" +
+          (1 + rank * 0.045) +
+          ")";
+    }
+    const mounted = rank >= 3 && live && (preview || u.walk || u.skill > 12);
+    if (mounted) {
+      const steed = asset("/steeds.webp");
+      if (ready(steed)) {
+        const index = Math.floor(t / 2.6 + u.i) % 4;
+        const row = side(u.id);
+        c.save();
+        c.translate(-5, 0);
+        c.drawImage(
+          steed,
+          362 * index,
+          362 * row,
+          362,
+          362,
+          -86,
+          -142,
+          171,
+          171,
+        );
+        c.restore();
+        c.translate(-6, -44 + (index === 0 ? -7 : index === 2 ? -4 : 0));
+        c.scale(0.9, 0.9);
+      }
+    }
+    actor(c, u.id, pose, scale * (1 + 0.045 * rank));
   }
   c.restore();
   c.save();
@@ -285,10 +328,12 @@ function burst(
 export function paint(c: C, g: Match, t: number, preview = false, low = false) {
   c.clearRect(0, 0, 960, 480);
   c.save();
+  camera(c, g, low);
   if (g.shake > 1 && !low)
     c.translate(Math.sin(t * 9) * g.shake, Math.cos(t * 7) * g.shake * 0.55);
   if (g.banner) {
-    c.fillStyle = "rgba(12,7,39,.4)";
+    c.fillStyle =
+      g.epic && g.banner > 12 ? "rgba(4,6,21,.72)" : "rgba(12,7,39,.4)";
     c.fillRect(0, 0, 960, 480);
   }
   for (let i = 0; i < 32; i++) {
@@ -404,6 +449,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
     if (big && e.style === 0)
       burst(c, row, Math.min(5, 1 + Math.floor(p * 5)), e.u, e.v, 122, -1);
   }
+  finisher(c, g, low);
   for (const e of g.effects)
     if (e.kind === 0) {
       c.save();
@@ -419,7 +465,7 @@ export function paint(c: C, g: Match, t: number, preview = false, low = false) {
       c.fillText(msg, 0, 0);
       c.restore();
     }
-  if (g.banner || g.lantern) {
+  if ((g.banner && !g.epic) || g.lantern) {
     c.font = "bold 36px Galmuri11,sans-serif";
     c.textAlign = "center";
     c.strokeStyle = ink;

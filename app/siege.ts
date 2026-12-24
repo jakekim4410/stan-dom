@@ -122,6 +122,15 @@ export function defense(seed = 12345) {
     draws: 0,
     pulls: [] as number[],
     route: -1,
+    epic: false,
+    asc: Array<number>(60).fill(0),
+    merits: Array<number>(60).fill(0),
+    arts: [-1, -1, -1, -1, -1],
+    decisions: [] as number[],
+    wish: -1,
+    banner: -1,
+    seals: 0,
+    seasonGifts: [] as string[],
     floor: 0,
     claims: [] as number[],
     days: [] as number[],
@@ -258,8 +267,10 @@ export function construct(f: Fort, i: number, action: string) {
               : roll < 55
                 ? 1
                 : 0;
-    const pool = pools[rarity],
+    const themed = pools[rarity].filter((x) => side(x) === f.banner);
+    const pool = f.epic && themed.length ? themed : pools[rarity],
       id = f.legacy ? rand(3) * 4 + rarity : pool[rand(pool.length)];
+    if (f.epic) f.seals++;
     if (f.free > 0) f.free--;
     else {
       f.coins -= cost;

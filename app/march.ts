@@ -1,3 +1,4 @@
+import { concord } from "./growth";
 import { bonds, stats, rankOf, type Fort } from "./siege";
 import { attributes, signature } from "./doctrine";
 import { bossOf, pools } from "./heroes";
@@ -193,6 +194,7 @@ export function unit(
     parry: 0,
     shot: 0,
     energy: 100,
+    lock: 0,
   };
 }
 export type Unit = ReturnType<typeof unit>;
@@ -229,6 +231,7 @@ export function begin(f: Fort) {
     stage = chapter(w),
     raid = f.mode === "raid";
   const group = bonds(f);
+  const harmony = concord(f).length;
   const heroes = f.towers.map((v, i) => {
     const u = unit(
       v - 1,
@@ -237,7 +240,7 @@ export function begin(f: Fort) {
       v ? attributes(f, v - 1).hp : 0,
     );
     if (!v) u.hp = 0;
-    u.energy = 100;
+    u.energy = f.epic ? 35 : 100;
     return u;
   });
   const count = raid
@@ -343,6 +346,7 @@ export function begin(f: Fort) {
     group,
     attrs: f.towers.map((v) => ({
       ...stats(v, f),
+      asc: v && f.mode === "normal" ? f.asc[v - 1] : 0,
       rank: f.reform && v ? rankOf(f.owned[v - 1]) : 0,
       reach: f.reform && v ? f.gear[v - 1] * 4 : 0,
       ...attributes(f, Math.max(0, v - 1)),
@@ -367,6 +371,7 @@ export function begin(f: Fort) {
     firstLoss: 0,
     tick: 0,
     life: 100,
+    peakHit: 0,
     hits: 0,
     strike: 0,
     combo: 0,
@@ -382,6 +387,13 @@ export function begin(f: Fort) {
     effects: [] as FX[],
     end: false,
     won: false,
+    harmony,
+    epic: f.epic,
+    impact: 0,
+    impactX: 0,
+    impactY: 0,
+    impactCount: 0,
+    breaks: 0,
     shake: 0,
     freeze: 0,
     banner: 0,
@@ -440,6 +452,19 @@ function hit(
   const crit = !a.enemy && (g.tick * 13 + a.i * 7 + b.i) % 7 === 0;
   if (b.enemy && b.k === 5 && g.campaign && b.wind > 0)
     value *= g.modern ? 0.25 : 0.4;
+  if (
+    g.epic &&
+    !a.enemy &&
+    b.enemy &&
+    b.k === 5 &&
+    g.breaks < 2 &&
+    b.hp > 0 &&
+    b.hp - value <= b.max * (0.66 - 0.33 * g.breaks)
+  ) {
+    g.breaks++;
+    b.stun = Math.max(b.stun, 18);
+    g.counter = Math.max(g.counter, 35);
+  }
   if (g.modern && b.enemy && b.k === 5) {
     if (g.counter > 0) value *= 2.2;
     else if (g.w > 10 && g.limit > 900) value *= g.w >= 60 ? 0.68 : 0.88;
@@ -467,6 +492,7 @@ function hit(
           : 1) * (g.boon === 0 ? 1.4 : 1);
   const n = Math.max(1, Math.round(value * (crit ? 1.65 : 1)));
   if (!a.enemy) {
+    g.peakHit = Math.max(g.peakHit, Math.min(b.hp, n));
     g.damage += Math.min(b.hp, n);
     g.hits++;
     g.strike = styles[a.id]?.role === 4 ? 3 : crit ? 2 : a.id % 2;
@@ -504,11 +530,13 @@ function hit(
     if (b.enemy) {
       g.kills++;
       a.kills++;
-      if (a.id === 7) a.energy = Math.min(100, a.energy + 25);
+      if (a.id === 7) a.energy = Math.min(100, a.energy + (g.epic ? 8 : 25));
       if (b.k === 6) {
         g.loot += 35;
         if (g.region === 5)
-          for (const h of g.heroes) if (h.hp > 0) h.energy = 100;
+          for (const h of g.heroes)
+            if (h.hp > 0)
+              h.energy = g.epic ? Math.min(100, h.energy + 18) : 100;
       }
     }
   }
@@ -552,9 +580,13 @@ export function automatic(g: Match) {
     .map(decodeEvent)
     .reverse()
     .find(([, i]) => i <= 6);
-  if (prev && g.tick - prev[0] < (g.boss ? 190 : 116)) return -1;
+  if (
+    prev &&
+    g.tick - prev[0] < (g.epic ? (g.boss ? 235 : 150) : g.boss ? 190 : 116)
+  )
+    return -1;
   const u = g.heroes
-    .filter((u) => alive(u) && u.energy >= 100)
+    .filter((u) => alive(u) && !u.lock && u.energy >= 100)
     .sort((a, b) => g.attrs[b.i].attack - g.attrs[a.i].attack)[0];
   return u?.i ?? -1;
 }
@@ -564,6 +596,7 @@ export function boonReady(g: Match) {
     g.campaign &&
     g.w >= 3 &&
     g.boon < 0 &&
+    (!g.epic || !g.banner) &&
     g.events.length < 50 &&
     g.kills >= Math.ceil(g.foes.length / 3)
   );
@@ -664,12 +697,12 @@ export function advance(f: Fort, g: Match, skill = -1) {
       skill === 6 &&
       g.group.linked[1] &&
       [24, 2, 3].every((id) =>
-        team.some((u) => u.id === id && u.energy >= 100),
+        team.some((u) => u.id === id && !u.lock && u.energy >= 100),
       );
   if (
     !g.cool &&
     enemies.some(alive) &&
-    (combo || (actor && alive(actor) && actor.energy >= 100))
+    (combo || (actor && alive(actor) && !actor.lock && actor.energy >= 100))
   ) {
     const a = combo ? team.find((u) => u.id === 24)! : actor;
     const k = combo ? 6 : a.k;
@@ -685,12 +718,15 @@ export function advance(f: Fort, g: Match, skill = -1) {
     g.events.push(g.tick * 10 + skill);
     g.caster = k;
     g.banner = 22;
-    g.cool = g.modern && g.boss ? 92 : 24;
+    g.cool = g.epic ? (g.boss ? 160 : 120) : g.modern && g.boss ? 92 : 24;
+    g.impact = 0;
+    g.impactCount = 0;
     g.casterId = a.id;
     a.facing = 1;
     g.origin = a.i;
     for (const h of team)
       if (h.skill === 22) {
+        if (g.epic) h.lock = 260;
         h.wind = 0;
         h.shot = 0;
       }
@@ -725,14 +761,29 @@ export function advance(f: Fort, g: Match, skill = -1) {
           distance(a, b) - distance(a, c),
       )
       .slice(0, [5, 7, 6, 4, 14, 12, 30][k] + (has("광") ? 2 : 0));
-    const dmg = (g.attrs[a.i].damage * g.attrs[a.i].mind) / 100;
+    const before = g.damage;
+    const dmg =
+      ((g.epic
+        ? g.attrs[a.i].attack *
+          (f.arts[2] === 0 ? 1.18 : 1) *
+          (1.8 + g.attrs[a.i].asc * 0.18)
+        : g.attrs[a.i].damage) *
+        g.attrs[a.i].mind) /
+      100;
+    if (g.epic && victims.length) {
+      g.impactX = victims[0].x;
+      g.impactY = victims[0].y - 48;
+      g.impactCount = victims.length;
+      g.freeze = 4;
+      g.shake = 12;
+    }
     if (k === 0 || combo) {
       for (const h of team) h.hp = Math.min(h.max, h.hp + h.max * 0.32);
       g.life = Math.min(100, g.life + 10);
     }
     for (const e of victims) {
       fx(g, 2, a, e, 9, k);
-      if (has("빙")) e.ice = 60;
+      if (has("빙") || f.arts[2] === 1) e.ice = 60;
       const scale =
         (has("장") && e.k === 5 ? 1.4 : 1) *
         (has("궁") && e.k === 2 ? 2 : 1) *
@@ -768,6 +819,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
         has("밀") ? 20 : k === 2 ? 15 : k === 1 ? 9 : 4,
       );
     }
+    g.impact = g.damage - before;
     if (has("화") && victims.length)
       for (const e of enemies)
         if (alive(e) && distance(e, victims[0]) < 175) {
@@ -786,7 +838,17 @@ export function advance(f: Fort, g: Match, skill = -1) {
       if (u.enemy && u.dead > 0) u.dead--;
       continue;
     }
-    if (!u.enemy)
+    if (!u.enemy && g.epic) {
+      u.lock = Math.max(0, u.lock - 1);
+      const rate = Math.min(
+        0.34,
+        (0.245 + 0.012 * f.buff[2]) * (g.attrs[u.i].mind / 100),
+      );
+      u.energy = Math.min(
+        u.lock ? 99 : 100,
+        u.energy + (u.skill ? 0 : rate * (g.boon === 2 ? 2 : 1)),
+      );
+    } else if (!u.enemy)
       u.energy = Math.min(
         100,
         u.energy +
@@ -883,7 +945,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
               : 1);
         if (g.modern && boss && g.order === 9) {
           g.blocked++;
-          g.counter = 85;
+          g.counter = g.epic && g.orderUntil - g.tick > 66 ? 125 : 85;
         }
         if (ranged) u.volleys++;
         for (const h of boss ? team : [v]) {
@@ -918,6 +980,7 @@ export function advance(f: Fort, g: Match, skill = -1) {
         const attr = g.attrs[u.i];
         const impact =
           attr.attack *
+          (1 + 0.04 * g.harmony) *
           (u.block ? 1.6 : 1) *
           (u.id === 3
             ? 1 + Math.min(5, u.kills) * 0.12
@@ -953,10 +1016,12 @@ export function advance(f: Fort, g: Match, skill = -1) {
         u.slow = Math.max(
           5,
           Math.round(
-            (attr.delay * 2 + [1, 5, 2, -2, 4, 6][k]) * (u.id === 9 ? 0.8 : 1),
+            (f.arts[0] === 0 ? 0.88 : 1) *
+              (attr.delay * 2 + [1, 5, 2, -2, 4, 6][k]) *
+              (u.id === 9 ? 0.8 : 1),
           ),
         );
-        u.energy = Math.min(100, u.energy + 5);
+        u.energy = Math.min(u.lock ? 99 : 100, u.energy + (g.epic ? 2.5 : 5));
       }
       continue;
     }
@@ -1102,6 +1167,15 @@ export function complete(f: Fort, index: number, log: string) {
       f.lessons.push(index);
     f.reinforce = f.reform ? 0 : Math.min(3, f.reinforce + 1);
     return true;
+  }
+  if (f.epic && first) {
+    for (const v of f.towers) if (v) f.merits[v - 1] += f.arts[4] === 1 ? 2 : 1;
+    if (f.arts[3] === 0) f.coins += 25;
+    if (f.arts[4] === 0) f.seals++;
+  }
+  if (first && index % 10 === 0 && index <= 100 && f.paid.includes("journey")) {
+    f.coins += 600;
+    f.free += 2;
   }
   if (index > f.cleared && recruitGrade(index)) recruit(f, recruitGrade(index));
   f.coins += f.reform && index <= f.cleared ? 0 : g.score;

@@ -26,11 +26,13 @@ export function attributes(f: Fort, id: number) {
     role = styles[id]?.role ?? 0;
   const bonus = (route: number, amount: number[]) =>
     f.mode === "normal" && f.route === route ? amount[depth(f)] : 0;
+  const asc = f.mode === "normal" ? f.asc[id] || 0 : 0;
   const defense = Math.round(100 * (1 - 1 / (1 + d * 0.055)) * 10) / 10;
   const hp = Math.round(
     (240 + base.lv * 15) *
       (1 + 0.12 * f.gear[id]) *
       (1 + h * 0.1) *
+      (1 + asc * 0.1) *
       (1 + bonus(1, [0, 0.1, 0.2, 0.32])) *
       (role === 2 ? 1.18 : 1),
   );
@@ -38,9 +40,20 @@ export function attributes(f: Fort, id: number) {
     base.damage *
       (1 + f.gear[id] * 0.16) *
       (1 + a * 0.085) *
+      (1 + asc * 0.14) *
       (1 + bonus(0, [0, 0.08, 0.16, 0.25])),
   );
-  return { attack, defense, hp, mind: 100 + w * 8 + bonus(2, [0, 10, 20, 35]) };
+  return {
+    attack: Math.round(
+      attack * (f.mode === "normal" && f.arts[0] === 1 ? 1.15 : 1),
+    ),
+    defense: Math.min(
+      90,
+      defense + (f.mode === "normal" && f.arts[1] === 0 ? 6 : 0),
+    ),
+    hp: Math.round(hp * (f.mode === "normal" && f.arts[1] === 1 ? 1.18 : 1)),
+    mind: 100 + w * 8 + bonus(2, [0, 10, 20, 35]),
+  };
 }
 export const passive = (id: number) =>
   (
@@ -53,7 +66,7 @@ export const passive = (id: number) =>
       27: "와룡 · 궁극기로 시전 차단, 최종전 칠성등",
       43: "무쌍 · 홀로 남으면 공격 2배",
       11: "화공 · 주변 적에게도 온전한 피해",
-      7: "간웅 · 처치할 때마다 기력 25 회복",
+      7: "간웅 · 처치할 때마다 기력 8 회복",
       38: "간파 · 적장의 낙뢰 피해 절반",
     }) as Record<number, string>
   )[id] ??

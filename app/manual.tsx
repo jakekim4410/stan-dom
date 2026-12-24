@@ -1,3 +1,5 @@
+import { useText } from "./lang";
+import { Skills } from "./chronicle";
 import { paths, depth } from "./rewards";
 import { useState } from "react";
 import { Swords, Shield, Heart, Brain } from "lucide-react";
@@ -19,6 +21,7 @@ export function Manual({
   f: Fort;
   change: (a: Command) => void;
 }) {
+  const tr = useText();
   const [selected, set] = useState(f.towers.find(Boolean) ?? 1);
   const id = selected - 1,
     levels = ranks(f),
@@ -70,6 +73,7 @@ export function Manual({
         ))}
       </div>
       <h3>기본 능력치 · {left}점</h3>
+      <Skills f={f} change={change} />
       <div className="training">
         {branches.map((label, i) => {
           const Icon = [Swords, Shield, Heart, Brain][i],
@@ -81,7 +85,7 @@ export function Manual({
               <Icon size={23} />
               <span>
                 <b>
-                  {label}　<small>Lv.{levels[i]}</small>
+                  {tr(label)}　<small>Lv.{levels[i]}</small>
                 </b>
                 <small>{effects[i]}</small>
               </span>

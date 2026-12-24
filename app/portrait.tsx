@@ -1,6 +1,21 @@
 import { side } from "./heroes";
 import { hue } from "./siege";
-export function Portrait({ id }: { id: number }) {
+export function Portrait({ id, asc = 0 }: { id: number; asc?: number }) {
+  return (
+    <span
+      className="portrait"
+      data-asc={asc}
+      style={{
+        backgroundImage: "url(/ascend" + Math.floor(id / 12) + ".webp)",
+        backgroundSize: "400% 300%",
+        backgroundPosition:
+          ((id % 4) * 100) / 3 + "% " + Math.floor((id % 12) / 4) * 50 + "%",
+        borderColor: asc ? "#ffcb61" : hue[side(id)],
+      }}
+    />
+  );
+}
+export function Classic({ id }: { id: number }) {
   const big = id >= 12,
     n = big ? id - 12 : id,
     x = big ? 8 : 4,

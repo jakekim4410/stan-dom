@@ -24,6 +24,7 @@ import {
   Timer,
   Ship,
 } from "lucide-react";
+import { Recovery } from "./recovery";
 import Defense from "./defense";
 import Regatta from "./regatta";
 import { useCloud, useWorld } from "./cloud";
@@ -77,7 +78,9 @@ const names = [
   "별똥별 레이스",
 ];
 type Light = { time: number; id: string; mood: number };
+import { useText } from "./lang";
 export default function Game() {
+  const tr = useText();
   const [defending, battle] = useState(true);
   const [panel, show] = useState(-1),
     [msg, say] = useState(""),
@@ -100,6 +103,8 @@ export default function Game() {
     change,
     auth,
     download,
+    conflict,
+    resolve,
     timestamp,
     sync,
     ready: loaded,
@@ -266,6 +271,21 @@ export default function Game() {
             </p>
             {member ? (
               <>
+                {conflict && (
+                  <div>
+                    <h3>저장 충돌 확인</h3>
+                    <p>
+                      서버 {s.fort.cleared}전 · 기기 {conflict.stage}전 · 확인할
+                      명령 {conflict.actions.length}건
+                    </p>
+                    <button className="row" onClick={() => resolve(true)}>
+                      기기 명령을 서버에서 다시 검증
+                    </button>
+                    <button className="row" onClick={() => resolve(false)}>
+                      서버 기록 유지 · 대기 명령 삭제
+                    </button>
+                  </div>
+                )}
                 <button className="row" onClick={sync}>
                   다시 동기화
                 </button>
@@ -280,7 +300,7 @@ export default function Game() {
                   1명과 모집권 1장을 받습니다.
                 </p>
                 <button className="googleLogin" onClick={() => auth()}>
-                  Google로 계속하기
+                  {tr("Google로 계속하기")}
                 </button>
                 <button
                   className="naverLogin"
@@ -295,10 +315,11 @@ export default function Game() {
                   브라우저에 남습니다. Google과 네이버는 별개 계정입니다.
                 </p>
                 <button className="row" onClick={() => open(-1)}>
-                  지금은 게스트로 계속
+                  {tr("지금은 게스트로 계속")}
                 </button>
               </>
             )}
+            {!member && <Recovery s={s} />}
             <button className="row" onClick={download}>
               기기 기록 내려받기 · 복구 문의용
             </button>

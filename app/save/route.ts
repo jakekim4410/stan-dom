@@ -1,8 +1,11 @@
+import { award } from "../operations/store";
 import { enlist } from "../march";
 import { normalize } from "../siege";
-import { restoreFort, benefit } from "../progress";
+import { restoreFort, benefit, modernize } from "../progress";
 import { deliver, offerFor } from "../product";
 import { POST as checkPurchase } from "../shop/route";
+import { read, playerKey } from "../league/store";
+import { allies, company } from "../company";
 import { prize, participated } from "../league/store";
 import { today, weekOf } from "../heroes";
 import { createClient } from "@supabase/supabase-js";
@@ -78,7 +81,8 @@ export async function POST(req: Request) {
     if (error || !user) return respond({}, 401);
     const raw = await req.text();
     if (raw.length > 3000000) return respond({}, 413);
-    const { version, actions, guest } = JSON.parse(raw) as {
+    const { version, actions, guest, receipt } = JSON.parse(raw) as {
+      receipt?: string;
       version: number;
       actions: Command[];
       guest: Partial<Save>;
@@ -103,6 +107,10 @@ export async function POST(req: Request) {
       save.fort = normalize(save.fort);
       enlist(save.fort);
       benefit(save.fort, now);
+      const previous = (save as Save & { receipts?: string[] }).receipts ?? [];
+      if (typeof receipt === "string" && previous.includes(receipt))
+        return respond({ save, version: rev, now, duplicate: true });
+      if (!actions.length) modernize(save.fort);
       if (version !== rev || !actions.length)
         return respond({
           save,
@@ -126,6 +134,7 @@ export async function POST(req: Request) {
       enlist(save.fort);
       benefit(save.fort, now);
     }
+    modernize(save.fort);
     let bonus = false;
     if (actions.some((a) => a?.[0] === "start")) {
       const { data } = await db.storage.from("starport-v1").list("lights", {
@@ -136,7 +145,15 @@ export async function POST(req: Request) {
     }
     for (const a of actions) {
       if (!Array.isArray(a)) return respond({}, 400);
-      if (a[0] === "entitlement") {
+      if (a[0] === "mail") {
+        const [key, code = ""] = String(a[2] || "").split(":");
+        if (save.fort.seasonGifts.includes(key)) continue;
+        const notice = await award(db, key, now);
+        if (notice && notice.code === code && notice.coins) {
+          save.fort.coins += notice.coins;
+          save.fort.seasonGifts.push(key);
+        }
+      } else if (a[0] === "entitlement") {
         const product = a[2] ?? "";
         if (!offerFor(product) || save.fort.paid.includes(product)) continue;
         const response = await checkPurchase(
@@ -155,6 +172,29 @@ export async function POST(req: Request) {
         );
         if (!response.ok) return respond({}, 503);
         if ((await response.json()).owned) deliver(save.fort, product, now);
+      } else if (a[0] === "guild" || a[0] === "aid") {
+        const d = today(now),
+          tag = a[0] + d;
+        if (a[1] !== d || save.fort.seasonGifts.includes(tag)) continue;
+        const { board } = await read(db, weekOf(d)),
+          p = board.players.find((x) => x.id === playerKey(user.id));
+        if (!p?.clan) continue;
+        if (a[0] === "guild" && p.stamps?.includes(d)) {
+          const { level, damage, hp } = company(board, p);
+          save.fort.coins += 50 + level * 10 + (damage >= hp ? 100 : 0);
+        } else if (
+          a[0] === "aid" &&
+          board.players.some(
+            (x) =>
+              x.id !== p.id &&
+              x.id === a[2] &&
+              allies(p, x) &&
+              x.support !== undefined,
+          )
+        )
+          save.fort.free++;
+        else continue;
+        save.fort.seasonGifts.push(tag);
       } else if (a[0] === "warFood") {
         const d = today(now);
         if (save.fort.warPaid !== d && (await participated(db, d, user.id))) {
@@ -183,6 +223,14 @@ export async function POST(req: Request) {
       } else apply(save, a, now, bonus);
     }
     // Immutable revision names make simultaneous writes mutually exclusive.
+    if (
+      typeof receipt === "string" &&
+      /^[a-f0-9-]{36}$/.test(receipt) &&
+      actions.length
+    ) {
+      const versioned = save as Save & { receipts?: string[] };
+      versioned.receipts = [...(versioned.receipts || []).slice(-11), receipt];
+    }
     save.fort.history = [];
     const next = rev + 1;
     const upload = await b.upload(

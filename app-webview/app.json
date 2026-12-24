@@ -2,7 +2,7 @@
   "expo": {
     "name": "STAN.DOM",
     "slug": "stan-dom",
-    "version": "1.0.8", "scheme":"standom",
+    "version": "1.0.9", "scheme":"standom",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

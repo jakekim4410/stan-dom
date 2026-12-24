@@ -2,6 +2,18 @@ export const palace = { name: "금룡야연 · 영구 외형 세트", price: 390
 
 export const offers = [
   {
+    id: "journey",
+    name: "성장 지원 · 10장",
+    price: 12000,
+    info: "10전마다 군량 600과 모집권 2장 · 100전까지 소급 적용",
+  },
+  {
+    id: "red_cliffs",
+    name: "적벽의 서약",
+    price: 19900,
+    info: "인장 80개와 군량 1,500 · 희망 장수 1명 확정 영입 가능",
+  },
+  {
     id: "starter",
     name: "의병장의 출정",
     price: 1100,
@@ -49,6 +61,15 @@ export function deliver(f: import("./siege").Fort, id: string, now: number) {
   if (id === "season") f.seasonUntil = now + 30 * 86400000;
   if (id === "legend_skin") f.costume = 1;
   if (id === "war_god") f.costume = 2;
+  if (id === "journey") {
+    const chapters = Math.min(10, Math.floor(f.cleared / 10));
+    f.coins += chapters * 600;
+    f.free += chapters * 2;
+  }
+  if (id === "red_cliffs") {
+    f.seals += 80;
+    f.coins += 1500;
+  }
   f.paid.push(id);
   return true;
 }

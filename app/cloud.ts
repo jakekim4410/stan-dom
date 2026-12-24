@@ -1,4 +1,5 @@
-import { upgrade } from "./progress";
+import { scheduleBackup } from "./recovery";
+import { upgrade, modernize } from "./progress";
 import { createClient } from "@supabase/supabase-js";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { fresh, type Save } from "./world";
@@ -80,13 +81,37 @@ export function useCloud(
     rev = useRef(0),
     sending = useRef(false),
     enabled = useRef(false);
-  const schedule = useRef(0);
+  const schedule = useRef(0),
+    batch = useRef<{ id: string; n: number } | null>(null);
+  const [conflict, compare] = useState<{
+    actions: Command[];
+    stage: number;
+  } | null>(null);
+  function resolve(reapply: boolean) {
+    if (!conflict || !user.current) return;
+    if (reapply) {
+      if (
+        !confirm(
+          "서버 기록에 미반영 명령을 다시 시도합니다. 모집과 강화에 군량이 쓰일 수 있습니다. 계속할까요?",
+        )
+      )
+        return;
+      for (const action of conflict.actions) change(action);
+    }
+    localStorage.removeItem("conflict:" + user.current);
+    compare(null);
+  }
   function persist() {
     try {
       if (user.current)
         localStorage.setItem(
           "queue:" + user.current,
-          JSON.stringify({ version: rev.current, actions: pending.current }),
+          JSON.stringify({
+            version: rev.current,
+            actions: pending.current,
+            batch: batch.current,
+            stage: local.current.fort.cleared,
+          }),
         );
       else {
         const previous = localStorage.getItem(key),
@@ -107,7 +132,14 @@ export function useCloud(
   async function sync() {
     if (!user.current || sending.current) return;
     sending.current = true;
-    const n = pending.current.length,
+    if (pending.current.length && !batch.current) {
+      batch.current = {
+        id: crypto.randomUUID(),
+        n: Math.min(pending.current.length, 50),
+      };
+      persist();
+    }
+    const n = batch.current?.n || 0,
       first = !enabled.current,
       version = rev.current;
     try {
@@ -120,7 +152,8 @@ export function useCloud(
       }
       const payload = JSON.stringify({
         version,
-        actions: pending.current.slice(0, 50),
+        receipt: batch.current?.id,
+        actions: pending.current.slice(0, n),
         guest: !version ? local.current : undefined,
       });
       const r = await fetch("/save", {
@@ -155,7 +188,12 @@ export function useCloud(
       offset.current = data.now - Date.now();
       if (!n && pending.current.length && !first) return;
       if (data.save) {
+        batch.current = null;
         if (data.conflict) {
+          compare({
+            actions: [...pending.current],
+            stage: local.current.fort.cleared,
+          });
           localStorage.setItem(
             "conflict:" + user.current,
             JSON.stringify({
@@ -220,7 +258,7 @@ export function useCloud(
     } catch {
       label("저장 실패");
     }
-    saved.fort = upgrade(saved.fort);
+    saved.fort = modernize(upgrade(saved.fort));
     local.current = saved;
     set(saved);
     persist();
@@ -246,12 +284,26 @@ export function useCloud(
       login(true);
       label("불러오는 중");
       try {
+        const previous = JSON.parse(
+          localStorage.getItem("conflict:" + id) || "null",
+        );
+        if (previous?.actions?.length)
+          compare({
+            actions: previous.actions,
+            stage: previous.save.fort.cleared,
+          });
         const raw = localStorage.getItem("queue:" + id);
         if (raw) {
           const q = JSON.parse(raw);
           if (q.actions?.length) {
             rev.current = q.version;
             pending.current = q.actions;
+            if (
+              q.batch?.n > 0 &&
+              q.batch.n <= q.actions.length &&
+              q.batch.n <= 50
+            )
+              batch.current = q.batch;
           }
         }
       } catch {}
@@ -293,6 +345,7 @@ export function useCloud(
       schedule.current = window.setTimeout(sync, 260);
     }
     persist();
+    if (!user.current) scheduleBackup(d);
   }
   async function auth(provider = "google") {
     if (member) {
@@ -377,6 +430,8 @@ export function useCloud(
     status,
     member,
     download,
+    conflict,
+    resolve,
     timestamp,
     change,
     auth,

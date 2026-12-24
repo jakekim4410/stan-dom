@@ -19,7 +19,7 @@ const products = [
   "lord",
   "season",
   "legend_skin",
-  "war_god",
+  "war_god", "journey","red_cliffs",
 ];
 const skus = products.map((v) => (v === "palace" ? sku : "standom_" + v));
 export function useBilling(view: React.RefObject<WebView | null>) {

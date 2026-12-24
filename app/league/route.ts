@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { audience, post } from "../company";
 import { archive, playerKey, read, write } from "./store";
 import { evaluate, range, record, type Run } from "../contest";
 import { today, weekOf } from "../heroes";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
         : (await read(db, w - (period === 4 ? 7 : 0))).board;
     if (period === 0)
       board.records = board.records.filter((r) => r.day === day);
-    return reply({ board, day });
+    return reply({ board: audience(board), day });
   } catch {
     return reply({}, 503);
   }
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
       w = weekOf(day),
       id = playerKey(user.id);
     if (body.action === "me")
-      return reply({ id, day, board: (await read(db, w)).board });
+      return reply({ id, day, board: audience((await read(db, w)).board, id) });
     const saves = db.storage.from("harbor-saves-v2"),
       files = await saves.list(user.id, {
         limit: 1,
@@ -90,6 +91,8 @@ export async function POST(req: Request) {
         });
         return true;
       }
+      if (p && body.action !== "score")
+        return post(b, p, body, day, now, fort.owned);
       if (!p || body.action !== "score" || !body.run) return false;
       const r = evaluate(
         body.run as Run,
@@ -102,7 +105,9 @@ export async function POST(req: Request) {
       record(b, r);
       return true;
     });
-    return board ? reply({ board, id, day }) : reply({}, 409);
+    return board
+      ? reply({ board: audience(board, id), id, day })
+      : reply({}, 409);
   } catch {
     return reply({}, 503);
   }

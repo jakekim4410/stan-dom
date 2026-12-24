@@ -503,3 +503,521 @@
     font-size: 14px;
   }
 }
+
+.campaign .portrait {
+  image-rendering: auto;
+}
+.campaign .portrait:not([data-asc="0"])[data-asc] {
+  box-shadow: 0 0 9px #efae55;
+  outline: 1px solid #ffe89e;
+  outline-offset: 1px;
+}
+.land {
+  container-type: inline-size;
+}
+.limitArt,
+.totalHit {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  color: #fff5d7;
+  text-shadow: 1px 3px 2px #080c14;
+}
+.limitArt {
+  top: 14%;
+  left: 0;
+  width: 82%;
+  height: 31%;
+  background: linear-gradient(97deg, #080916 22%, #080916ed 66%, transparent);
+  border-block: 1px solid var(--tint);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+  animation: chargeIn 0.24s cubic-bezier(0.08, 0.7, 0.2, 1) both;
+}
+.limitArt .portrait {
+  width: 33%;
+  height: auto;
+  aspect-ratio: 1;
+  mask-image: linear-gradient(90deg, black 70%, transparent);
+  border: none;
+  margin-right: 2%;
+}
+.limitArt small,
+.totalHit small {
+  font-size: 2.1cqw;
+  letter-spacing: 0.1em;
+}
+.limitArt b,
+.totalHit b {
+  display: block;
+  font:
+    bold italic 5cqw/1.2 Batang,
+    serif;
+  color: var(--tint);
+  white-space: nowrap;
+}
+.totalHit {
+  top: 13%;
+  right: 7%;
+  flex-direction: column;
+  animation: stamp 0.23s both;
+  filter: drop-shadow(0 1px 4px #231010);
+}
+.totalHit b {
+  font-family: Georgia, serif;
+  color: #ffda70;
+  font-size: 6cqw;
+  -webkit-text-stroke: 0.08cqw #ab390e;
+}
+@keyframes chargeIn {
+  from {
+    translate: -55%;
+    opacity: 0;
+  }
+  to {
+    translate: 0;
+  }
+}
+@keyframes stamp {
+  0% {
+    scale: 1.7;
+    opacity: 0;
+  }
+  75% {
+    scale: 0.88;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.campaign .ascButton,
+.campaign .links .chron {
+  color: #fee29d;
+  background: linear-gradient(115deg, #442f2c, #242133);
+  border: 1px solid #a58053;
+  border-radius: 7px;
+  font-size: 13px;
+  padding: 7px;
+}
+.campaign .ascButton {
+  width: 100%;
+  margin-top: 6px;
+}
+.campaign .links .chron {
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.heroFace {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: linear-gradient(115deg, #382637, #141721);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #91754e;
+}
+.heroFace .portrait {
+  width: 39%;
+  height: auto;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.heroFace strong,
+.ascPanel b {
+  color: #ffe097;
+}
+.heroFace h2 {
+  font:
+    bold 22px Batang,
+    serif;
+  color: #ffe2ac;
+  margin: 8px 0;
+}
+.heroFace p {
+  margin: 5px 0 !important;
+  font-size: 13px;
+}
+.ascPanel .ascTrack,
+.pact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 15px 0;
+  font-size: 14px;
+}
+.ascTrack progress {
+  max-width: 54%;
+  accent-color: #ffc057;
+}
+.ascPanel {
+  margin-bottom: 14px;
+}
+.campaign .ascReveal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  z-index: 60;
+  background: radial-gradient(ellipse, #773f25, #0a0917 68%);
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  color: #fff5db;
+}
+.ascReveal .portrait {
+  width: min(68vw, 42dvh, 380px);
+  height: auto;
+  aspect-ratio: 1;
+  animation: stamp 0.6s both;
+  box-shadow: 0 0 70px #ffb544 !important;
+}
+.ascReveal strong {
+  font:
+    bold 30px Batang,
+    serif;
+  color: #ffdf8c;
+}
+.ascReveal small {
+  font: bold 36px serif;
+  letter-spacing: 0.4em;
+}
+.chapterEvent {
+  background:
+    linear-gradient(100deg, #121426f5, #19192ab3),
+    url(/palace.png) center/cover;
+  padding: 16px;
+  margin: 15px 0;
+  border: 1px solid #ac8450;
+  border-radius: 8px;
+}
+.school summary,
+.campaign details summary {
+  color: #ffe0a9;
+  cursor: pointer;
+  padding: 13px 0;
+}
+.school button[aria-pressed="true"] {
+  outline: 2px solid #77e6c7;
+  background: #15514c;
+}
+.pact select {
+  color: #fff0c9;
+  background: #222235;
+  border-radius: 8px;
+  padding: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.ceremony {
+  --light: #e8bb74;
+  background:
+    radial-gradient(ellipse, #281833bb, #090816 79%),
+    url(/palace.png) center/cover;
+}
+.ceremony[data-tier="4"] {
+  --light: #ff603b;
+  background:
+    radial-gradient(ellipse, #88361ccc, #160818 80%),
+    url(/yellow.png) center/cover;
+}
+.ceremony[data-tier="3"] {
+  --light: #ffe599;
+}
+.ceremony .writ .portrait {
+  width: min(48vw, 26dvh, 224px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  box-shadow: 0 0 19px var(--aura);
+}
+.ceremony .writ {
+  padding: 16px 8px;
+  gap: 1.3vmin;
+  width: min(82vw, 45dvh, 335px);
+  animation-delay: 0.23s;
+}
+.ceremony .writ h1 {
+  font:
+    bold clamp(20px, 4.5dvh, 36px) Batang,
+    serif;
+}
+.sealBreak {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #764021, #110f1d 56%);
+  animation: gateRelease 1s both;
+}
+.sealBreak span {
+  font: bold 14vmin serif;
+  display: grid;
+  place-items: center;
+  border: 6px double var(--light);
+  color: var(--light);
+  background: #6a1d17;
+  box-shadow: 0 0 44px var(--light);
+  width: 24vmin;
+  aspect-ratio: 1;
+  transform: rotate(-7deg);
+}
+@keyframes gateRelease {
+  0% {
+    scale: 1.5;
+    opacity: 1;
+  }
+  26% {
+    scale: 0.96;
+  }
+  43% {
+    scale: 1;
+    opacity: 1;
+  }
+  70% {
+    filter: brightness(2);
+  }
+  100% {
+    scale: 2.2;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.ceremony .rolls .summoned {
+  padding: 8px 1px;
+  gap: 5px;
+}
+.ceremony .summary .rolls .portrait {
+  width: 94%;
+  border-radius: 5px;
+}
+.ceremony .summary h2 {
+  font-family: Batang, serif;
+}
+.ceremony .summary > small {
+  font-size: 16px;
+  margin: 12px 0 0;
+  color: var(--light);
+}
+.ceremony .summoned[data-rarity="4"] {
+  background: linear-gradient(#e48b36, #72192a 52%, #2c111c);
+  box-shadow: 0 0 20px #ff7338;
+}
+@media (max-height: 510px) {
+  .ceremony .rolls .summoned {
+    padding: 2px;
+    gap: 1px;
+  }
+  .ceremony .summary .rolls .portrait {
+    width: 15dvh;
+  }
+  .ceremony .writ {
+    gap: 2px;
+    padding: 4px;
+  }
+  .ceremony .summary > small {
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+  }
+}
+
+.campaign .lang,
+.campaign .company select,
+.campaign details input,
+.campaign details textarea,
+.accountCard input {
+  padding: 10px 12px;
+  background: #15192a;
+  color: #fff5d5;
+  border: 1px solid #867258;
+  border-radius: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.prologue .lang {
+  position: absolute;
+  top: 26px;
+  left: 5%;
+  font-size: 13px;
+  z-index: 4;
+}
+.accountCard summary,
+.company summary,
+.dispatch summary {
+  padding: 12px 0;
+  color: #ffe5ae;
+  cursor: pointer;
+}
+.company progress,
+.campaign details input,
+.campaign details textarea,
+.accountCard input {
+  width: 100%;
+  accent-color: #fbc973;
+}
+.company p,
+.dispatch p {
+  overflow-wrap: anywhere;
+}
+.campaign .totalHit {
+  right: 28%;
+  top: 19%;
+  background: linear-gradient(100deg, transparent, #110e1eaa, transparent);
+  padding: 1cqw 5cqw;
+}
+.campaign .totalHit small {
+  font-size: 2.7cqw;
+  color: white;
+}
+.campaign .limitArt small {
+  font-size: 2.7cqw;
+}
+.campaign .limitArt b {
+  font-size: 5.5cqw;
+}
+.campaign .squadtitle span {
+  display: inline;
+  font-size: 12px;
+}
+@media (max-width: 460px) {
+  .campaign .squadtitle {
+    gap: 5px;
+  }
+  .campaign .squadtitle span {
+    font-size: 11px;
+  }
+  .campaign .squadtitle button {
+    font-size: 11px;
+  }
+  .campaign .mast button {
+    white-space: nowrap;
+  }
+  .campaign .squadtitle {
+    flex-wrap: wrap;
+  }
+}
+.campaign .prologue select.lang {
+  width: min(125px, 38vw);
+  height: 42px;
+  max-width: 38vw;
+}
+.campaign .prologue .skipStory {
+  width: auto;
+  z-index: 5;
+}
+.rivalRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.rivalRow .row {
+  flex-wrap: wrap;
+}
+.rivalRow > button:last-child {
+  color: #ffe29a;
+  padding: 10px;
+}
+.campaign .links {
+  flex-wrap: wrap;
+}
+.campaign .links span {
+  margin: 0;
+}
+.campaign .portals button {
+  line-height: 1.3;
+}
+
+.campaign .powerDelta {
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(17px, 4cqw, 32px);
+  white-space: nowrap;
+  color: #fff09b;
+  text-shadow: 0 2px 5px #1e0e00;
+  padding: 0.45em 1em;
+  background: linear-gradient(90deg, transparent, #0e1e1be0, transparent);
+  animation: powerUp 1.9s both;
+}
+@keyframes powerUp {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  15% {
+    opacity: 1;
+    scale: 1.06;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    top: 28%;
+  }
+}
+.heaven {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.heaven i {
+  position: absolute;
+  top: 100%;
+  height: 3.6vmin;
+  width: 2px;
+  border-radius: 80%;
+  background: linear-gradient(transparent, var(--light));
+  box-shadow: 0 0 8px var(--light);
+  animation: starRise 2.1s ease-out infinite;
+}
+@keyframes starRise {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 7vw -106dvh;
+    opacity: 0;
+  }
+}
+.ceremony[data-tier="4"] .sealBreak span {
+  box-shadow:
+    0 0 105px #ff902b,
+    inset 0 0 22px #ffbf57;
+  transform: rotate(45deg);
+  border-radius: 35%;
+}
+.ceremony .summary,
+.ceremony .ritual {
+  z-index: 3;
+}
+.campaign .ceremony .skip {
+  z-index: 8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .heaven {
+    display: none;
+  }
+}
+.lowMotion .heaven {
+  display: none;
+}

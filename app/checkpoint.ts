@@ -1,0 +1,75 @@
+import type { Fort } from "./siege";
+import { type Match, advance, begin, decodeEvent } from "./march";
+function signature(f: Fort) {
+  const {
+    stage,
+    origin,
+    levels,
+    gear,
+    towers,
+    asc,
+    learned,
+    route,
+    arts,
+    buff,
+    owned,
+    tree,
+    day,
+    epic,
+  } = f;
+  return JSON.stringify({
+    stage,
+    origin,
+    levels,
+    gear,
+    towers,
+    asc,
+    learned,
+    route,
+    arts,
+    buff,
+    owned,
+    tree,
+    day,
+    epic,
+  });
+}
+const key = (f: Fort) => "battle.v2." + f.origin;
+export function checkpoint(f: Fort, g: Match) {
+  try {
+    if (g.end || !g.tick) {
+      localStorage.removeItem(key(f));
+      return;
+    }
+    localStorage.setItem(
+      key(f),
+      JSON.stringify({ sig: signature(f), tick: g.tick, events: g.events }),
+    );
+  } catch {}
+}
+export function savedTurn(f: Fort) {
+  try {
+    const r = JSON.parse(localStorage.getItem(key(f)) || "null");
+    return r?.sig === signature(f) &&
+      Number.isInteger(r.tick) &&
+      r.tick > 0 &&
+      r.tick <= 1200 &&
+      Array.isArray(r.events) &&
+      r.events.length <= 50
+      ? (r.tick as number)
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+export function resumeBattle(f: Fort) {
+  const g = begin(f),
+    tick = savedTurn(f);
+  if (!tick) return g;
+  const moves = new Map<number, number>();
+  for (const event of JSON.parse(localStorage.getItem(key(f))!).events)
+    moves.set(...decodeEvent(event));
+  while (g.tick < tick && !g.end) advance(f, g, moves.get(g.tick + 1));
+  g.freeze = 0;
+  return g.end ? begin(f) : g;
+}

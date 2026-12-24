@@ -104,10 +104,23 @@ async function send(body, token = "alice", route = POST) {
   );
   const writes = await Promise.all(
     [1, 2].map((i) =>
-      send({ version: 1, actions: [["color", i]], gold: 999999 }),
+      send({
+        version: 1,
+        receipt: "00000000-0000-4000-8000-00000000000" + i,
+        actions: [["color", i]],
+        gold: 999999,
+      }),
     ),
   );
   assert.equal(writes.filter((r) => r.version === 2 && !r.conflict).length, 1);
+  const winner = writes.findIndex((r) => r.version === 2) + 1;
+  const repeated = await send({
+    version: 1,
+    receipt: "00000000-0000-4000-8000-00000000000" + winner,
+    actions: [["color", winner]],
+  });
+  assert.equal(repeated.duplicate, true);
+  assert.equal(repeated.version, 2);
   const restore = await send({ version: 0, actions: [], guest: fresh() });
   assert.equal(restore.version, 2);
   assert.equal(restore.save.gold, guest.gold);

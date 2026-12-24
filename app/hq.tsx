@@ -1,4 +1,5 @@
-import { speak } from "./mixer";
+import { Awakening } from "./chronicle";
+import { fx, speak } from "./mixer";
 import { lines } from "./lines";
 import { useEffect, useRef, useState } from "react";
 import { passive, attributes, explain } from "./doctrine";
@@ -43,6 +44,15 @@ export function Roll({
   f: Fort;
   exit: () => void;
 }) {
+  const highest = ids.reduce((a, b) => (tier(a) >= tier(b) ? a : b));
+  useEffect(() => {
+    if (tier(highest) < 2) return;
+    const timer = setTimeout(() => {
+      if (tier(highest) >= 3) fx("sunder", 0.48);
+      speak(highest, true);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [highest]);
   const idx = 0,
     id = ids[idx] ?? ids[0],
     r = tier(id);
@@ -51,14 +61,32 @@ export function Roll({
   return (
     <div
       className="ceremony"
+      data-tier={tier(highest)}
       role="dialog"
       aria-label="등용 결과"
       style={{ "--aura": colors[r] } as React.CSSProperties}
     >
+      <div className="sealBreak" aria-hidden="true">
+        <span>{["令", "將", "英", "天", "神"][tier(highest)]}</span>
+      </div>
+      {tier(highest) >= 3 && (
+        <div className="heaven" aria-hidden="true">
+          {Array.from({ length: 22 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 137) % 100) + "%",
+                animationDelay: (i % 7) * 0.17 + "s",
+                animationDuration: 1.8 + (i % 5) * 0.31 + "s",
+              }}
+            />
+          ))}
+        </div>
+      )}
       {ids.length === 1 ? (
         <button className="ritual" key={idx} onClick={exit}>
           <div className="rays" />
-          <div className="sigil">龍</div>
+          <div className="sigil">{["竹", "水", "雷", "龍", "神"][r]}</div>
           {Array.from({ length: 32 }, (_, i) => (
             <i
               key={i}
@@ -68,7 +96,7 @@ export function Roll({
               }}
             />
           ))}
-          <div className="seal">招</div>
+          <div className="seal">{han[id]}</div>
           <div className="writ">
             <span>
               ✦ {grade[r]} · {camp[side(id)]} ✦
@@ -104,6 +132,9 @@ export function Roll({
             }
           />
           <h2>✦　{ids.length}회 모집 결과　✦</h2>
+          <small>
+            {grade[tier(highest)]} · {names[highest]} 합류
+          </small>
           <div className="rolls">
             {ids.map((v, i) => {
               const level = tier(v),
@@ -111,6 +142,7 @@ export function Roll({
                   f.owned[v] - ids.slice(i + 1).filter((x) => x === v).length;
               return (
                 <div
+                  data-rarity={level}
                   className={"summoned " + (level >= 3 ? "legend" : "")}
                   key={i}
                   style={
@@ -295,6 +327,7 @@ export function HQ({
   if (tab === 5)
     return (
       <>
+        {owned > 0 && <Awakening id={detail} f={f} change={change} />}
         <div className="bio">
           <Exhibition id={detail} />
           <div>

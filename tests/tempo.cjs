@@ -1,0 +1,136 @@
+// Run with node tests/game.cjs. No external services or credentials are used.
+const assert = require("node:assert/strict");
+const fs = require("node:fs"),
+  ts = require("typescript");
+require.extensions[".ts"] = (m, f) =>
+  m._compile(
+    ts.transpileModule(fs.readFileSync(f, "utf8"), {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+      },
+    }).outputText,
+    f,
+  );
+const { defense, stats, defend, settle, bonds } = require("../app/siege.ts");
+const { begin, advance, automatic, replayMatch } = require("../app/march.ts");
+const { upgrade } = require("../app/progress.ts");
+for (const epic of [false, true]) {
+  let wins = 0,
+    starts = [],
+    totals = [],
+    gaps = [];
+  for (let i = 1; i <= 60; i++) {
+    const f = upgrade(defense(i * 773));
+    f.epic = epic;
+    const g = begin(f);
+    while (!g.end) advance(f, g, automatic(g));
+    wins += +g.won;
+    const squad = upgrade(defense(87));
+    squad.epic = epic;
+    squad.stage = 20;
+    squad.towers = [25, 4, 3, 26, 23, 28];
+    squad.levels.fill(1 + (i % 7));
+    squad.learned = Array.from({ length: i % 30 }, (_, k) => k);
+    const b = begin(squad),
+      times = [];
+    while (!b.end) {
+      const a = automatic(b);
+      advance(squad, b, a);
+      if (b.banner === 22) times.push(b.tick / 20);
+    }
+    if (times.length) starts.push(times[0]);
+    totals.push(times.length);
+    for (let j = 1; j < times.length; j++) gaps.push(times[j] - times[j - 1]);
+    assert.equal(replayMatch(squad, b.events.join(","))?.damage, b.damage);
+  }
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  console.log({
+    epic,
+    wins,
+    first: mean(starts),
+    casts: mean(totals),
+    gap: Math.min(...gaps),
+  });
+  if (epic) {
+    assert.equal(wins, 60);
+    assert.ok(mean(starts) >= 6);
+    assert.ok(Math.min(...gaps) >= 5.9);
+  }
+}
+const { modernize, perkAction, restoreFort } = require("../app/progress.ts");
+const { strength, threshold } = require("../app/growth.ts");
+const { savedTurn, checkpoint, resumeBattle } = require("../app/checkpoint.ts");
+const { post, audience, company } = require("../app/company.ts");
+const now = Date.now();
+const s = modernize(upgrade(defense(42)));
+const main = s.towers.find(Boolean) - 1;
+assert.equal(threshold(s, main).ok, false);
+assert.ok(perkAction(s, "march", 1, "", now));
+assert.ok(threshold(s, main).ok);
+const start = strength(s);
+assert.ok(perkAction(s, "ascend", main, "0", now));
+assert.ok(strength(s) > start);
+assert.equal(perkAction(s, "ascend", main, "0", now), false);
+assert.ok(perkAction(s, "art", 0, "", now));
+assert.ok(perkAction(s, "banner", 2, "", now));
+assert.ok(perkAction(s, "feat", 0, "", now));
+assert.ok(defend(s, "build", 0, "draw"));
+const { side } = require("../app/heroes.ts");
+assert.equal(side(s.last), 1);
+const restored = restoreFort(s, now);
+for (const k of [
+  "stage",
+  "merits",
+  "asc",
+  "arts",
+  "owned",
+  "coins",
+  "banner",
+  "seals",
+  "epic",
+])
+  assert.deepEqual(restored[k], s[k], k);
+global.localStorage = {
+  setItem(k, v) {
+    this[k] = v;
+  },
+  getItem(k) {
+    return this[k];
+  },
+  removeItem(k) {
+    delete this[k];
+  },
+};
+const match = begin(s);
+for (let i = 0; i < 98; i++) advance(s, match, i === 20 ? 8 : -1);
+checkpoint(s, match);
+assert.equal(savedTurn(s), 98);
+const loaded = resumeBattle(s);
+assert.equal(match.damage, loaded.damage);
+assert.deepEqual(match.events, loaded.events);
+const users = ["a", "b", "c"].map((id, i) => ({
+  id,
+  nation: i === 2 ? 2 : 1,
+  clan: "army",
+}));
+const board = { players: users, records: [] };
+assert.ok(
+  post(
+    board,
+    users[0],
+    { action: "chat", scope: "clan", text: "출정" },
+    1,
+    now,
+    [],
+  ),
+);
+assert.equal(audience(board, users[1].id).messages.length, 1);
+assert.equal(audience(board, users[2].id).messages.length, 0);
+assert.equal(audience(board).messages.length, 0);
+assert.ok(post(board, users[0], { action: "muster" }, 1, now, []));
+assert.equal(post(board, users[0], { action: "muster" }, 1, now, []), false);
+assert.equal(company(board, users[0]).points, 1);
+console.log(
+  "PASS: awakening, recruitment, migration, combat resume, guild isolation and daily check-in",
+);

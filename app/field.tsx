@@ -29,7 +29,13 @@ function mount(
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function render(ctx: CanvasRenderingContext2D, time: number) {
     const { match: g, preview } = current.current;
-    paint(ctx, g, preview ? time / 50 : g.tick, preview, low);
+    paint(
+      ctx,
+      g,
+      preview ? time / 50 : g.tick,
+      preview,
+      low || document.documentElement.classList.contains("lowMotion"),
+    );
   }
   const fallback = document.createElement("canvas");
   fallback.width = 960;
