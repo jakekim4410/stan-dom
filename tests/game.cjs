@@ -552,8 +552,13 @@ async function send(body, token = "alice", route = POST) {
   console.log(
     "PASS: melee vs archer, casualties, 70 gift selections, Google account binding and Toss mock checkout",
   );
-  const resetRequest = {
+  const redeemed = await send({
     version: rewardSave.version,
+    actions: [["gift", 60, "reserve"]],
+  });
+  assert.equal(redeemed.save.fort.ticket, false);
+  const resetRequest = {
+    version: redeemed.version,
     actions: [],
     reset: "RESET_GAME",
   };
@@ -568,7 +573,11 @@ async function send(body, token = "alice", route = POST) {
   assert.equal(restarted.save.fort.choosingFirst, true);
   assert.equal(restarted.save.fort.cleared, 0);
   assert.equal(restarted.save.fort.coins, 20);
-  assert.equal(restarted.save.fort.ticket, rewardSave.save.fort.ticket);
+  assert.equal(restarted.save.fort.ticket, true);
+  assert.equal(restarted.save.fort.signupAt, redeemed.save.fort.signupAt);
+  const guestReset = require("../app/restart.ts").restartGame();
+  assert.ok(!guestReset.fort.ticket);
+  assert.equal(restarted.save.fort.free, guestReset.fort.free);
   assert.deepEqual(restarted.save.fort.paid, ["starter"]);
   assert.equal((await send(resetRequest)).status, 409);
   const selected = await send({
@@ -576,8 +585,18 @@ async function send(body, token = "alice", route = POST) {
     actions: [["firstOfficer", 44, "5"]],
   });
   assert.deepEqual(selected.save.fort.towers, [0, 0, 0, 0, 0, 45]);
+  assert.equal(selected.save.fort.ticket, true);
+  const chosen = await send({
+    version: selected.version,
+    actions: [["gift", 61, "reserve"], ["gift", 60, "reserve"]],
+  });
+  assert.equal(chosen.save.fort.ticket, false);
+  assert.equal(chosen.save.fort.owned[61], 1);
+  assert.equal(chosen.save.fort.owned[60], 0);
+  const reloaded = await send({ version: 0, actions: [], guest: fresh() });
+  assert.equal(reloaded.save.fort.ticket, false);
   console.log(
-    "PASS: account reset, stale and duplicate rejection, entitlement retention and reselection",
+    "PASS: renewed officer choice once, account reset, stale and duplicate rejection, entitlement retention and reselection",
   );
   const league = require("../app/league/route.ts"),
     { today } = require("../app/heroes.ts"),

@@ -410,7 +410,7 @@ function Recruit({
   return (
     <div className="recruit">
       <h3>가입 선물 · {names.length}명 중 한 명을 선택하세요</h3>
-      <p>신화 포함 · 계정당 1회. 보유 장수를 선택하면 자동 합성됩니다.</p>
+      <p>신화 포함 · 1명 선택. 완전 초기화하면 다시 선택할 수 있습니다. 보유 장수는 자동 합성됩니다.</p>
       <div className="tabs">
         {camp.map((v, i) => (
           <button

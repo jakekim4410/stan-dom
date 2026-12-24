@@ -10,7 +10,7 @@ export function restartGame(account?: Save) {
   } while (seed === old?.origin);
   next.fort.origin = next.fort.seed = seed;
   next.fort = modernize(upgrade(next.fort, true));
-  // Keep entitlements, expirations and one-time redemption records account-bound.
+  // Only the officer choice renews. Keep account grants and purchase history.
   if (old) {
     const {
       paid,
@@ -20,7 +20,6 @@ export function restartGame(account?: Save) {
       costume,
       signup,
       signupAt,
-      ticket,
       seasonGifts,
       loginDay,
       warPaid,
@@ -33,7 +32,7 @@ export function restartGame(account?: Save) {
       costume,
       signup,
       signupAt,
-      ticket,
+      ticket: Boolean(signup),
       seasonGifts,
       loginDay,
       warPaid,

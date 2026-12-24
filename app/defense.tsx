@@ -395,7 +395,7 @@ export default function Defense({
       stageUI.intro !== 3
     )
       return;
-    if (member && f.ticket && !localStorage.getItem("stan.gift")) {
+    if (member && f.ticket && !f.choosingFirst && !localStorage.getItem("stan.gift")) {
       const id = requestAnimationFrame(() => {
         localStorage.setItem("stan.gift", "1");
         show(6);
@@ -418,6 +418,7 @@ export default function Defense({
     member,
     loaded,
     f.ticket,
+    f.choosingFirst,
     f.cleared,
     f.owned,
     play,
