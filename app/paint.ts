@@ -1,10 +1,11 @@
 import { side } from "./heroes";
 import { motion, finisher, summon, summonReady } from "./signature";
-import { mantle, camera } from "./cinema";
+import { mantle } from "./cinema";
 import { type Match, type Unit, tints } from "./march";
 import { styles } from "./moves";
 import { names } from "./siege";
 import atlas from "./atlas.json";
+import { ground, contact } from "./ground";
 import frames from "./frames.json";
 type C = CanvasRenderingContext2D;
 const gold = "#ffce61",
@@ -83,7 +84,7 @@ export function poseFor(u: Unit, t: number) {
   if (u.shot) return [1, 2, 3, 4, 8, 8, 7, 7, 7][u.shot];
   if (u.flash) return 5;
   if (u.walk) return [0, 1, 2, 1][Math.floor(t / 3) % 4];
-  return Math.sin(t * 0.09 + u.i) > 0.82 ? 1 : 0;
+  return 0;
 }
 function disc(c: C, col: string, x: number, y: number, r: number, h = r) {
   c.beginPath();
@@ -129,23 +130,25 @@ function fighter(
   const bob = u.walk
     ? Math.abs(Math.sin(t * 0.48)) * 4
     : Math.sin(t * 0.15 + u.i) * 1.3;
+  // Hold the struck unit at its recorded contact until hit-stop ends.
+  const strike =
+    e && g.epic && g.banner > 0 && g.banner <= 12
+      ? g.contacts.find((p) => p.i === u.i)
+      : undefined;
+  const anchor = g.freeze && g.banner === 12 ? strike : undefined;
+  const x0 = anchor?.x ?? u.x,
+    y0 = ground(anchor ? anchor.y + 48 : u.y);
   c.save();
-  c.translate(u.x, u.y);
+  c.translate(x0, y0);
   disc(c, "#1c101894", 0, 1, 34 * scale, 7 * scale);
   // Only units struck by this cast react. Bosses keep their footing.
-  if (
-    !low &&
-    e &&
-    g.epic &&
-    g.banner > 0 &&
-    g.banner <= 12 &&
-    g.contacts.some((p) => p.i === u.i)
-  ) {
+  if (!low && strike) {
     const p = (12 - g.banner + (g.freeze ? 0 : sub)) / 12;
     const arc = 4 * p * (1 - p);
     const high = [10, 12, 14, 18, 29, 41, 43, 53].includes(g.casterId);
     const lift = boss ? 6 : high ? 104 : g.casterId === 3 ? 75 : 31;
-    c.translate(arc * (boss ? 4 : high ? 28 : 48), -lift * arc);
+    const recoil = Math.min(boss ? 4 : high ? 28 : 48, Math.max(0, 927 - x0));
+    c.translate(arc * recoil, -lift * arc);
     c.rotate(arc * (boss ? 0.07 : high ? 0.54 : 0.27));
   }
   if (!live && !e) {
@@ -174,7 +177,7 @@ function fighter(
     c.filter = "brightness(1.9)";
     c.translate(-u.flash * 1.8, 0);
   }
-  c.translate(0, -bob);
+  c.scale(1, 1 + bob / 145);
   if (e) {
     const bank = Math.floor(model / 3),
       row = (model % 3) * 6;
@@ -282,11 +285,11 @@ function fighter(
         c.scale(0.9, 0.9);
       }
     }
-    actor(c, u.id, pose, scale * (1 + 0.045 * rank));
+    actor(c, u.id, pose, scale * (0.88 + 0.035 * rank));
   }
   c.restore();
   c.save();
-  c.translate(u.x, u.y + 6);
+  c.translate(x0, y0 + 6);
   c.fillStyle = ink;
   c.fillRect(-23, 0, 46, 6);
   c.fillStyle = e ? "#ff5154" : "#5df5a6";
@@ -367,9 +370,6 @@ export function paint(
 ) {
   c.clearRect(0, 0, 960, 480);
   c.save();
-  camera(c, g, low);
-  if (g.shake > 1 && !low)
-    c.translate(Math.sin(t * 9) * g.shake, Math.cos(t * 7) * g.shake * 0.55);
   if (g.banner) {
     c.fillStyle =
       g.epic && g.banner > 12 ? "rgba(4,6,21,.72)" : "rgba(12,7,39,.4)";
@@ -387,7 +387,7 @@ export function paint(
             c,
             "#ffbb53",
             z.x + Math.cos(j * 3) * 3 * (16 - z.dead),
-            z.y - 20 - (16 - z.dead) * ((j % 5) + 3),
+            ground(z.y) - 20 - (16 - z.dead) * ((j % 5) + 3),
             2,
             5,
           );
@@ -404,7 +404,7 @@ export function paint(
       c.strokeStyle = "#ffb341";
       c.lineWidth = 4;
       c.beginPath();
-      c.ellipse(z.x, z.y, 42, 12, 0, 0, Math.PI * 2);
+      c.ellipse(z.x, ground(z.y), 42, 12, 0, 0, Math.PI * 2);
       c.stroke();
     }
   }
@@ -413,13 +413,16 @@ export function paint(
   for (const s of g.incoming) {
     const p = (s.time - s.left) / (s.time - 1);
     const x = s.b.x,
-      y = s.b.y - 43;
+      y = ground(s.b.y) - 43;
     c.save();
     if (s.style === 4) {
       // Short fletched arrow on an arc, without a luminous tail.
       const dx = x - s.a.x,
-        dy = y - s.a.y + 55;
-      c.translate(s.a.x + p * dx, s.a.y - 55 + p * dy - 104 * p * (1 - p));
+        dy = y - ground(s.a.y) + 55;
+      c.translate(
+        s.a.x + p * dx,
+        ground(s.a.y) - 55 + p * dy - 104 * p * (1 - p),
+      );
       c.rotate(Math.atan2(dy - 104 * (1 - 2 * p), dx));
       c.fillStyle = "#44241a";
       c.fillRect(-16, -2, 31, 4);
@@ -455,7 +458,7 @@ export function paint(
         rows[g.caster],
         Math.floor((16 - g.banner) / 2),
         u.x,
-        u.y - 43,
+        ground(u.y) - 43,
         126,
       );
     }
@@ -469,7 +472,7 @@ export function paint(
           c,
           i % 2 ? gold : "#fff",
           e.u + Math.sin(i * 9) * p * 39,
-          e.v + Math.cos(i * 9) * p * 39 + p * p * 30,
+          contact(e.v, 43) + Math.cos(i * 9) * p * 39 + p * p * 30,
           2 * z,
         );
       continue;
@@ -482,18 +485,26 @@ export function paint(
       row,
       Math.min(5, 2 + Math.floor(p * 4)),
       e.u,
-      e.v,
+      contact(e.v, 43),
       big ? (low ? 103 : 142) : 86,
       e.style === 3 ? -1 : 1,
     );
     if (big && e.style === 0)
-      burst(c, row, Math.min(5, 1 + Math.floor(p * 5)), e.u, e.v, 122, -1);
+      burst(
+        c,
+        row,
+        Math.min(5, 1 + Math.floor(p * 5)),
+        e.u,
+        contact(e.v, 43),
+        122,
+        -1,
+      );
   }
   finisher(c, g, low, sub);
   for (const e of g.effects)
     if (e.kind === 0) {
       c.save();
-      c.translate(e.u, e.v - 36 - 40 * (1 - e.life / e.time));
+      c.translate(e.u, contact(e.v, 43) - 36 - 40 * (1 - e.life / e.time));
       c.font = "bold " + (e.crit ? 25 : 18) + "px monospace";
       c.textAlign = "center";
       c.strokeStyle = ink;

@@ -24,8 +24,6 @@ function mount(
   host: HTMLDivElement,
   current: { current: { match: Match; preview: boolean } },
 ) {
-  let disposed = false,
-    finish = () => {};
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let lastBanner = -1,
     changed = 0;
@@ -47,59 +45,19 @@ function mount(
       ),
     );
   }
-  const fallback = document.createElement("canvas");
-  fallback.width = 960;
-  fallback.height = 480;
-  host.append(fallback);
-  const ctx = fallback.getContext("2d")!;
+  const canvas = document.createElement("canvas");
+  canvas.width = 960;
+  canvas.height = 480;
+  host.append(canvas);
+  const ctx = canvas.getContext("2d")!;
   let raf = 0;
   function frame(time: number) {
     render(ctx, time);
     raf = requestAnimationFrame(frame);
   }
   frame(0);
-  import("phaser")
-    .then(({ default: P }) => {
-      if (disposed) return;
-      let tex: Phaser.Textures.CanvasTexture;
-      const game = new P.Game({
-        parent: host,
-        type: P.AUTO,
-        width: 960,
-        height: 480,
-        transparent: true,
-        banner: false,
-        audio: { noAudio: true },
-        input: {
-          keyboard: false,
-          mouse: false,
-          touch: false,
-          gamepad: false,
-        },
-        render: { pixelArt: true, transparent: true },
-        fps: { target: 60 },
-        scene: {
-          create(this: Phaser.Scene) {
-            if (disposed) return;
-            tex = this.textures.createCanvas("actors", 960, 480)!;
-            this.add.image(0, 0, "actors").setOrigin(0);
-            cancelAnimationFrame(raf);
-            fallback.remove();
-          },
-          update(this: Phaser.Scene, time: number) {
-            if (!tex || disposed) return;
-            render(tex.context, time);
-            if (this.game.renderer.type === P.WEBGL) tex.refresh();
-          },
-        },
-      });
-      finish = () => game.destroy(true);
-    })
-    .catch(() => {});
   return () => {
-    disposed = true;
     cancelAnimationFrame(raf);
-    fallback.remove();
-    finish();
+    canvas.remove();
   };
 }

@@ -1,3 +1,4 @@
+import { ground, contact } from "./ground";
 import { styles } from "./moves";
 import type { Match } from "./march";
 type Pen = CanvasRenderingContext2D;
@@ -715,16 +716,16 @@ export function finisher(c: Pen, g: Match, low: boolean, sub = 0) {
       : null;
   if (!target && !g.impactCount) return;
   const to = target
-    ? { x: target.x, y: target.y - 48 }
-    : { x: g.impactX, y: g.impactY };
-  const victims = g.contacts;
+    ? { x: target.x, y: ground(target.y) - 48 }
+    : { x: g.impactX, y: contact(g.impactY, 48) };
+  const victims = g.contacts.map((v) => ({ ...v, y: contact(v.y, 48) }));
   summon(
     c,
     id,
     rank,
     phase + (g.freeze ? 0 : sub),
     low,
-    { x: actor.x, y: actor.y - 50 },
+    { x: actor.x, y: ground(actor.y) - 50 },
     to,
     victims,
   );

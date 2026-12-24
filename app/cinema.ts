@@ -1,4 +1,3 @@
-import type { Match } from "./march";
 import { styles } from "./moves";
 type Pen = CanvasRenderingContext2D;
 const tau = Math.PI * 2;
@@ -62,19 +61,4 @@ export function mantle(
     }
   }
   c.restore();
-}
-export function camera(c: Pen, g: Match, low: boolean) {
-  if (!g.banner || low || !g.epic) return;
-  const a = g.heroes[g.origin],
-    p = g.banner > 12 ? (22 - g.banner) / 10 : g.banner / 12;
-  const z = 1 + (g.banner > 12 ? 0.075 : 0.115) * p;
-  c.translate(480, 240);
-  c.scale(z, z);
-  const hit = g.banner <= 12 && g.impactCount > 0;
-  const focus = hit ? g.impactX : a.x;
-  // Follow contact toward the inner third, easing back before input resumes.
-  c.translate(
-    -480 - (focus - 480) * p * (hit ? 0.64 : 0.12),
-    -240 - (hit ? (g.impactY - 240) * p * 0.45 : 0),
-  );
 }

@@ -6,6 +6,7 @@ require.extensions[".ts"] = (m, f) =>
   m._compile(
     ts.transpileModule(fs.readFileSync(f, "utf8"), {
       compilerOptions: {
+        esModuleInterop: true,
         target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.CommonJS,
       },
@@ -199,6 +200,73 @@ assert.equal(patterns.size, 300);
 console.log(
   "PASS: 60 unique motion tracks, 300 distinct geometry traces, 60 lines, 57 Korean clips and increasing damage across every awakening",
 );
+
+// A cast at either edge must not move the battlefield or detach the hit from the target.
+{
+  const { paint } = require("../app/paint.ts");
+  const { ground } = require("../app/ground.ts");
+  global.Image = class {
+    complete = true;
+    naturalWidth = 512;
+  };
+  global.Path2D = class {};
+  for (const [x, y] of [
+    [50, 195],
+    [935, 444],
+  ]) {
+    const f = modernize(upgrade(defense(87)));
+    f.towers = [4, 0, 0, 0, 0, 0];
+    const g = begin(f);
+    const victim = g.foes[0];
+    Object.assign(victim, { x: x + 3, y: y + 1, delay: 0 });
+    Object.assign(g, {
+      origin: 0,
+      casterId: 3,
+      epic: true,
+      banner: 12,
+      freeze: 4,
+      shake: 12,
+      impactCount: 1,
+      impactX: x,
+      impactY: y - 48,
+      contacts: [{ i: victim.i, x, y: y - 48 }],
+    });
+    for (const low of [false, true]) {
+      let depth = 0;
+      const offsets = [];
+      const ctx = new Proxy(
+        {
+          globalAlpha: 1,
+          save() {
+            depth++;
+          },
+          restore() {
+            depth--;
+          },
+          scale() {
+            assert.ok(depth > 1);
+          },
+          translate(tx, ty) {
+            assert.ok(depth > 1);
+            offsets.push([tx, ty]);
+          },
+          createRadialGradient: () => ({ addColorStop() {} }),
+        },
+        { get: (obj, k) => obj[k] ?? (() => {}) },
+      );
+      paint(ctx, g, 10, false, low);
+      assert.equal(depth, 0);
+      assert.ok(ground(y) > 220 && ground(y) < 420);
+      for (const dy of [0, -48])
+        assert.ok(offsets.some(([a, b]) => a === x && b === ground(y) + dy));
+    }
+  }
+  delete global.Image;
+  delete global.Path2D;
+  console.log(
+    "PASS: fixed camera and matched feet and impact at both battlefield edges",
+  );
+}
 
 const local = require("../app/localSpeech.ts");
 const opts = { reader: "", pace: 100, voice: 85 };

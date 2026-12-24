@@ -1449,11 +1449,6 @@ button.ritual:hover:enabled {
   }
 }
 
-.fighting .land:before {
-  background-size: 116% auto;
-  background-position: var(--push) center;
-  transition: background-position 1s ease-out;
-}
 .marchline {
   position: absolute;
   left: 0;

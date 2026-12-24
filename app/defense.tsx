@@ -2,6 +2,8 @@ import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Crosshair,
+  Heart,
+  Zap,
   Cloud,
   Gift,
   Settings,
@@ -64,6 +66,7 @@ import { Boutique, useBoutique } from "./boutique";
 import { Camp } from "./camp";
 import { idleFood, supply, sweepFood } from "./logistics";
 import { Manual } from "./manual";
+import { ground } from "./ground";
 import { loadedArt } from "./paint";
 import Field from "./field";
 import { HQ, Roll } from "./hq";
@@ -71,6 +74,34 @@ import { checkpoint, resumeBattle, savedTurn } from "./checkpoint";
 import { PowerDelta, CutIn, Awakening, Chronicle } from "./chronicle";
 import { threshold, gearCost, strength, titles } from "./growth";
 import { Portrait } from "./portrait";
+const tactics = [
+  [Swords, "맹공", "피해 +40%", "모든 아군의 공격 강화", "지속", "#ff936e"],
+  [
+    Shield,
+    "철벽",
+    "피해 −35%",
+    "모든 아군이 받는 피해 감소",
+    "지속",
+    "#82beff",
+  ],
+  [Zap, "고무", "기력 2배", "궁극기 충전 속도 증가", "지속", "#ffda74"],
+  [
+    Heart,
+    "군의",
+    "체력 +55%",
+    "생존한 아군의 최대 체력 기준",
+    "즉시",
+    "#63e6bf",
+  ],
+  [
+    Crosshair,
+    "매복",
+    "3초 기절",
+    "현재 전장의 적 전체 무력화",
+    "즉시",
+    "#c5a3ff",
+  ],
+] as const;
 const labels = [
   "명예의 전당",
   "국가전",
@@ -89,6 +120,7 @@ const labels = [
   "천하 쟁패",
   "장수 각성",
   "전우와 열전",
+  "장수 배치",
 ];
 const icons = [
   Trophy,
@@ -260,8 +292,23 @@ export default function Defense({
                 ? "oath"
                 : "lobby";
   const stageUI = useStage(loaded, f, member, track);
+  const [position, setPosition] = useState(1);
+  function arrange(i: number) {
+    invite(false);
+    setPosition(i);
+    show(17);
+  }
   const [ask, invite] = useState(false),
     [shout, subtitle] = useState("");
+  const lineTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(lineTimer.current), []);
+  function sayLine(n: number) {
+    if (n < 0) return;
+    speak(n, true);
+    subtitle(names[n] + " · " + lines[n]);
+    window.clearTimeout(lineTimer.current);
+    lineTimer.current = window.setTimeout(() => subtitle(""), 2800);
+  }
   useEffect(() => {
     if (
       !loaded ||
@@ -385,6 +432,10 @@ export default function Defense({
     fx("hooves", 0.38);
     const match = resume ? resumeBattle(team) : begin(team);
     prepareSpeech(match.heroes.map((h) => h.id));
+    const leader = match.heroes[slot]?.hp
+      ? match.heroes[slot]
+      : match.heroes.find((h) => h.hp > 0);
+    if (leader) sayLine(leader.id);
     if (!trial && !duel && !resume) checkpoint(team, match);
     skill.current = -1;
     show(-1);
@@ -479,8 +530,7 @@ export default function Defense({
         } else if (g.banner === 22) {
           const actor = g.heroes[g.origin];
           if (actor) {
-            speak(actor.id, true);
-            subtitle(names[actor.id] + " · " + lines[actor.id]);
+            sayLine(actor.id);
           }
           fx("unsheathe", 0.44);
         } else if (g.hits !== before && frames++ % 2 === 0)
@@ -678,14 +728,31 @@ export default function Defense({
               className="land"
               style={
                 {
-                  "--push":
-                    (play ? Math.min(1, g.kills / g.foes.length) : 0) * 100 +
-                    "%",
                   "--sky": ((stage.c * 17) % 70) - 5 + "deg",
                 } as React.CSSProperties
               }
             >
               <Field match={g} preview={!play} />
+              {!play &&
+                g.heroes.map(
+                  (h, i) =>
+                    h.id >= 0 && (
+                      <button
+                        className="placeHero"
+                        key={i}
+                        aria-label={names[h.id] + " 배치 변경"}
+                        style={{
+                          left: h.x / 9.6 + "%",
+                          top: ground(h.y) / 4.8 + "%",
+                        }}
+                        onClick={() => {
+                          select(i);
+                          sayLine(h.id);
+                          arrange(i);
+                        }}
+                      />
+                    ),
+                )}
               {play &&
                 !paused &&
                 !isReplay &&
@@ -713,7 +780,7 @@ export default function Defense({
                         key={e.i}
                         style={{
                           left: (100 * e.x) / 960 + "%",
-                          top: (100 * e.y) / 480 + "%",
+                          top: (100 * ground(e.y)) / 480 + "%",
                           height: e.k === 5 ? "29%" : "18%",
                         }}
                         onClick={() => cast(20 + e.i)}
@@ -791,9 +858,7 @@ export default function Defense({
                 </button>
               )}
               {play ? <CutIn g={g} /> : <PowerDelta value={strength(f)} />}
-              {play && g.banner > 0 && shout && (
-                <div className="shout">{shout}</div>
-              )}
+              {shout && tab < 0 && <div className="shout">{shout}</div>}
               {hint && !play && <div className="callout">{hint}</div>}
             </div>
             <div className="squadtitle">
@@ -806,10 +871,16 @@ export default function Defense({
                   : tr("전투력") + " " + strength(f).toLocaleString()}
               </span>
               {!play && (
-                <button onClick={() => show(5)}>
-                  장수록 {f.seen.filter(Boolean).length}/60{" "}
-                  <ChevronRight size={14} />
-                </button>
+                <>
+                  <button className="editTeam" onClick={() => arrange(slot)}>
+                    <Users size={15} />
+                    배치 변경
+                  </button>
+                  <button onClick={() => show(5)}>
+                    장수록 {f.seen.filter(Boolean).length}/60{" "}
+                    <ChevronRight size={14} />
+                  </button>
+                </>
               )}
             </div>
             <div className="squad">
@@ -847,7 +918,7 @@ export default function Defense({
                       if (play) cast(i);
                       else {
                         select(i);
-                        if (audio) cue("tap");
+                        sayLine(n);
                       }
                     }}
                   >
@@ -883,8 +954,9 @@ export default function Defense({
                 ) : (
                   <button
                     type="button"
-                    aria-label={"빈자리 " + (i + 1) + " · 모집 열기"}
-                    onClick={() => show(11)}
+                    aria-label={"빈자리 " + (i + 1) + " · 배치 변경"}
+                    disabled={!!play}
+                    onClick={() => arrange(i)}
                     style={{ order: 9 }}
                     className="vacancy"
                     key={i}
@@ -1271,7 +1343,68 @@ export default function Defense({
               </button>
             </div>
             <article>
-              {tab === 16 ? (
+              {tab === 17 ? (
+                <div className="deploy">
+                  <div className="deployHead">
+                    <b>① 배치할 자리 선택</b>
+                    <span>적군 방향 →</span>
+                  </div>
+                  <div className="positions">
+                    {[0, 3, 5, 1, 4, 2].map((i) => {
+                      const n = f.towers[i] - 1;
+                      return (
+                        <button
+                          key={i}
+                          aria-pressed={position === i}
+                          onClick={() => setPosition(i)}
+                        >
+                          {n >= 0 ? (
+                            <Portrait id={n} asc={f.asc[n]} />
+                          ) : (
+                            <Users />
+                          )}
+                          <span>
+                            <small>{i + 1}번 자리</small>
+                            {n >= 0 ? names[n] : "빈자리"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="deployHead">
+                    <b>② {position + 1}번에 놓을 장수 선택</b>
+                    <button onClick={() => show(11)}>모집 ＋</button>
+                  </div>
+                  <small>
+                    출전 중인 장수를 고르면 두 자리가 바뀝니다. 선택 즉시
+                    저장됩니다.
+                  </small>
+                  <div className="reserves">
+                    {f.owned.map((v, n) => {
+                      if (!v) return null;
+                      const i = f.towers.indexOf(n + 1);
+                      return (
+                        <button
+                          key={n}
+                          disabled={position === i}
+                          onClick={() => {
+                            change(["build", position, String(n)]);
+                            select(position);
+                            sayLine(n);
+                            show(-1);
+                          }}
+                        >
+                          <Portrait id={n} asc={f.asc[n]} />
+                          <b>{names[n]}</b>
+                          <small>
+                            Lv.{f.levels[n]} · {i < 0 ? "대기" : i + 1 + "번"}
+                          </small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : tab === 16 ? (
                 <Chronicle f={f} change={change} />
               ) : tab === 15 ? (
                 <Awakening f={f} change={change} id={id} />
@@ -1386,27 +1519,31 @@ export default function Defense({
         !paused &&
         boonReady(g) && (
           <div className="shade">
-            <section className="victory" role="dialog">
+            <section className="tactics" role="dialog" aria-label="전장의 기회">
               <article>
-                <small>전투 일시 정지 · 이번 전투에만 적용</small>
+                <small>전투 일시 정지</small>
                 <h1>전장의 기회</h1>
-                {g.options.map((i) => (
-                  <button
-                    key={i}
-                    className="study"
-                    onClick={() => cast(11 + i)}
-                  >
-                    {
-                      [
-                        "맹공 · 주는 피해 +40%",
-                        "철벽 · 받는 피해 −35%",
-                        "고무 · 기력 충전 2배",
-                        "군의 · 생존자 체력 55% 회복",
-                        "매복 · 현재 적 전체 3초 기절",
-                      ][i]
-                    }
-                  </button>
-                ))}
+                <p>이번 전투에 사용할 전술 하나를 선택하세요</p>
+                <div className="tacticCards">
+                  {g.options.map((i) => {
+                    const [Icon, name, value, desc, tag, tone] = tactics[i];
+                    return (
+                      <button
+                        key={i}
+                        style={{ "--tone": tone } as React.CSSProperties}
+                        onClick={() => cast(11 + i)}
+                      >
+                        <span>
+                          <Icon />
+                        </span>
+                        <b>{name}</b>
+                        <strong>{value}</strong>
+                        <small>{desc}</small>
+                        <em>{tag}</em>
+                      </button>
+                    );
+                  })}
+                </div>
               </article>
             </section>
           </div>
