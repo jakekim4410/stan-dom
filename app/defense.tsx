@@ -2,6 +2,10 @@ import { useText } from "./lang";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Crosshair,
+  Star,
+  Wheat,
+  Timer,
+  Target,
   Heart,
   Zap,
   Cloud,
@@ -143,6 +147,9 @@ const icons = [
 type Play = { trial?: boolean; f: Fort; g: Match; duel?: Duel };
 type Result = {
   chapterName: string;
+  stage: number;
+  stars: number;
+  food: number | null;
   report: string;
   reward: boolean;
   won: boolean;
@@ -303,10 +310,16 @@ export default function Defense({
     [shout, subtitle] = useState("");
   const lineTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(lineTimer.current), []);
-  function sayLine(n: number) {
+  function sayLine(n: number, action: "select" | "start" | "skill" = "select") {
     if (n < 0) return;
-    speak(n, true);
-    subtitle(names[n] + " · " + lines[n]);
+    if (action === "skill") speak(n);
+    const text =
+      action === "skill"
+        ? lines[n]
+        : action === "start"
+          ? "출진!"
+          : styles[n].weapon + " · " + styles[n].name;
+    subtitle(names[n] + " · " + text);
     window.clearTimeout(lineTimer.current);
     lineTimer.current = window.setTimeout(() => subtitle(""), 2800);
   }
@@ -436,7 +449,7 @@ export default function Defense({
     const leader = match.heroes[slot]?.hp
       ? match.heroes[slot]
       : match.heroes.find((h) => h.hp > 0);
-    if (leader) sayLine(leader.id);
+    if (leader) sayLine(leader.id, "start");
     if (!trial && !duel && !resume) checkpoint(team, match);
     skill.current = -1;
     show(-1);
@@ -531,7 +544,7 @@ export default function Defense({
         } else if (g.banner === 22) {
           const actor = g.heroes[g.origin];
           if (actor) {
-            sayLine(actor.id);
+            sayLine(actor.id, "skill");
           }
           fx("unsheathe", 0.44);
         } else if (g.hits !== before && frames++ % 2 === 0)
@@ -597,6 +610,25 @@ export default function Defense({
                     : "위험할 때 사수로 피해를 줄이세요");
       end({
         chapterName: chapter(initial.stage).chapter,
+        stage: initial.stage,
+        stars:
+          g.won && initial.stage <= 160
+            ? g.life === 100
+              ? 3
+              : g.life > 50
+                ? 2
+                : 1
+            : 0,
+        food:
+          !trial && !duel && g.won && initial.stage > initial.cleared
+            ? g.score +
+              (initial.epic && initial.arts[3] === 0 ? 25 : 0) +
+              (initial.stage % 10 === 0 &&
+              initial.stage <= 100 &&
+              initial.paid.includes("journey")
+                ? 600
+                : 0)
+            : null,
         report,
         reward:
           !trial &&
@@ -661,6 +693,14 @@ export default function Defense({
     play && g.foes.find((u) => u.k === 5 && u.delay <= 0 && u.hp > 0);
   const shop = useBoutique(member, loaded, change);
   const purchased = rolled.length > 0;
+  const nextReady =
+    result?.normal &&
+    result.won &&
+    f.stage === result.stage + 1 &&
+    !f.choice &&
+    loaded;
+  const recruitId =
+    result?.reward && f.stage === result.stage + 1 ? f.last : -1;
   return (
     <div
       className={
@@ -1564,106 +1604,204 @@ export default function Defense({
           </button>
         </div>
       )}
-      {result && !continuing && (
-        <div className="shade">
-          <section role="dialog" className="victory">
+      {result && !continuing && !purchased && (
+        <div className="shade outcomeShade">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="outcomeTitle"
+            className="victory outcome"
+            data-won={result.won}
+          >
             <article>
-              <small>
-                {result.run?.replay
-                  ? "다시 보기 종료"
-                  : result.normal
-                    ? result.chapterName
-                    : "천하 쟁패"}
-              </small>
-              <h1>{tr(result.won ? "전투 승리" : "전열 재정비")}</h1>
-              <h3>{result.summary}</h3>
-              <p>{result.report}</p>
-              {result.normal && !result.won && (
-                <>
-                  <p>
-                    {stat.lv >= 15
-                      ? "최대 레벨입니다. 진형 교체와 전군 훈련을 확인하세요."
-                      : stat.cost <= f.coins
-                        ? "보유 군량으로 장수 강화를 확인하세요"
-                        : names[id] +
-                          " 강화까지 " +
-                          (stat.cost - f.coins) +
-                          " 군량 · 소탕 약 " +
-                          Math.ceil((stat.cost - f.coins) / supply(f, now)) *
-                            0.5 +
-                          "분"}
-                  </p>
-                  <div className="duo">
+              <div className="outcomeBanner">
+                <small>
+                  {result.run?.replay
+                    ? "다시 보기 종료"
+                    : result.normal
+                      ? result.chapterName + "　·　" + result.stage + "전"
+                      : result.run
+                        ? "천하 쟁패"
+                        : "시련의 탑"}
+                </small>
+                <h1 id="outcomeTitle">
+                  {tr(result.won ? "전투 승리" : "전열 재정비")}
+                </h1>
+                {result.normal && result.stars > 0 && (
+                  <div
+                    className="battleStars"
+                    aria-label={"별 " + result.stars + "개"}
+                  >
+                    {[0, 1, 2].map((i) => (
+                      <Star
+                        key={i}
+                        aria-hidden="true"
+                        fill={i < result.stars ? "currentColor" : "none"}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="outcomeBody">
+                <div className="battleNumbers">
+                  <span>
+                    <Target />
+                    {hud.kills} 처치
+                  </span>
+                  <span>
+                    <Flame />
+                    {hud.best} 연타
+                  </span>
+                  <span>
+                    <Timer />
+                    {(hud.tick / 20).toFixed(1)}초
+                  </span>
+                </div>
+                <div className="battleReport">{result.report}</div>
+                {result.food === null && (
+                  <div className="battleSummary">{result.summary}</div>
+                )}
+                {recruitId >= 0 && (
+                  <button
+                    className="joinedOfficer"
+                    onClick={() => roll([recruitId])}
+                    style={
+                      { "--camp": hue[side(recruitId)] } as React.CSSProperties
+                    }
+                  >
+                    <Portrait id={recruitId} asc={f.asc[recruitId]} />
+                    <span>
+                      <small>
+                        {grade[tier(recruitId)]} 장수 영입 ·{" "}
+                        {camp[side(recruitId)]}
+                      </small>
+                      <b>{names[recruitId]}</b>{" "}
+                      {f.towers.includes(recruitId + 1) ? "출전 중" : "대기 중"}
+                    </span>
+                    <strong>영입 보기</strong>
+                    <ChevronRight />
+                  </button>
+                )}
+                {result.normal && (result.food !== null || points(f) > 0) && (
+                  <div className="spoils">
+                    {result.food !== null && (
+                      <div>
+                        <Wheat />
+                        군량 <b>+{result.food.toLocaleString()}</b>
+                      </div>
+                    )}
+                    {points(f) > 0 && (
+                      <button
+                        onClick={() => {
+                          end(null);
+                          show(8);
+                        }}
+                      >
+                        <BookOpen />
+                        전군 훈련 <b>{points(f)}점</b>
+                        <ChevronRight />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {result.normal && !result.won && (
+                  <>
+                    <p>
+                      {stat.lv >= 15
+                        ? "최대 레벨입니다. 진형 교체와 전군 훈련을 확인하세요."
+                        : stat.cost <= f.coins
+                          ? "보유 군량으로 장수를 강화할 수 있습니다."
+                          : names[id] +
+                            " 강화까지 군량 " +
+                            (stat.cost - f.coins) +
+                            " · 소탕 약 " +
+                            Math.ceil((stat.cost - f.coins) / supply(f, now)) *
+                              0.5 +
+                            "분"}
+                    </p>
                     <button
+                      className="outcomeLink"
                       onClick={() => {
                         end(null);
                         show(10);
                       }}
                     >
+                      <Wheat />
                       군량 모으기
+                      <ChevronRight />
                     </button>
-                    <button onClick={() => launch()}>바로 재도전</button>
-                  </div>
-                </>
-              )}
-              {result.reward && f.last >= 0 && (
+                  </>
+                )}
+                {commit && result.run && <p>{commit}</p>}
+                {result.run && commit.startsWith("등록 실패") && (
+                  <button
+                    className="outcomeLink"
+                    onClick={() => publish(result.run!)}
+                  >
+                    기록 등록 재시도
+                  </button>
+                )}
+                {result.normal && result.won && !member && f.peak >= 1 && (
+                  <button className="outcomeLink" onClick={accountOpen}>
+                    <Cloud />
+                    간편 저장 <span>신화 포함 장수 1명 선택</span>
+                    <ChevronRight />
+                  </button>
+                )}
+                {result.run && (
+                  <button
+                    className="outcomeLink"
+                    onClick={() => {
+                      show(
+                        result.run!.run.mode > 1
+                          ? 1
+                          : result.run!.run.mode === 1
+                            ? 2
+                            : 0,
+                      );
+                      end(null);
+                    }}
+                  >
+                    <Trophy />
+                    전황과 순위 확인
+                    <ChevronRight />
+                  </button>
+                )}
+              </div>
+              <footer className="outcomeActions">
                 <button
-                  className="goldbtn"
-                  onClick={() => {
-                    end(null);
-                    roll([f.last]);
-                  }}
+                  className={result.normal ? "campReturn" : "primary"}
+                  onClick={() => end(null)}
                 >
-                  영입 확인 · {names[f.last]}{" "}
-                  {f.towers.includes(f.last + 1) ? "출전" : "장수록"}
+                  {tr("진영으로")}
                 </button>
-              )}
-              <p>
-                최대 {hud.best}연타 · {hud.kills}명 처치 ·{" "}
-                {(hud.tick / 20).toFixed(1)}초
-              </p>
-              {result.normal && points(f) > 0 && (
-                <button
-                  className="study"
-                  onClick={() => {
-                    end(null);
-                    show(8);
-                  }}
-                >
-                  전군 훈련 · {points(f)}점　›
-                </button>
-              )}
-              {commit && <p>{commit}</p>}
-              {result.run && commit.startsWith("등록 실패") && (
-                <button className="row" onClick={() => publish(result.run!)}>
-                  기록 등록 재시도
-                </button>
-              )}
-              {result.normal && result.won && !member && f.peak >= 1 && (
-                <button className="row" onClick={accountOpen}>
-                  간편 저장 · 신화 포함 1명 선택
-                </button>
-              )}
-              {result.run && (
-                <button
-                  className="row"
-                  onClick={() => {
-                    show(
-                      result.run!.run.mode > 1
-                        ? 1
-                        : result.run!.run.mode === 1
-                          ? 2
-                          : 0,
-                    );
-                    end(null);
-                  }}
-                >
-                  전황과 순위 확인
-                </button>
-              )}
-              <button className="primary" onClick={() => end(null)}>
-                {tr("진영으로")}
-              </button>
+                {result.normal && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      if (result.won && !nextReady) end(null);
+                      else launch();
+                    }}
+                  >
+                    <Swords />
+                    <span>
+                      {!result.won
+                        ? "바로 재도전"
+                        : f.choice
+                          ? "전술 선택"
+                          : nextReady
+                            ? "다음 전투"
+                            : "전투 준비"}
+                      {nextReady && (
+                        <small>
+                          {f.stage}전 · {stage.name}
+                        </small>
+                      )}
+                    </span>
+                    <ChevronRight />
+                  </button>
+                )}
+              </footer>
             </article>
           </section>
         </div>

@@ -350,10 +350,18 @@ console.log(
   "PASS: local Korean only, 59 caption matches, Android bridge and offline fallback",
 );
 const mixer = require("../app/mixer.ts");
-assert.equal(mixer.defaults.dialogue, "cast");
+assert.equal(mixer.defaults.dialogue, "text");
+assert.equal(mixer.speak(60, true), false);
+assert.equal(mixer.speak(4, true), false);
+const legacyMix = mixer.loadMix({ dialogue: "cast", music: 24, effect: 49 });
+assert.equal(legacyMix.dialogue, "text");
+assert.equal(legacyMix.music, 24);
+assert.equal(legacyMix.effect, 49);
+global.document.documentElement = { classList: { toggle() {} } };
+mixer.configure(mixer.loadMix({ ...legacyMix, dialogue: "cast" }));
 for (let id = 0; id < 60; id++)
   assert.equal(mixer.canHear(id), recordings.includes(id));
 assert.ok(mixer.canHear(51));
 console.log(
-  "PASS: cast default, no automatic system speech, missing clips have captions",
+  "PASS: subtitle default and opt-in voice, no automatic system speech, missing clips have captions",
 );

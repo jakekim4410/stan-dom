@@ -2,7 +2,8 @@ import { recordings } from "./recordings";
 import { cancelLine, sayKorean, warmVoices } from "./localSpeech";
 let talking = false;
 export const defaults = {
-  dialogue: "cast",
+  dialogue: "text",
+  speechVersion: 2,
   reader: "",
   pace: 100,
   music: 46,
@@ -13,6 +14,20 @@ export const defaults = {
   large: false,
 };
 export type Mix = typeof defaults;
+export function loadMix(saved: Partial<Mix> | null): Mix {
+  // Earlier versions saved "cast" even when the player never opted into speech.
+  const mode = saved?.dialogue;
+  return {
+    ...defaults,
+    ...saved,
+    speechVersion: defaults.speechVersion,
+    dialogue:
+      saved?.speechVersion === defaults.speechVersion &&
+      (mode === "device" || mode === "cast")
+        ? mode
+        : "text",
+  };
+}
 export let mix = { ...defaults };
 let current: HTMLAudioElement | undefined, spoken: HTMLAudioElement | undefined;
 let unlocked = false,
@@ -122,7 +137,12 @@ export function prepareSpeech(ids: number[]) {
 
 export function speak(i: number, force = false) {
   const now = performance.now();
-  if (!mix.voice || document.hidden || (!force && now - voiceAt < 3300))
+  if (
+    mix.dialogue === "text" ||
+    !mix.voice ||
+    document.hidden ||
+    (!force && now - voiceAt < 3300)
+  )
     return false;
   if (i !== 60 && !canHear(i)) return false;
   hush();

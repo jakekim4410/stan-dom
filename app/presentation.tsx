@@ -7,6 +7,7 @@ import { styles } from "./moves";
 import { camp, hue, names, type Fort } from "./siege";
 import {
   configure,
+  loadMix,
   canHear,
   mix,
   defaults,
@@ -44,10 +45,7 @@ export function useStage(
   }
   useEffect(() => {
     try {
-      configure({
-        ...defaults,
-        ...JSON.parse(localStorage.getItem("stan.mix") || "{}"),
-      });
+      configure(loadMix(JSON.parse(localStorage.getItem("stan.mix") || "{}")));
     } catch {}
     const id = requestAnimationFrame(() => update({ ...mix }));
     window.addEventListener("pointerdown", unlock);
@@ -148,16 +146,22 @@ export function useStage(
           </label>
         ))}
         <div className="voiceChoice">
-          <strong>장수 대사</strong>
+          <strong>대사 음성</strong>
           <select
             aria-label="장수 대사 방식"
             value={options.dialogue}
             onChange={(e) => save({ ...options, dialogue: e.target.value })}
           >
-            <option value="cast">장수별 전투 대사</option>
+            <option value="text">자막만 · 기본</option>
+            <option value="cast">장수별 합성 음성</option>
             <option value="device">기기 한국어 음성</option>
-            <option value="text">자막만</option>
           </select>
+          {options.dialogue === "text" && (
+            <p>
+              장수와 내레이터의 목소리를 끕니다. 전투 효과음과 배경 음악은
+              유지됩니다.
+            </p>
+          )}
           {options.dialogue === "cast" && (
             <p>음성이 없는 장수는 자막으로 표시합니다.</p>
           )}
