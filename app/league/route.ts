@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { audience, post } from "../company";
+import { audience, post, joinClan, allies, captain } from "../company";
 import { archive, playerKey, read, write } from "./store";
 import { evaluate, range, record, type Run } from "../contest";
 import { today, weekOf } from "../heroes";
@@ -77,6 +77,21 @@ export async function POST(req: Request) {
           !/^([가-힣a-zA-Z0-9一-龥ぁ-ヿ]){2,10}$/.test(name) ||
           !/^([가-힣a-zA-Z0-9一-龥ぁ-ヿ]){0,8}$/.test(clan) ||
           ![0, 1, 2].includes(nation) ||
+          (clan &&
+            b.players.some(
+              (x) => x.nation === nation && x.clan === clan && x.approval,
+            )) ||
+          (clan &&
+            !joinClan(
+              b,
+              nation,
+              clan,
+              body.create === true ||
+                (body.create === undefined &&
+                  !b.players.some(
+                    (x) => x.nation === nation && x.clan === clan,
+                  )),
+            )) ||
           p ||
           b.players.some((x) => x.name.toLowerCase() === name.toLowerCase())
         )
@@ -86,9 +101,29 @@ export async function POST(req: Request) {
           name,
           nation,
           clan,
+          conquered: fort.cleared || 0,
           joined: fort.signupAt || now,
           title: fort.title || 0,
         });
+        return true;
+      }
+      if (p && body.action === "clan") {
+        if (
+          p.clan ||
+          typeof body.clan !== "string" ||
+          !joinClan(b, p.nation, body.clan, body.create === true)
+        )
+          return false;
+        const group = b.players.find(
+          (x) => x.nation === p.nation && x.clan === body.clan,
+        );
+        if (group && captain(b, group)?.approval) {
+          p.request = body.clan;
+          return true;
+        }
+        delete p.request;
+        p.captain = body.create === true;
+        p.clan = body.clan;
         return true;
       }
       if (p && body.action !== "score")
@@ -99,8 +134,15 @@ export async function POST(req: Request) {
         p,
         now,
         (fort.seen || fort.owned).filter(Boolean).length,
+        fort,
+        b.players
+          .filter(
+            (x) => x.id !== p.id && allies(x, p) && x.support !== undefined,
+          )
+          .map((x) => x.support! + 1),
       );
       if (!r) return false;
+      p.conquered = Math.max(p.conquered || 0, fort.cleared || 0);
       p.title = fort.title || 0;
       record(b, r);
       return true;

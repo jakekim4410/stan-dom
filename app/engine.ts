@@ -1,3 +1,4 @@
+import { markOrder } from "./logistics";
 import { perkAction } from "./progress";
 import { defend } from "./siege";
 
@@ -50,6 +51,7 @@ export function act(d: Save, cmd: Command, now: number, bonus = false) {
     case "clear": {
       if (name === "clear" && d.fort.army) return "";
       const n = defend(d.fort, name, i, path);
+      if (n && name === "build") markOrder(d.fort, now, 1);
 
       if (n > 0 && name === "clear") {
         d.gold += 20;

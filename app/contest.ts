@@ -1,7 +1,12 @@
 import { replayMatch } from "./march";
-import { defense } from "./siege";
+import { defense, type Fort } from "./siege";
 import { today, weekOf, raidHP, cities, tier, heroCount } from "./heroes";
 export type Entry = {
+  captain?: boolean;
+  notice?: string;
+  approval?: boolean;
+  request?: string;
+  conquered?: number;
   stamps?: number[];
   support?: number;
   id: string;
@@ -13,6 +18,7 @@ export type Entry = {
 };
 export type Run = {
   rules?: number;
+  training?: number[][];
   day: number;
   mode: number;
   wave: number;
@@ -62,6 +68,17 @@ export function roster(day: number, expanded = true) {
   }
   return ids;
 }
+export function fieldTraining(f: Fort, line: number[], mode: number) {
+  return line.map((v) =>
+    !v
+      ? [0, 0, 0]
+      : [
+          Math.min(f.levels[v - 1] || 1, mode >= 2 && mode <= 10 ? 6 : 30),
+          Math.min(f.gear[v - 1] || 0, mode >= 2 && mode <= 10 ? 2 : 10),
+          Math.min(f.asc[v - 1] || 0, mode >= 2 && mode <= 10 ? 2 : 5),
+        ],
+  );
+}
 export function scenario(run: Run) {
   const f = defense(run.day);
   f.expanded = run.rules === undefined || run.rules >= 4;
@@ -71,7 +88,16 @@ export function scenario(run: Run) {
   f.towers = run.line.slice();
   f.owned.fill(0);
   for (const v of roster(run.day, f.expanded)) f.owned[v - 1] = 1;
-  f.mode = run.mode === 1 ? "raid" : "contest";
+  if (run.rules === 5 && run.mode && run.training) {
+    f.towers.forEach((v, i) => {
+      if (v) {
+        f.owned[v - 1] = 1;
+        [f.levels[v - 1], f.gear[v - 1], f.asc[v - 1]] = run.training![i];
+      }
+    });
+  }
+  f.raidRules = run.rules === 5;
+  f.mode = run.mode === 1 || run.mode === 11 ? "raid" : "contest";
   f.day = run.day;
   return f;
 }
@@ -80,6 +106,8 @@ export function evaluate(
   player: Entry,
   now: number,
   collection: number,
+  fort?: Fort,
+  allies: number[] = [],
 ): RecordRow | null {
   const { day, mode, wave, line, bolts } = run;
   if (
@@ -87,11 +115,12 @@ export function evaluate(
     day !== today(now) ||
     !Number.isInteger(mode) ||
     mode < 0 ||
-    mode > 10 ||
+    mode > 11 ||
+    (mode === 11 && (!player.clan || run.rules !== 5)) ||
     !Number.isInteger(wave) ||
     wave < 1 ||
     wave > 30 ||
-    (mode === 1 && wave !== 3) ||
+    ((mode === 1 || mode === 11) && wave !== 3) ||
     !Array.isArray(line) ||
     line.length !== 6 ||
     typeof bolts !== "string" ||
@@ -99,25 +128,48 @@ export function evaluate(
     !/^(\d{1,5}(,\d{1,5})*)?$/.test(bolts)
   )
     return null;
+  if (run.rules !== undefined && ![2, 3, 4, 5].includes(run.rules)) return null;
+  if (run.rules === 5) {
+    if (
+      !fort ||
+      !mode ||
+      line.filter((v) => v && !fort.owned[v - 1]).length > 1 ||
+      line.some(
+        (v) =>
+          !Number.isInteger(v) ||
+          v < 0 ||
+          v > heroCount ||
+          (v && !fort.owned[v - 1] && !(mode === 11 && allies.includes(v))),
+      )
+    )
+      return null;
+    if (
+      JSON.stringify(run.training) !==
+      JSON.stringify(fieldTraining(fort, line, mode))
+    )
+      return null;
+  }
   const ids = line.filter((v) => v !== 0);
   if (
     !ids.length ||
-    ids.some(
-      (v) =>
-        !roster(day, run.rules === undefined || run.rules >= 4).includes(v),
-    ) ||
+    (run.rules !== 5 &&
+      ids.some(
+        (v) =>
+          !roster(day, run.rules === undefined || run.rules >= 4).includes(v),
+      )) ||
     new Set(ids).size !== ids.length
   )
     return null;
   const g = replayMatch(scenario(run), bolts);
-  if (!g?.won) return null;
+  if (!g || (!g.won && !(g.raid && run.rules === 5 && g.damage > 0)))
+    return null;
   const cost = ids.reduce(
     (v, i) =>
       v + 10 + tier(i - 1, run.rules === undefined || run.rules >= 4) * 8,
     0,
   );
   const score =
-    mode === 1
+    mode === 1 || mode === 11
       ? g.damage
       : wave * 10000 + g.life * 50 + Math.max(0, 2000 - g.tick) - cost;
   return {
@@ -125,7 +177,8 @@ export function evaluate(
     mode,
     wave,
     line,
-    rules: run.rules === 2 ? 2 : run.rules === 3 ? 3 : 4,
+    ...(run.rules === 5 ? { training: run.training } : {}),
+    rules: run.rules === 5 ? 5 : run.rules === 2 ? 2 : run.rules === 3 ? 3 : 4,
     bolts: g.events.join(","),
     id: player.id,
     score,
@@ -141,7 +194,7 @@ export function evaluate(
 }
 export function metric(r: RecordRow, i: number) {
   if (i === 13) return r.mode === 0 && r.clean ? r.wave : 0;
-  if (i === 12) return r.mode >= 2 ? r.score : 0;
+  if (i === 12) return r.mode >= 2 && r.mode <= 10 ? r.score : 0;
   if (i === 9) return r.mode === 1 ? r.score : 0;
   if (r.mode !== 0) return 0;
   const heroes = r.line.filter(Boolean);
@@ -192,7 +245,7 @@ export function record(b: Board, r: RecordRow) {
       : new Set([group.sort((a, b) => b.score - a.score)[0]]);
   b.records = b.records
     .filter((p) => !same(p))
-    .concat(group.filter((p) => keep.has(p)));
+    .concat([...new Set(group.filter((p) => keep.has(p)))]);
 }
 export function war(b: Board, day: number) {
   const week = weekOf(day),
@@ -206,7 +259,7 @@ export function war(b: Board, day: number) {
   const points = cities.map(() => [0, 0, 0]);
   for (const r of rows) {
     const p = people.get(r.id);
-    if (!p || !r.mode) continue;
+    if (!p || !r.mode || r.mode === 11) continue;
     if (r.mode === 1) {
       raid.set(r.id, (raid.get(r.id) || 0) + r.score);
       damage[p.nation] += r.score;

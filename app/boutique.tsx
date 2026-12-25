@@ -44,9 +44,12 @@ export function useBoutique(
   member: boolean,
   loaded: boolean,
   change: (a: Command) => void,
+  paid: string[],
 ) {
-  const syncGrant = useEffectEvent((product: string, google: boolean) =>
-    change(["entitlement", google ? 1 : 0, product]),
+  const syncGrant = useEffectEvent(
+    (product: string, google: boolean) =>
+      !paid.includes(product) &&
+      change(["entitlement", google ? 1 : 0, product]),
   );
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [native, setNative] = useState(false),
@@ -65,7 +68,7 @@ export function useBoutique(
     const connect = () => {
       if (!live || !bridge.ReactNativeWebView) return;
       setNative(true);
-      if (bridge.STAN_PLAY_BILLING) send("list", "");
+      if (bridge.STAN_PLAY_BILLING) send(member ? "restore" : "list", "");
     };
     async function handle(event: Event) {
       const d = (event as CustomEvent).detail;
@@ -95,7 +98,6 @@ export function useBoutique(
       else {
         quote(d.price || "");
         setPrices(d.prices || {});
-        if (d.restore) note("이 기기의 Google Play 계정에 구매 내역이 없어요.");
       }
       if (live) lock(false);
     }
@@ -155,6 +157,14 @@ export function useBoutique(
       window.removeEventListener("playBilling", handle);
     };
   }, [member, loaded]);
+  useEffect(() => {
+    if (!busy || !native) return;
+    const timeout = window.setTimeout(() => {
+      lock(false);
+      note("응답 대기 중 · 재구매 전 구매 복원으로 확인하세요.");
+    }, 60000);
+    return () => window.clearTimeout(timeout);
+  }, [busy, native]);
   async function buy(product = "palace") {
     const item = offerFor(product) ?? palace;
     if (busy || !member) return;
@@ -204,6 +214,7 @@ export function useBoutique(
     price,
     account,
     restore: () => send("restore", ""),
+    retry: () => send("list", ""),
     owned: (owned || playOwned) && member,
     active,
     busy,
@@ -235,8 +246,35 @@ export function Boutique({
   return (
     <div className="storefront">
       <h2>보급과 외형</h2>
+      {shop.native ? (
+        <div className="billingBar">
+          <strong>Google Play 결제</strong>
+          {!member ? (
+            <button className="row" onClick={account}>
+              로그인하고 구매하기 ›
+            </button>
+          ) : !shop.account ? (
+            <p>구매 계정 확인 중 · 연결이 지연되면 다시 로그인하세요.</p>
+          ) : !allow ? (
+            <p>저장 동기화 후 구매할 수 있어요.</p>
+          ) : null}
+          {!Object.values(shop.prices).some(Boolean) && (
+            <button className="row" onClick={shop.retry}>
+              상품 판매 대기 · 목록 다시 확인 ›
+            </button>
+          )}
+        </div>
+      ) : shop.mode === "off" ? (
+        <a
+          className="row"
+          href="https://play.google.com/store/apps/details?id=com.standom.app"
+        >
+          Google Play 앱에서 상품 확인 ›
+        </a>
+      ) : null}
+      {shop.msg && <p role="status">{shop.msg}</p>}
       <p>
-        계정당 상품별 1회 · 경쟁전 능력치와 승패에는 영향을 주지 않습니다. 기간
+        계정당 상품별 1회 · 일일 전략전은 성장 효과가 적용되지 않습니다. 기간
         상품은 첫 지급부터 30일입니다.
       </p>
       <div className="tabs">
@@ -337,18 +375,24 @@ export function Boutique({
               ) : (
                 <button
                   className="row"
-                  disabled={!available || shop.busy || (member && !allow)}
+                  disabled={
+                    shop.busy ||
+                    (member && (!allow || !available)) ||
+                    (!member && !shop.native && !available)
+                  }
                   onClick={() => (member ? shop.buy(item.id) : account())}
                 >
-                  {!available
-                    ? "판매 준비 중"
-                    : !member
-                      ? "로그인 후 구매"
-                      : shop.native
-                        ? "Google Play"
-                        : shop.mode === "test"
-                          ? "테스트 결제"
-                          : "카드 결제"}
+                  {!member && shop.native
+                    ? "로그인 후 구매"
+                    : !available
+                      ? "판매 준비 중"
+                      : !member
+                        ? "로그인 후 구매"
+                        : shop.native
+                          ? "Google Play"
+                          : shop.mode === "test"
+                            ? "테스트 결제"
+                            : "카드 결제"}
                   <b>
                     {(shop.native && shop.prices[item.id]) ||
                       item.price.toLocaleString("ko-KR") + "원"}
@@ -367,7 +411,7 @@ export function Boutique({
         착용합니다.
       </p>
       <p>계정당 1회 · 전투 능력치와 모집 확률은 그대로입니다.</p>
-      {shop.msg && <p role="status">{shop.msg}</p>}
+
       {shop.owned ? (
         <button className="primary" onClick={shop.toggle}>
           {shop.active ? "착용 해제" : "착용하기"}

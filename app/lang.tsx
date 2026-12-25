@@ -72,7 +72,7 @@ for (const row of [
   "장수 도감|武将図鑑|图鉴|圖鑑|Collection|Bộ sưu tập",
   "명예의 전당|殿堂|名人堂|名人堂|Hall of Fame|Vinh danh",
   "국가전|国戦|国战|國戰|Nation war|Quốc chiến",
-  "일일 도전|毎日挑戦|每日挑战|每日挑戰|Daily trial|Thử thách",
+  "일일 전략전|毎日挑戦|每日挑战|每日挑戰|Daily trial|Thử thách",
   "월드 보스|世界ボス|世界首领|世界首領|World boss|Trùm thế giới",
   "군량 · 소탕|掃討|扫荡|掃蕩|Sweep|Càn quét",
   "Google로 계속하기|Googleで続ける|使用 Google 登录|使用 Google 登入|Continue with Google|Tiếp tục với Google",

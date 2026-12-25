@@ -245,3 +245,206 @@
     backdrop-filter: none !important;
   }
 }
+
+.campaign .quickMarch,
+.campaign .lootSteps,
+.campaign .myDamage,
+.campaign .rankShortcuts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 7px;
+  margin: 8px 0 12px;
+}
+.campaign .quickMarch button,
+.campaign .lootSteps button,
+.campaign .rankShortcuts button,
+.campaign .myDamage span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 3px;
+  background: linear-gradient(110deg, #422922, #211a23);
+  border: 1px solid #855633;
+  color: #ffe4a0;
+  border-radius: 9px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.campaign .quickMarch button:nth-child(2) {
+  background: linear-gradient(110deg, #722f20, #331921);
+}
+.campaign .quickMarch button:nth-child(3) {
+  background: linear-gradient(110deg, #1f4645, #12232f);
+  border-color: #446361;
+}
+.campaign .quickMarch .warArt {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 7px;
+}
+.campaign :is(.quickMarch, .dailyOrders, .clanDirectory, .lootSteps) small {
+  display: block;
+  color: #e1cbb8;
+  font-size: 11px;
+  margin: 2px 0;
+}
+.campaign .quickMarch span {
+  text-align: left;
+}
+.campaign :is(.lootSteps, .rankShortcuts) button,
+.campaign .myDamage span {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  min-height: 52px;
+  white-space: normal;
+}
+.campaign .lootSteps button:disabled {
+  opacity: 0.76;
+  background: #221e22;
+  border-color: #614d3e;
+}
+.campaign .lootSteps button:enabled,
+.campaign .rankShortcuts button.marked {
+  background: #743119;
+  border-color: #ffcc63;
+  box-shadow: inset 0 0 12px #f1973333;
+}
+.campaign :is(.lootSteps, .rankShortcuts) .warArt {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+}
+.campaign .myDamage b {
+  font-size: 18px;
+  color: #fff2ce;
+}
+.campaign .leagueArt.tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.campaign .leagueArt.tabs button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.25;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 1px;
+}
+.campaign .raidScene {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background:
+    linear-gradient(105deg, #2c151152, #180e14f0 50%),
+    url(/lite/yellow.webp) center/cover;
+  border: 1px solid #ac7038;
+}
+.campaign .raidScene :is(.portrait, .warArt) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  box-shadow: 0 3px 19px #0c0605;
+}
+.campaign .raidScene h2 {
+  font-size: clamp(17px, 4.5vw, 25px);
+  margin: 7px 0;
+  text-align: left;
+}
+.campaign .raidScene strong {
+  font-size: 13px;
+  color: #ffe4bd;
+}
+.campaign .raidScene progress,
+.campaign .dailyOrders progress {
+  width: 100%;
+  height: 14px;
+  accent-color: #eb6d41;
+}
+.campaign .dailyOrders progress {
+  accent-color: #ffcd68;
+}
+.campaign :is(.dailyOrders, .clanDirectory) .row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 51px;
+  text-align: left;
+}
+.campaign :is(.dailyOrders, .clanDirectory) .row b {
+  margin-left: auto;
+  color: #ffcf72;
+}
+.campaign .clanDirectory input {
+  width: 100%;
+  min-height: 44px;
+}
+.campaign .shares {
+  display: flex;
+  background: #44363a;
+  height: 14px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.campaign .cityGauge,
+.campaign .billingBar,
+.campaign .raidHint {
+  border: 1px solid #886036;
+  padding: 12px;
+  border-radius: 8px;
+  background: #291f20;
+}
+.campaign .rivalRow .portrait {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+@media (max-width: 520px) {
+  .campaign .quickMarch {
+    gap: 4px;
+    margin: 4px 0 7px;
+  }
+  .campaign .quickMarch button {
+    font-size: 12px;
+    gap: 4px;
+    min-height: 49px;
+  }
+  .campaign .quickMarch .warArt {
+    width: clamp(23px, 7vw, 34px);
+    height: clamp(23px, 7vw, 34px);
+  }
+  .campaign .quickMarch small {
+    font-size: 10px;
+  }
+  .campaign .quickMarch button:first-child small {
+    max-width: 68px;
+    white-space: normal;
+  }
+  .campaign .rankShortcuts button,
+  .campaign .leagueArt.tabs button {
+    font-size: 11px;
+  }
+  .campaign .leagueArt.tabs .warArt {
+    width: 28px;
+    height: 28px;
+  }
+  .campaign .raidScene {
+    padding: 9px;
+    gap: 9px;
+  }
+  .campaign .raidScene small {
+    font-size: 10px;
+  }
+}

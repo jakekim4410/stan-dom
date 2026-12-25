@@ -42,6 +42,10 @@ const g = {
 };
 assert.equal(loadedArt(g), false);
 assert(!paths.some((p) => p.includes("omen")));
+assert(
+  loadedArt(g, true),
+  "allow unit markers when even embedded art is unavailable",
+);
 embedded.complete = true;
 embedded.naturalWidth = 600;
 assert(loadedArt(g));

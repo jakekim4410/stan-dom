@@ -16,11 +16,22 @@ export default function Field({
 }) {
   const stage = useRef<HTMLDivElement>(null),
     current = useRef({ match, preview, selected });
+  const board = useRef<ReturnType<typeof mount> | null>(null);
   useEffect(() => {
+    const changed = current.current.match !== match;
     current.current = { match, preview, selected };
+    if (changed) board.current?.restart();
   }, [match, preview, selected]);
   useEffect(() => {
-    return mount(stage.current!, current, suspended);
+    const b = mount(stage.current!, current);
+    board.current = b;
+    return () => {
+      board.current = null;
+      b.dispose();
+    };
+  }, []);
+  useEffect(() => {
+    board.current?.pause(suspended);
   }, [suspended]);
   return <div className="theatre" ref={stage} />;
 }
@@ -28,8 +39,10 @@ export default function Field({
 function mount(
   host: HTMLDivElement,
   current: { current: { match: Match; selected: number; preview: boolean } },
-  suspended: boolean,
 ) {
+  let suspended = false,
+    slowFrames = 0,
+    lean = false;
   const low = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let lastBanner = -1,
     changed = 0;
@@ -44,7 +57,7 @@ function mount(
       g,
       preview ? time / 50 : g.tick,
       preview,
-      low || document.documentElement.classList.contains("lowMotion"),
+      lean || low || document.documentElement.classList.contains("lowMotion"),
       Math.max(
         0,
         Math.min(
@@ -72,7 +85,7 @@ function mount(
     window.clearTimeout(task);
   }
   function frame(time: number) {
-    if (document.hidden) return;
+    if (document.hidden || suspended) return;
     const { match: g, preview } = current.current;
     const wait = preview ? (compact ? 165 : 65) : compact ? 32 : 15;
     if (
@@ -85,7 +98,20 @@ function mount(
         g.end ||
         !g.tick)
     ) {
+      const start = performance.now();
       render(ctx, time);
+      if (compact && !lean) {
+        slowFrames =
+          performance.now() - start > 30
+            ? slowFrames + 1
+            : Math.max(0, slowFrames - 1);
+        if (slowFrames >= 4) {
+          lean = true;
+          canvas.width = 540;
+          canvas.height = 270;
+          ctx.setTransform(540 / 960, 0, 0, 540 / 960, 0, 0);
+        }
+      }
       last = time;
       tick = g.tick;
       lastSeen = g.banner;
@@ -99,7 +125,7 @@ function mount(
   }
   function restart() {
     cancel();
-    if (!document.hidden) {
+    if (!document.hidden && !suspended) {
       last = -Infinity;
       tick = -1;
       raf = requestAnimationFrame(frame);
@@ -108,12 +134,26 @@ function mount(
   document.addEventListener("visibilitychange", restart);
   window.addEventListener("pagehide", cancel);
   window.addEventListener("pageshow", restart);
+  const restored = () => {
+    ctx.setTransform(canvas.width / 960, 0, 0, canvas.width / 960, 0, 0);
+    restart();
+  };
+  canvas.addEventListener("contextrestored", restored);
   restart();
-  return () => {
-    cancel();
-    document.removeEventListener("visibilitychange", restart);
-    window.removeEventListener("pagehide", cancel);
-    window.removeEventListener("pageshow", restart);
-    canvas.remove();
+  return {
+    restart,
+    pause(value: boolean) {
+      suspended = value;
+      if (value) cancel();
+      else restart();
+    },
+    dispose() {
+      canvas.removeEventListener("contextrestored", restored);
+      cancel();
+      document.removeEventListener("visibilitychange", restart);
+      window.removeEventListener("pagehide", cancel);
+      window.removeEventListener("pageshow", restart);
+      canvas.remove();
+    },
   };
 }

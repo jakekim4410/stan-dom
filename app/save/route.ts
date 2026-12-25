@@ -204,6 +204,26 @@ export async function POST(req: Request) {
           save.fort.free++;
         else continue;
         save.fort.seasonGifts.push(tag);
+      } else if (a[0] === "raidStep") {
+        const d = today(now),
+          threshold = a[1],
+          key = "raidStep-" + weekOf(d) + "-" + threshold;
+        if (
+          !threshold ||
+          ![1000, 3000, 5000, 10000].includes(threshold) ||
+          save.fort.seasonGifts.includes(key)
+        )
+          continue;
+        const { board } = await read(db, weekOf(d));
+        const id = playerKey(user.id);
+        if (
+          !board.records.some(
+            (r) => r.id === id && r.mode === 1 && r.score >= threshold,
+          )
+        )
+          continue;
+        save.fort.seasonGifts.push(key);
+        save.fort.free++;
       } else if (a[0] === "warFood") {
         const d = today(now);
         if (save.fort.warPaid !== d && (await participated(db, d, user.id))) {

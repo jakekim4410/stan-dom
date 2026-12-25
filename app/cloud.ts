@@ -171,7 +171,7 @@ export function useCloud(
         keepalive: new Blob([payload]).size < 55000,
       });
       if (r.status === 409) {
-        window.setTimeout(() => void sync(), 300);
+        label("재시도");
         return;
       }
       if (r.status === 401) {
@@ -316,7 +316,7 @@ export function useCloud(
     });
     const tick = setInterval(() => clock(Date.now() + offset.current), 1000);
     const pull = () => {
-      if (!document.hidden || pending.current.length) void doSync();
+      if (!document.hidden) void doSync();
     };
     const id = setInterval(pull, 20000);
     const onRestart = (event: StorageEvent) => {

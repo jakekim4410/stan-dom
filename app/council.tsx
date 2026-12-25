@@ -1,3 +1,5 @@
+import { DailyOrders } from "./commandDesk";
+import { orders } from "./logistics";
 import { Art, Plans } from "./strategy";
 import {
   legends,
@@ -73,6 +75,11 @@ export function Council({
     });
   if (idleFood(f, now) > 0) grants.push(["idle"]);
   if (f.sortieHero && now - f.sentAt >= 1800000) grants.push(["receiveScout"]);
+  const o = orders(f, day);
+  if (o.wins >= 3 && !f.dailyPaid) grants.push(["mission", 0]);
+  o.boxes.forEach((b, i) => {
+    if (b.ready) grants.push(["orderBox", i]);
+  });
   const next = f.towers.find((v) => v && threshold(f, v - 1).ok);
   return (
     <div className="council">
@@ -93,6 +100,8 @@ export function Council({
           ? "군영 보상 " + grants.length + "건 한 번에 받기"
           : "일괄 수령 완료"}
       </button>
+      <DailyOrders f={f} now={now} change={change} show={show} />
+      <h3>군영 관리</h3>
       <div className="commandGrid">
         {(
           [

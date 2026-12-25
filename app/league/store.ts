@@ -82,7 +82,8 @@ export async function participated(
 ) {
   const { board } = await read(db, weekOf(day));
   return board.records.some(
-    (r) => r.day === day && r.mode >= 2 && r.id === playerKey(user),
+    (r) =>
+      r.day === day && r.mode >= 2 && r.mode <= 10 && r.id === playerKey(user),
   );
 }
 export async function prize(
@@ -105,7 +106,7 @@ export async function prize(
   const max = Math.max(...status.citiesWon);
   return max > 0 &&
     status.citiesWon[p.nation] === max &&
-    board.records.some((r) => r.id === p.id && r.mode >= 2)
+    board.records.some((r) => r.id === p.id && r.mode >= 2 && r.mode <= 10)
     ? 1
     : 0;
 }

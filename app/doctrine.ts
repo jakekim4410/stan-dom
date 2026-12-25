@@ -26,7 +26,7 @@ export function attributes(f: Fort, id: number) {
     role = styles[id]?.role ?? 0;
   const bonus = (route: number, amount: number[]) =>
     f.mode === "normal" && f.route === route ? amount[depth(f)] : 0;
-  const asc = f.mode === "normal" ? f.asc[id] || 0 : 0;
+  const asc = f.asc[id] || 0;
   const defense = Math.round(100 * (1 - 1 / (1 + d * 0.055)) * 10) / 10;
   const hp = Math.round(
     (240 + base.lv * 15) *

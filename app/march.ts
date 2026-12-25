@@ -1,3 +1,4 @@
+import { markOrder } from "./logistics";
 import { scores } from "./choreography";
 import { role, legends } from "./citadel";
 import { stars, storyEvent, chronicle } from "./campaign";
@@ -419,6 +420,7 @@ export function begin(f: Fort, vanguard = false) {
     heroes,
     foes,
     w,
+    newRaid: raid && !!f.raidRules,
     campaign: f.mode === "normal",
     region: f.mode === "normal" ? stage.c : 0,
     limit: raid
@@ -431,7 +433,7 @@ export function begin(f: Fort, vanguard = false) {
     group,
     attrs: f.towers.map((v, i) => ({
       ...stats(v, f),
-      asc: v && f.mode === "normal" ? f.asc[v - 1] : 0,
+      asc: v ? f.asc[v - 1] || 0 : 0,
       rank: f.reform && v ? rankOf(f.owned[v - 1]) : 0,
       reach: f.reform && v ? f.gear[v - 1] * 4 : 0,
       ...bonuses[i],
@@ -563,6 +565,15 @@ function ultimateContact(
 
   hit(g, a, e, power, k, force);
 }
+export function raidWeakness(boss: string, role: number) {
+  return boss === "여포"
+    ? role === 2
+    : boss === "동탁"
+      ? role >= 4
+      : boss === "장각"
+        ? role < 2
+        : role === 3;
+}
 function hit(
   g: Match,
   a: Unit,
@@ -572,6 +583,10 @@ function hit(
   force = 0,
 ) {
   if (b.hp <= 0) return;
+  if (g.newRaid && b.enemy && !a.enemy) {
+    const weak = raidWeakness(g.boss, a.k);
+    if (weak) value *= 1.25;
+  }
   if (g.dynasty && !a.enemy && b.enemy) {
     if (g.order === 10 && b.i === g.focus) value *= b.k === 2 ? 1.65 : 1.22;
     if (g.order === 8 && b.k === 3) value *= 1.4;
@@ -1315,6 +1330,13 @@ export function advance(f: Fort, g: Match, skill = -1) {
       u.facing = v.x < u.x ? -1 : 1;
       if (u.enemy) {
         const value =
+          (g.newRaid && boss
+            ? g.boss === "여포"
+              ? 1.35
+              : g.boss === "화웅" && g.tick > 200
+                ? 1.5
+                : 1
+            : 1) *
           (9 + Math.min(70, g.w * 2)) *
           (boss
             ? g.campaign && g.w % 10 === 0
@@ -1335,7 +1357,10 @@ export function advance(f: Fort, g: Match, skill = -1) {
           }
         }
         if (ranged) u.volleys++;
+        if (g.newRaid && boss && g.boss === "동탁") u.ward = 20;
         for (const h of boss ? team : [v]) {
+          if (g.newRaid && boss && g.boss === "장각" && alive(h))
+            h.slow = Math.max(h.slow, 14);
           if (!alive(h)) continue;
           if (ranged)
             queue(
@@ -1591,7 +1616,10 @@ export function complete(
     if (first && g.won && index <= 10) firstSpoils(f, index);
   }
   if (g.vanguard) f.support = 0;
-  if (campaignTime !== undefined) chronicle(f, g, campaignTime);
+  if (campaignTime !== undefined) {
+    chronicle(f, g, campaignTime);
+    markOrder(f, campaignTime, 0, g.casts);
+  }
   if (!g.won) {
     if (!f.lessons.includes(index) && f.lessons.length < 160)
       f.lessons.push(index);

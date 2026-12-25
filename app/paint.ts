@@ -55,13 +55,13 @@ const actors = (id: number) =>
   );
 const foe = (model: number) => asset(model < 9 ? "/rebel.png" : "/guard.png");
 const impact = () => asset("/impact.png");
-export function loadedArt(g: Match) {
+export function loadedArt(g: Match, allowTokens = false) {
   const list = [
     ...g.heroes.filter((h) => h.id >= 0).map((h) => actors(h.id)),
     ...g.foes.map((u) => foe(enemyModel(g, u))),
   ];
   // Only the fighters block the clock. Decorative layers join when decoded.
-  if (!list.every(ready) && !ready(backup())) return false;
+  if (!list.every(ready) && !ready(backup()) && !allowTokens) return false;
   impact();
   if (!compact) for (const h of g.heroes) if (h.id >= 0) summonReady(h.id);
   return true;
@@ -180,7 +180,19 @@ function fighter(
     live = u.hp > 0;
   const model = e ? enemyModel(g, u) : u.id;
   const sheet = e ? foe(model) : actors(model);
-  if (!ready(sheet) && !ready(backup())) return;
+  if (!ready(sheet) && !ready(backup())) {
+    c.save();
+    c.translate(u.x, ground(u.y) - 28);
+    c.fillStyle = e ? "#8c2924" : "#164f55";
+    disc(c, c.fillStyle, 0, 0, 31, 29);
+    c.fillStyle = "#ffe8a5";
+    c.textAlign = "center";
+    c.font = "bold 18px sans-serif";
+    c.fillText(e ? (boss ? "적장" : "적") : names[u.id], 0, 6);
+    c.fillRect(-26, 32, (52 * u.hp) / u.max, 4);
+    c.restore();
+    return;
+  }
   const scale = boss
     ? 1.3
     : e

@@ -1,7 +1,7 @@
 import { Art } from "./strategy";
 import { useState } from "react";
 import { type Board, type Entry } from "./contest";
-import { company } from "./company";
+import { company, captain } from "./company";
 import { names, type Fort } from "./siege";
 import type { Command } from "./engine";
 export function CompanyPanel({
@@ -20,26 +20,77 @@ export function CompanyPanel({
   submit: (data: object) => Promise<boolean>;
 }) {
   const { members, points, level, damage, hp } = company(board, me);
+  const leader = captain(board, me);
   const [scope, target] = useState(me.clan ? "clan" : "nation");
   const ranking = board.players
     .filter((p) => p.nation === me.nation)
     .map((p) => ({
       p,
       score: board.records.reduce(
-        (a, r) => a + (r.id === p.id && r.mode > 1 ? r.score : 0),
+        (a, r) =>
+          a + (r.id === p.id && r.mode > 1 && r.mode <= 10 ? r.score : 0),
         0,
       ),
     }))
     .sort((a, b) => b.score - a.score);
   return (
-    <details className="company">
+    <details className="company" open>
       <summary>군단 · {me.clan || "미가입"}　/　국가 게시판</summary>
       {me.clan ? (
         <>
+          <p>
+            군단장 {leader?.name} · {leader?.approval ? "승인제" : "즉시 가입"}
+          </p>
+          {leader?.notice && <p className="raidHint">공지　{leader.notice}</p>}
+          {leader?.id === me.id && (
+            <details>
+              <summary>군단장 관리 · 공지와 가입 요청</summary>
+              <button
+                className="row"
+                onClick={() => submit({ action: "policy" })}
+              >
+                {me.approval ? "즉시 가입으로 변경" : "승인제로 변경"}
+              </button>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit({
+                    action: "notice",
+                    text: new FormData(e.currentTarget).get("notice"),
+                  });
+                }}
+              >
+                <input
+                  name="notice"
+                  placeholder="군단 공지 · 90자 이내"
+                  maxLength={90}
+                  defaultValue={me.notice}
+                />
+                <button className="row">공지 저장</button>
+              </form>
+              {board.players
+                .filter((x) => x.request === me.clan && me.nation === x.nation)
+                .map((x) => (
+                  <div className="row" key={x.id}>
+                    {x.name}
+                    <button
+                      onClick={() => submit({ action: "approve", text: x.id })}
+                    >
+                      승인
+                    </button>
+                    <button
+                      onClick={() => submit({ action: "decline", text: x.id })}
+                    >
+                      거절
+                    </button>
+                  </div>
+                ))}
+            </details>
+          )}
           <p>{members.map((p) => p.name).join(" · ")}</p>
           <p>
             공동 보급 연구 Lv.{level} · 출석 {points}회<br />
-            군단 토벌 · 월드 보스 피해 {damage.toLocaleString()} /{" "}
+            공동 목표 · 군단전과 월드 보스 피해 {damage.toLocaleString()} /{" "}
             {hp.toLocaleString()}
           </p>
           <progress value={damage} max={hp} />
@@ -95,7 +146,7 @@ export function CompanyPanel({
           </p>
         </>
       ) : (
-        <p>주간 등록 때 같은 진영에서 동일한 군단명을 입력하면 합류합니다.</p>
+        <p>위에서 추천 군단을 선택하거나 직접 창설하세요.</p>
       )}
       <h3>
         <Art tile={46} /> 국가 공헌도

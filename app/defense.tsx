@@ -1,6 +1,8 @@
+import { orders } from "./logistics";
+import { bossOf as weeklyBoss } from "./heroes";
 import { Council, Triage, Weekly } from "./council";
 import { battleAdvice, forms, opening } from "./oath";
-import { Castle, ShoppingBag } from "lucide-react";
+import { Castle, Flag } from "lucide-react";
 import { ranking } from "./contest";
 import { talents } from "./talent";
 import {
@@ -148,7 +150,7 @@ const labels = [
   "명예의 전당",
   "국가전",
   "월드 보스",
-  "일일 도전",
+  "일일 전략전",
   "출정 지도",
   "장수 도감",
   "군주와 보상",
@@ -165,7 +167,8 @@ const labels = [
   "장수 배치",
   "장수 성장",
   "전공과 시즌",
-  "본진",
+  "본진 · 오늘의 군령",
+  "군단",
 ];
 type Play = { trial?: boolean; f: Fort; g: Match; duel?: Duel };
 function starPlayer(g: Match) {
@@ -313,7 +316,9 @@ export default function Defense({
   const day = today(now);
   const canDraw = f.free + Math.floor(f.coins / cost);
   const mode = play?.duel?.run.mode;
+  const tasks = orders(f, day);
   const available =
+    tasks.ready ||
     f.loginDay < day ||
     (!!f.cleared &&
       ((f.days.length < 7 && !f.days.includes(day)) ||
@@ -430,10 +435,12 @@ export default function Defense({
     mode === undefined
       ? stage.name
       : mode === 0
-        ? "일일 도전"
+        ? "일일 전략전"
         : mode === 1
           ? bossOf(play!.duel!.run.day) + " 토벌"
-          : cities[mode - 2] + " 공방전";
+          : mode === 11
+            ? "군단 토벌"
+            : cities[mode - 2] + " 공방전";
   useEffect(() => {
     callback.current = change;
   }, [change]);
@@ -571,6 +578,22 @@ export default function Defense({
     posted("전투 검증 중…");
     try {
       const { id, board } = await postLeague({ action: "score", run: d.run });
+      if (d.run.mode === 11) {
+        posted("군단 토벌 피해 등록 완료");
+        return;
+      }
+      if (d.run.mode === 1) {
+        const byMe = board.records.filter((x) => x.mode === 1 && x.id === id);
+        const daily = byMe.find((x) => x.day === d.run.day)?.score || 0;
+        const total = byMe.reduce((n, x) => n + x.score, 0);
+        posted(
+          "오늘 최고 " +
+            daily.toLocaleString() +
+            " · 이번 주 누적 " +
+            total.toLocaleString(),
+        );
+        return;
+      }
       const top = ranking(
         board.records,
         d.run.mode === 0 ? 0 : d.run.mode === 1 ? 9 : 12,
@@ -581,7 +604,7 @@ export default function Defense({
           (position < 0
             ? ""
             : " · " +
-              ["일일 도전", "월드 보스", "국가전"][Math.min(2, d.run.mode)] +
+              ["일일 전략전", "월드 보스", "국가전"][Math.min(2, d.run.mode)] +
               " " +
               (position + 1) +
               "위"),
@@ -613,19 +636,13 @@ export default function Defense({
       )
         return;
       if (g.finalBlow > 0 && !g.end && slowFrame++ % 2) return;
-      if (waitingForUnits && !loadedArt(g)) {
+      if (waitingForUnits && !loadedArt(g, waiting >= 20 * speed)) {
         if (++waiting === 6 * speed) setLoadingArt(true);
-        if (waiting > 160 * speed) {
-          retryArt();
-          setLoadingArt(false);
-          setChain(false);
-          clearInterval(timer);
-          setPlay(null);
-          hintFor("전투 그림을 불러오지 못했어요. 다시 출진해 주세요.");
-        }
+
         return;
       }
       if (waitingForUnits) {
+        if (waiting >= 20 * speed) retryArt();
         waitingForUnits = false;
         setLoadingArt(false);
       }
@@ -712,7 +729,7 @@ export default function Defense({
       const run = duel
         ? { ...duel, run: { ...duel.run, bolts: g.events.join(",") } }
         : undefined;
-      if (run?.send && g.won) void publish(run);
+      if (run?.send && (g.won || (g.raid && g.damage > 0))) void publish(run);
       if (trial) {
         if (g.won)
           callback.current(["trial", initial.floor + 1, g.events.join(",")]);
@@ -722,23 +739,24 @@ export default function Defense({
           initial.stage,
           g.events.join(","),
         ]);
-      const text = !g.heroes.some((u) => u.hp > 0)
-        ? "아군 전멸 · 전투 패배"
-        : g.raid
-          ? "누적 피해 " + g.damage.toLocaleString()
-          : g.won
-            ? trial
-              ? "시련 " +
-                (initial.floor + 1) +
-                "층 · 군량 +" +
-                (60 + initial.floor * 10) +
-                (initial.floor % 2 ? " · 모집권 1장" : "")
-              : duel
-                ? "성문 " + g.life + "%"
-                : initial.stage <= initial.cleared
-                  ? "재도전 완료 · 별 갱신"
-                  : "군량 +" + g.score + " · 훈련 기회 획득"
-            : "진형과 훈련을 확인하세요";
+      const text =
+        !g.raid && !g.heroes.some((u) => u.hp > 0)
+          ? "아군 전멸 · 전투 패배"
+          : g.raid
+            ? "누적 피해 " + g.damage.toLocaleString()
+            : g.won
+              ? trial
+                ? "시련 " +
+                  (initial.floor + 1) +
+                  "층 · 군량 +" +
+                  (60 + initial.floor * 10) +
+                  (initial.floor % 2 ? " · 모집권 1장" : "")
+                : duel
+                  ? "성문 " + g.life + "%"
+                  : initial.stage <= initial.cleared
+                    ? "재도전 완료 · 별 갱신"
+                    : "군량 +" + g.score + " · 훈련 기회 획득"
+              : "진형과 훈련을 확인하세요";
       const first = g.heroes[g.fallen[0]],
         report =
           (first
@@ -748,17 +766,23 @@ export default function Defense({
               (g.firstLoss / 20).toFixed(1) +
               "초　"
             : "전원 생존　") +
-          (g.won
-            ? "성문 " + g.life + "%"
-            : g.bossHits
-              ? "낙뢰 " + g.bossHits + "회 피격 · 예고에 맞춰 사수"
-              : g.boltsTaken
-                ? "화살 " + g.boltsTaken + "회 피격 · 집중으로 궁병부터 제거"
-                : !g.life
-                  ? "성문 함락 · 적이 몰릴 때 광역기 사용"
-                  : g.tick >= g.limit
-                    ? "시간 초과 · 공격 훈련 추천"
-                    : "위험할 때 사수로 피해를 줄이세요");
+          (g.raid
+            ? duel?.replay
+              ? "기록 재생"
+              : duel?.send
+                ? "공식 토벌"
+                : "연습 토벌 · 순위와 보상 미반영"
+            : g.won
+              ? "성문 " + g.life + "%"
+              : g.bossHits
+                ? "낙뢰 " + g.bossHits + "회 피격 · 예고에 맞춰 사수"
+                : g.boltsTaken
+                  ? "화살 " + g.boltsTaken + "회 피격 · 집중으로 궁병부터 제거"
+                  : !g.life
+                    ? "성문 함락 · 적이 몰릴 때 광역기 사용"
+                    : g.tick >= g.limit
+                      ? "시간 초과 · 공격 훈련 추천"
+                      : "위험할 때 사수로 피해를 줄이세요");
       end({
         chapterName: chapter(initial.stage).chapter,
         stage: initial.stage,
@@ -842,7 +866,7 @@ export default function Defense({
   const isReplay = play?.duel?.replay;
   const enemyBoss =
     play && g.foes.find((u) => u.k === 5 && u.delay <= 0 && u.hp > 0);
-  const shop = useBoutique(member, loaded, change);
+  const shop = useBoutique(member, loaded, change, f.paid);
   const purchased = rolled.length > 0;
   useEffect(() => {
     if (session) return;
@@ -927,7 +951,7 @@ export default function Defense({
           </strong>
           <button disabled={!!play} onClick={() => show(20)}>
             <Gift />
-            {tr("보상")}
+            {tr("군령")}
             {available ? " •" : ""}
           </button>
           <button
@@ -937,6 +961,7 @@ export default function Defense({
           >
             지도
           </button>
+
           <button
             className="lordShortcut"
             disabled={!!play}
@@ -965,6 +990,35 @@ export default function Defense({
             <HelpCircle />
           </button>
         </div>
+        {!play && (
+          <div
+            role="navigation"
+            className="quickMarch"
+            aria-label="오늘의 활동"
+          >
+            <button onClick={() => show(20)}>
+              <Art tile={39} />
+              <span>
+                오늘의 군령{available ? " •" : ""}
+                <small>
+                  {tasks.ready ? "보상 받기" : tasks.score + "/100점"}
+                </small>
+              </span>
+            </button>
+            <button onClick={() => show(2)}>
+              <Art tile={34} />
+              <span>
+                월드보스<small>{weeklyBoss(day)} · 20초</small>
+              </span>
+            </button>
+            <button onClick={() => show(9)}>
+              <Art tile={37} />
+              <span>
+                상점<small>상품 보기</small>
+              </span>
+            </button>
+          </div>
+        )}
         <div className="playgrid">
           <div className="mainfield">
             <div
@@ -1648,8 +1702,8 @@ export default function Defense({
               ["본진", 20, Castle],
               ["장수", 5, Users],
               ["모집", 11, Gift],
+              ["군단", 21, Flag],
               ["천하", 14, MapIcon],
-              ["상점", 9, ShoppingBag],
             ] as const
           ).map(([name, i, I]) => (
             <button key={i} disabled={!!play} onClick={() => show(i)}>
@@ -1672,7 +1726,7 @@ export default function Defense({
                 tile={
                   [
                     32, 33, 34, 36, 45, 25, 39, 38, 4, 37, 6, 3, 44, 38, 46, 27,
-                    13, 7, 40, 47, 0,
+                    13, 7, 40, 47, 0, 33,
                   ][tab] ?? 0
                 }
               />
@@ -1912,9 +1966,11 @@ export default function Defense({
                 />
               ) : tab === 8 ? (
                 <Manual f={f} change={change} />
-              ) : tab < 4 ? (
+              ) : tab < 4 || tab === 21 ? (
                 <Season
-                  initial={tab}
+                  initial={tab === 21 ? 4 : tab}
+                  openTab={(i) => show(i === 4 ? 21 : i)}
+                  now={now}
                   member={member}
                   auth={accountOpen}
                   play={launch}
@@ -2009,7 +2065,9 @@ export default function Defense({
                         : "시련의 탑"}
                 </small>
                 <h1 id="outcomeTitle">
-                  {tr(result.won ? "전투 승리" : "전열 재정비")}
+                  {result.run && [1, 11].includes(result.run.run.mode)
+                    ? "토벌 결과"
+                    : tr(result.won ? "전투 승리" : "전열 재정비")}
                 </h1>
                 {result.normal && result.stars > 0 && (
                   <div
@@ -2052,7 +2110,30 @@ export default function Defense({
                     opening[result.stage] && (
                       <div>첫 승 · {opening[result.stage]}</div>
                     )}
+                  {result.run &&
+                    !result.run.send &&
+                    !result.run.replay &&
+                    ![1, 11].includes(result.run.run.mode) && (
+                      <div>연습전 · 순위와 보상에 반영되지 않습니다.</div>
+                    )}
                   {result.normal && !result.won && <div>{result.advice}</div>}
+                  {result.normal && (
+                    <button
+                      className="outcomeLink"
+                      onClick={() => {
+                        end(null);
+                        show(result.won ? 20 : 17);
+                      }}
+                    >
+                      {result.won
+                        ? "오늘의 군령 · " +
+                          tasks.score +
+                          "점" +
+                          (tasks.ready ? " 보상 받기" : " 확인")
+                        : "진형 다시 배치"}{" "}
+                      ›
+                    </button>
+                  )}
                   {result.task && <div>{result.task}</div>}
                 </div>
                 {result.normal &&
@@ -2183,11 +2264,13 @@ export default function Defense({
                     className="outcomeLink"
                     onClick={() => {
                       show(
-                        result.run!.run.mode > 1
-                          ? 1
-                          : result.run!.run.mode === 1
-                            ? 2
-                            : 0,
+                        result.run!.run.mode === 11
+                          ? 21
+                          : result.run!.run.mode > 1
+                            ? 1
+                            : result.run!.run.mode === 1
+                              ? 2
+                              : 0,
                       );
                       end(null);
                     }}

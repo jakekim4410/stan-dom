@@ -1,3 +1,6 @@
+import { ClanPicker, RaidCard, Countdown } from "./commandDesk";
+import { fieldTraining } from "./contest";
+import { company } from "./company";
 import { Art } from "./strategy";
 import { useState, useEffect } from "react";
 import { CompanyPanel } from "./companyPanel";
@@ -13,7 +16,7 @@ import {
   metric,
 } from "./contest";
 import { nations as camp, hue, names, type Fort } from "./siege";
-import { today, weekOf, bossOf, raidHP, cities, crowns } from "./heroes";
+import { today, weekOf, cities, crowns } from "./heroes";
 import type { Command } from "./engine";
 import { Portrait } from "./portrait";
 export type Duel = {
@@ -43,6 +46,8 @@ export async function postLeague(body: object) {
 }
 export function Season({
   initial,
+  openTab,
+  now,
   member,
   auth,
   play,
@@ -50,13 +55,15 @@ export function Season({
   change,
 }: {
   initial: number;
+  openTab: (i: number) => void;
+  now: number;
   member: boolean;
   auth: () => void;
   play: (d: Duel) => void;
   f: Fort;
   change: (c: Command) => void;
 }) {
-  const [tab, show] = useState(initial),
+  const tab = initial,
     [board, set] = useState(empty),
     [me, identify] = useState(""),
     [day, date] = useState(() => today(Date.now())),
@@ -67,8 +74,16 @@ export function Season({
   const [nation, choose] = useState(0),
     [city, target] = useState(7),
     [wave, level] = useState(3),
-    [line, deploy] = useState([25, 4, 3, 26, 23, 28]),
+    [line, deploy] = useState(
+      initial === 3 ? [25, 4, 3, 26, 23, 28] : f.towers.slice(),
+    ),
     [slot, select] = useState(0);
+  function show(i: number) {
+    openTab(i);
+    select(0);
+    deploy(i === 3 ? [25, 4, 3, 26, 23, 28] : f.towers.slice());
+  }
+  const currentDay = today(now);
   const p = tab === 0 ? period : 1;
   useEffect(() => {
     let current = true;
@@ -95,7 +110,7 @@ export function Season({
     }
     void load();
     const poll =
-      tab === 1
+      tab === 1 || tab === 4 || tab === 2
         ? setInterval(() => {
             if (!document.hidden) void load();
           }, 15000)
@@ -104,24 +119,41 @@ export function Season({
       clearInterval(poll);
       current = false;
     };
-  }, [member, p, refresh, tab]);
+  }, [member, p, refresh, tab, currentDay]);
   const person = (id: string) => board.players.find((a) => a.id === id);
   const player = person(me),
     week = weekOf(day),
     w = war(board, p === 4 ? day - 7 : day);
+  const [podium, boardMode] = useState(0);
   const leaders = ranking(board.records, cat);
   const mine = leaders.findIndex((r) => r.id === me);
   const points = w.points[city].map((v, i) =>
       Math.round(v / Math.sqrt(w.army[i] || 1)),
     ),
     diff = player ? Math.max(...points) - points[player.nation] : 0;
-  const mode = tab === 1 ? city + 2 : tab === 2 ? 1 : 0;
-  const begin = () =>
+  const mode = tab === 4 ? 11 : tab === 1 ? city + 2 : tab === 2 ? 1 : 0;
+  const begin = () => {
+    if (
+      member &&
+      (!me || !player) &&
+      !window.confirm(
+        "주간 공식전 등록 전입니다. 순위와 보상이 없는 연습전을 시작할까요?",
+      )
+    )
+      return;
     play({
-      run: { day, mode, wave: mode === 1 ? 3 : wave, line, bolts: "" },
+      run: {
+        day,
+        mode,
+        wave: mode === 1 || mode === 11 ? 3 : wave,
+        line,
+        bolts: "",
+        ...(mode ? { rules: 5, training: fieldTraining(f, line, mode) } : {}),
+      },
       replay: false,
       send: !!player,
     });
+  };
   const rankText = (r: (typeof leaders)[number]) =>
     cat === 1
       ? (r.time / 20).toFixed(2) + "초"
@@ -135,19 +167,21 @@ export function Season({
   return (
     <>
       <div className="tabs leagueArt">
-        {["명예의 전당", "국가전", "월드 보스", "일일 도전"].map((t, i) => (
-          <button
-            className={tab === i ? "marked" : ""}
-            key={t}
-            onClick={() => {
-              show(i);
-              periodSet(1);
-            }}
-          >
-            <Art tile={[32, 33, 34, 36][i]} />
-            {t}
-          </button>
-        ))}
+        {["명예의 전당", "국가전", "월드보스", "일일 전략전", "군단"].map(
+          (t, i) => (
+            <button
+              className={tab === i ? "marked" : ""}
+              key={t}
+              onClick={() => {
+                show(i);
+                periodSet(1);
+              }}
+            >
+              <Art tile={[32, 33, 34, 36, 33][i]} />
+              {t}
+            </button>
+          ),
+        )}
       </div>
       <div className="row">
         <b>
@@ -165,118 +199,180 @@ export function Season({
               <button
                 key={i}
                 className={p === i ? "marked" : ""}
-                onClick={() => periodSet(i)}
+                onClick={() => {
+                  periodSet(i);
+                  boardMode(0);
+                }}
               >
                 {t}
               </button>
             ))}
           </div>
-          <select
-            aria-label="순위 기준"
-            value={cat}
-            onChange={(e) => category(+e.target.value)}
-          >
-            {awards.map((t, i) => (
-              <option key={t} value={i}>
-                {t} ·{" "}
-                {
-                  [
-                    "최고 난도",
-                    "보스 최단 시간",
-                    "성문 무피해",
-                    "같은 난도 최소 비용",
-                    "일반 장수만",
-                    "한 명만",
-                    "도감 발견",
-                    "가입 7일 이내",
-                    "최고 전공",
-                    "하루 최대 피해",
-                    "최대 단일 피해",
-                    "최대 연속 적중",
-                    "도시 전투 전공",
-                    "전원 생존 최고 전투",
-                  ][i]
-                }
-              </option>
-            ))}
-          </select>
-          <p>
-            일일 도전의 검증된 기록을 집계합니다. 이름을 누르면 전투를
-            재생합니다. 도전은 해당 군주의 부대와 같은 조건에서 기록을 겨룹니다.
-            도전 결과는 순위에 반영되지 않습니다.
-          </p>
-          <div className="signature">
-            {mine < 0
-              ? "아직 내 기록이 없습니다"
-              : mine === 0
-                ? "현재 1위 · " + rankText(leaders[0])
-                : "현재 " +
-                  (mine + 1) +
-                  "위 · 바로 위 기록 " +
-                  rankText(leaders[mine - 1])}
+          <div className="rankShortcuts">
+            {["천하제일", "무신", "정복왕", "최강 군단", "전략전"].map(
+              (label, i) => (
+                <button
+                  key={label}
+                  className={
+                    (
+                      i === 0
+                        ? podium === 1
+                        : i === 3
+                          ? podium === 2
+                          : !podium && cat === [0, 9, 12, 0, 8][i]
+                    )
+                      ? "marked"
+                      : ""
+                  }
+                  onClick={() => {
+                    boardMode(i === 0 ? 1 : i === 3 ? 2 : 0);
+                    category([0, 9, 12, 0, 8][i]);
+                    if (i === 0 || i === 3) periodSet(1);
+                  }}
+                >
+                  <Art tile={[32, 34, 45, 33, 36][i]} />
+                  {label}
+                </button>
+              ),
+            )}
           </div>
-          {mine > 0 && (
-            <button
-              className="primary"
-              onClick={() => {
-                const r = leaders[mine - 1];
-                play({
-                  run: { ...r, rules: r.rules ?? 1, bolts: "" },
-                  send: false,
-                  replay: false,
-                  challenge: {
-                    time: r.time,
-                    life: r.life,
-                    damage: r.score,
-                    name: person(r.id)?.name || "군주",
-                  },
-                });
-              }}
-            >
-              한 단계 위 기록에 도전 · 순위 미반영
-            </button>
-          )}
-          {!leaders.length && (
-            <button className="primary" onClick={() => show(3)}>
-              첫 기록에 도전하기
-            </button>
-          )}
-          {leaders.slice(0, 100).map((r, i) => (
-            <div className="rivalRow" key={r.id}>
-              <button
-                className="row"
-                key={r.id}
-                onClick={() =>
-                  play({
-                    run: { ...r, rules: r.rules ?? 1 },
-                    send: false,
-                    replay: true,
-                  })
-                }
+          {podium === 1 ? (
+            <>
+              <h3>공식전 등록 군주 · 등록 및 출전 시 갱신</h3>
+              {board.players
+                .slice()
+                .sort((a, b) => (b.conquered || 0) - (a.conquered || 0))
+                .map((a, i) => (
+                  <div key={a.id} className="row">
+                    {i + 1}위 · {a.name}
+                    {a.id === me ? " (나)" : ""}
+                    <b>{a.conquered || 0}전 돌파</b>
+                  </div>
+                ))}
+              {!board.players.length && <p>등록된 군주가 없습니다.</p>}
+            </>
+          ) : podium === 2 ? (
+            <>
+              <h3>국가전 전공 합산 · 주간 군단 순위</h3>
+              {w.clans.map(([name, n], i) => (
+                <div className="row" key={name}>
+                  {i + 1}위 · {camp[+name[0]]} {name.slice(2)}
+                  <b>{n.toLocaleString()}점</b>
+                </div>
+              ))}
+              {!w.clans.length && <p>군단의 국가전 기록이 없습니다.</p>}
+            </>
+          ) : (
+            <>
+              <select
+                aria-label="순위 기준"
+                value={cat}
+                onChange={(e) => category(+e.target.value)}
               >
-                {i < 3 && <Art tile={32} />} {i + 1} · {person(r.id)?.name}{" "}
-                <small>{crowns[person(r.id)?.title || 0]}</small>
-                <b>{rankText(r)} ▶</b>
-              </button>
-              <button
-                onClick={() =>
-                  play({
-                    run: { ...r, rules: r.rules ?? 1, bolts: "" },
-                    send: false,
-                    replay: false,
-                    challenge: {
-                      time: r.time,
-                      life: r.life,
-                      damage: r.score,
-                      name: person(r.id)?.name || "군주",
-                    },
-                  })
-                }
-              >
-                도전
-              </button>
-            </div>
-          ))}
+                {awards.map((t, i) => (
+                  <option key={t} value={i}>
+                    {t} ·{" "}
+                    {
+                      [
+                        "최고 난도",
+                        "보스 최단 시간",
+                        "성문 무피해",
+                        "같은 난도 최소 비용",
+                        "일반 장수만",
+                        "한 명만",
+                        "도감 발견",
+                        "가입 7일 이내",
+                        "최고 전공",
+                        "하루 최대 피해",
+                        "최대 단일 피해",
+                        "최대 연속 적중",
+                        "도시 전투 전공",
+                        "전원 생존 최고 전투",
+                      ][i]
+                    }
+                  </option>
+                ))}
+              </select>
+              <p>
+                공식전의 검증된 기록을 집계합니다. 이름을 누르면 전투를
+                재생합니다. 도전은 해당 군주의 부대와 같은 조건에서 기록을
+                겨룹니다. 도전 결과는 순위에 반영되지 않습니다.
+              </p>
+              <div className="signature">
+                {mine < 0
+                  ? "아직 내 기록이 없습니다"
+                  : mine === 0
+                    ? "현재 1위 · " + rankText(leaders[0])
+                    : "현재 " +
+                      (mine + 1) +
+                      "위 · 바로 위 기록 " +
+                      rankText(leaders[mine - 1])}
+              </div>
+              {mine > 0 && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const r = leaders[mine - 1];
+                    play({
+                      run: { ...r, rules: r.rules ?? 1, bolts: "" },
+                      send: false,
+                      replay: false,
+                      challenge: {
+                        time: r.time,
+                        life: r.life,
+                        damage: r.score,
+                        name: person(r.id)?.name || "군주",
+                      },
+                    });
+                  }}
+                >
+                  한 단계 위 기록에 도전 · 순위 미반영
+                </button>
+              )}
+              {!leaders.length && (
+                <button className="primary" onClick={() => show(3)}>
+                  첫 기록에 도전하기
+                </button>
+              )}
+              {leaders.slice(0, 100).map((r, i) => (
+                <div className="rivalRow" key={r.id}>
+                  <button
+                    className="row"
+                    key={r.id}
+                    onClick={() =>
+                      play({
+                        run: { ...r, rules: r.rules ?? 1 },
+                        send: false,
+                        replay: true,
+                      })
+                    }
+                  >
+                    {i < 3 && <Portrait id={(r.line.find(Boolean) || 1) - 1} />}{" "}
+                    {i + 1} · {person(r.id)?.name}{" "}
+                    <small>{crowns[person(r.id)?.title || 0]}</small>
+                    <b>{rankText(r)} ▶</b>
+                  </button>
+                  <button
+                    onClick={() =>
+                      play({
+                        run: { ...r, rules: r.rules ?? 1, bolts: "" },
+                        send: false,
+                        replay: false,
+                        challenge: {
+                          time: r.time,
+                          life: r.life,
+                          damage: r.score,
+                          name: person(r.id)?.name || "군주",
+                        },
+                      })
+                    }
+                  >
+                    도전
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
           {p === 4 && (
             <>
               <h3>지난주 천하통일</h3>
@@ -304,7 +400,7 @@ export function Season({
                     const data = await postLeague({
                       action: "join",
                       name: fields.get("name"),
-                      clan: fields.get("clan"),
+                      clan: "",
                       nation,
                     });
                     set(data.board);
@@ -315,24 +411,19 @@ export function Season({
                   }
                 }}
               >
-                <h3>주간 참전 등록</h3>
+                <h3>공식전 등록 · 군주명과 국가만 선택</h3>
                 <p>
-                  같은 진영에서 군단명을 같게 쓰면 합류합니다. 군주명, 진영,
-                  군단명과 전적이 공개돼요. 매주 월요일 0시(한국 시간)에 진영을
-                  다시 고릅니다.
+                  공식전은 주 1회 등록 · 군단 가입은 선택입니다. 군주명과 진영,
+                  군단, 전적은 공개됩니다.
                 </p>
                 <input
                   name="name"
                   required
                   minLength={2}
                   maxLength={10}
-                  placeholder="군주명 2~10자 · 문자와 숫자"
+                  placeholder="공개할 군주명 · 문자와 숫자 2~10자"
                 />
-                <input
-                  name="clan"
-                  maxLength={8}
-                  placeholder="군단 생성 또는 가입 · 8자 이내"
-                />
+                <strong>이번 주 소속 국가 선택</strong>
                 <div className="tabs">
                   {camp.map((c, i) => (
                     <button
@@ -345,11 +436,91 @@ export function Season({
                     </button>
                   ))}
                 </div>
-                <button className="primary">이번 주 등록</button>
+                <button className="primary">
+                  공식전 등록 · 군단 없이 시작 가능
+                </button>
               </form>
             )
           )}
-          {member && player && tab === 1 && (
+          {tab === 4 && player?.request && (
+            <button
+              className="row"
+              onClick={async () => {
+                try {
+                  set((await postLeague({ action: "withdraw" })).board);
+                } catch {
+                  say("새로고침 후 다시 확인하세요.");
+                }
+              }}
+            >
+              {player.request} 승인 대기 · 신청 취소
+            </button>
+          )}
+          {tab === 4 && (
+            <>
+              <div className="commandBanner">
+                <Countdown weekly now={now} />
+                <h2>{player?.clan || "군단 찾기"}</h2>
+                <p>
+                  출석으로 보급 연구 · 토벌 피해 30,000 달성 시 출석 군량 +100
+                </p>
+              </div>
+              {player?.clan ? (
+                <>
+                  <button
+                    className="primary"
+                    disabled={!line.some(Boolean)}
+                    onClick={begin}
+                  >
+                    군단 토벌 · 20초 출진
+                  </button>
+                  <p>
+                    주간 공동 피해{" "}
+                    {company(board, player).damage.toLocaleString()} / 30,000 ·
+                    각자 매일 최고 기록 반영
+                  </p>
+                </>
+              ) : (
+                <>
+                  {!player && (
+                    <p>
+                      로그인 후 군주명과 국가를 등록하면 가입할 수 있습니다.
+                      국가를 바꾸면 해당 국가의 목록을 볼 수 있습니다.
+                    </p>
+                  )}
+                  <ClanPicker
+                    board={board}
+                    nation={player?.nation ?? nation}
+                    select={async (clan, create) => {
+                      if (!player) {
+                        say("먼저 위에서 군주명과 국가를 등록하세요.");
+                        return;
+                      }
+                      try {
+                        const d = await postLeague({
+                          action: "clan",
+                          clan,
+                          create,
+                        });
+                        set(d.board);
+                        say(
+                          clan +
+                            (d.board.players.find((x) => x.id === me)?.request
+                              ? " · 가입 신청 완료"
+                              : " · 합류 완료"),
+                        );
+                      } catch {
+                        say(
+                          "중복 이름 또는 정원 마감 · 새로고침 후 다시 선택하세요.",
+                        );
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </>
+          )}
+          {member && player && tab === 4 && !!player.clan && (
             <CompanyPanel
               board={board}
               me={player}
@@ -369,7 +540,7 @@ export function Season({
               }}
             />
           )}
-          {tab === 1 ? (
+          {tab === 4 ? null : tab === 1 ? (
             <>
               <h3>
                 <Art tile={45} /> 천하통일 · 전장을 고르세요
@@ -380,7 +551,11 @@ export function Season({
                   disabled={
                     f.warPaid === day ||
                     !board.records.some(
-                      (r) => r.day === day && r.mode >= 2 && r.id === me,
+                      (r) =>
+                        r.day === day &&
+                        r.mode >= 2 &&
+                        r.mode <= 10 &&
+                        r.id === me,
                     )
                   }
                   onClick={() => change(["warFood", 0])}
@@ -425,6 +600,38 @@ export function Season({
                   )}
                 </div>
               )}
+              <div className="cityGauge">
+                <Countdown weekly now={now} />
+                <h3>
+                  {cities[city]} · {camp[w.owners[city]] || "중립"}{" "}
+                  {player && w.owners[city] === player.nation ? "방어" : "공략"}
+                </h3>
+                <div className="shares">
+                  {points.map((n, i) => (
+                    <i key={i} style={{ background: hue[i], flex: n }} />
+                  ))}
+                </div>
+                <p>
+                  {points
+                    .map(
+                      (n, i) =>
+                        camp[i] +
+                        " " +
+                        Math.round(
+                          (n * 100) / (points.reduce((a, b) => a + b, 0) || 1),
+                        ) +
+                        "%",
+                    )
+                    .join("　")}
+                </p>
+                <button
+                  className="primary"
+                  onClick={begin}
+                  disabled={!line.some(Boolean)}
+                >
+                  {player ? "공식" : "연습"} · {cities[city]} 출전
+                </button>
+              </div>
               <div className="territory atlas">
                 <svg
                   aria-hidden="true"
@@ -488,12 +695,15 @@ export function Season({
                   · {camp[player.nation]}
                 </div>
               )}
-              <p>
-                점령국에서 해당 도시의 주간 기여도가 가장 높은 군주가
-                성주입니다. 도시별 개인 일일 최고점만 합산합니다. 각 나라 총점을
-                참여자 수의 제곱근으로 나눠 점령을 결정해요. 동점이면
-                중립입니다.
-              </p>
+              <details>
+                <summary>점령 기준과 성주 선정</summary>
+                <p>
+                  점령국에서 해당 도시의 주간 기여도가 가장 높은 군주가
+                  성주입니다. 도시별 개인 일일 최고점만 합산합니다. 각 나라
+                  총점을 참여자 수의 제곱근으로 나눠 점령을 결정해요. 동점이면
+                  중립입니다.
+                </p>
+              </details>
               {camp.map((c, i) => (
                 <div className="row" key={i}>
                   {c} · {w.army[i]}명<b>{w.citiesWon[i]}성</b>
@@ -523,22 +733,31 @@ export function Season({
             </>
           ) : tab === 2 ? (
             <>
-              <h2>
-                <Art tile={34} />
-                {bossOf(day)} 토벌 · 20초
-              </h2>
-              <progress value={w.remaining} max={raidHP} />
-              <p>
-                남은 체력 {w.remaining.toLocaleString()} /{" "}
-                {raidHP.toLocaleString()} · 매일 최고 피해 합산
-              </p>
-              <p>{camp.map((x, i) => x + " " + w.damage[i]).join(" / ")}</p>
-              {w.top.slice(0, 8).map(([id, n], i) => (
-                <div key={id} className="row">
-                  {i + 1} · {person(id)?.name}
-                  <b>{n}</b>
-                </div>
-              ))}
+              <RaidCard
+                board={board}
+                day={day}
+                me={player}
+                now={now}
+                f={f}
+                change={change}
+              />
+              <button
+                className="primary"
+                disabled={!line.some(Boolean)}
+                onClick={begin}
+              >
+                {player ? "공식" : "연습"} 토벌 · 내 부대 출진
+              </button>
+              <details>
+                <summary>진영별 피해 · 상위 8명</summary>
+                <p>{camp.map((x, i) => x + " " + w.damage[i]).join(" / ")}</p>
+                {w.top.slice(0, 8).map(([id, n], i) => (
+                  <div key={id} className="row">
+                    {i + 1} · {person(id)?.name}
+                    <b>{n}</b>
+                  </div>
+                ))}
+              </details>
               {member && (
                 <button
                   className="row"
@@ -566,7 +785,7 @@ export function Season({
               </p>
             </>
           )}
-          {tab !== 2 && (
+          {tab !== 2 && tab !== 4 && (
             <label>
               전투 난도　{wave} / 30
               <input
@@ -578,48 +797,110 @@ export function Season({
               />
             </label>
           )}
-          <h3>출전 위치 → 교체할 장수</h3>
-          <div className="ranks">
-            {line.map((v, i) => (
+          {(tab !== 4 || player?.clan) && (
+            <>
+              <h3>
+                {tab === 3 ? "공용 장수" : "내 부대"} · 위치 선택 후 장수 교체
+              </h3>
+              {tab !== 3 && (
+                <p>
+                  {tab === 1
+                    ? "국가전 보정 · 최대 Lv.6 / 장비 2 / 각성 2"
+                    : "토벌 · 내 장수 레벨과 장비, 각성 적용"}{" "}
+                  · 전군 훈련 제외
+                </p>
+              )}
+              <div className="ranks">
+                {line.map((v, i) => (
+                  <button
+                    key={i}
+                    className={slot === i ? "marked" : ""}
+                    onClick={() => select(i)}
+                  >
+                    {v ? <Portrait id={v - 1} /> : i + 1}
+                  </button>
+                ))}
+              </div>
+              {tab === 4 && player && (
+                <>
+                  <h3>동료 지원 · 미보유 장수 한 명 대여</h3>
+                  {company(board, player)
+                    .members.filter(
+                      (x) =>
+                        x.id !== me &&
+                        x.support !== undefined &&
+                        !f.owned[x.support],
+                    )
+                    .map((x) => (
+                      <button
+                        key={x.id}
+                        className="row"
+                        onClick={() =>
+                          deploy(
+                            line.map((v, i) =>
+                              i === slot
+                                ? x.support! + 1
+                                : v && !f.owned[v - 1]
+                                  ? 0
+                                  : v,
+                            ),
+                          )
+                        }
+                      >
+                        <Portrait id={x.support!} />
+                        {x.name} · {names[x.support!]} Lv.1 배치
+                      </button>
+                    ))}
+                  <p>
+                    동료가 미보유 장수를 등록하면 여기에서 선택할 수 있습니다.
+                  </p>
+                </>
+              )}
+              <div className="pool">
+                {(tab === 3
+                  ? roster(day)
+                  : f.owned.flatMap((n, i) => (n ? [i + 1] : []))
+                ).map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => {
+                      const n = [...line],
+                        j = n.indexOf(v);
+                      if (j >= 0) n[j] = n[slot];
+                      n[slot] = v;
+                      deploy(n);
+                    }}
+                  >
+                    <Portrait id={v - 1} />
+                    {names[v - 1]}
+                  </button>
+                ))}
+                <button
+                  onClick={() =>
+                    deploy(line.map((v, i) => (i === slot ? 0 : v)))
+                  }
+                >
+                  빼기
+                </button>
+              </div>
               <button
-                key={i}
-                className={slot === i ? "marked" : ""}
-                onClick={() => select(i)}
+                disabled={!line.some(Boolean)}
+                className="primary"
+                onClick={begin}
               >
-                {v ? <Portrait id={v - 1} /> : i + 1}
+                {player ? "공식전" : "연습전"} ·{" "}
+                {
+                  [
+                    "",
+                    "" + cities[city] + " 출정",
+                    "토벌",
+                    "도전",
+                    "군단 토벌",
+                  ][tab]
+                }
               </button>
-            ))}
-          </div>
-          <div className="pool">
-            {roster(day).map((v) => (
-              <button
-                key={v}
-                onClick={() => {
-                  const n = [...line],
-                    j = n.indexOf(v);
-                  if (j >= 0) n[j] = n[slot];
-                  n[slot] = v;
-                  deploy(n);
-                }}
-              >
-                <Portrait id={v - 1} />
-                {names[v - 1]}
-              </button>
-            ))}
-            <button
-              onClick={() => deploy(line.map((v, i) => (i === slot ? 0 : v)))}
-            >
-              빼기
-            </button>
-          </div>
-          <button
-            disabled={!line.some(Boolean)}
-            className="primary"
-            onClick={begin}
-          >
-            {player ? "공식전" : "연습전"} ·{" "}
-            {["", "" + cities[city] + " 출정", "토벌", "도전"][tab]}
-          </button>
+            </>
+          )}
         </>
       )}
     </>

@@ -9,7 +9,7 @@ import { legends, unlocked } from "./citadel";
 import { evolve, gearCost } from "./growth";
 import { attendance, feats, depth } from "./rewards";
 import { complete as oldGuard, enlist as oldEnlist } from "./guardReplay";
-import { logistics, mission } from "./logistics";
+import { logistics, mission, markOrder } from "./logistics";
 import { points, ready } from "./doctrine";
 import { complete as replayV1 } from "./legacyMarch";
 import { complete, enlist, replayMatch, trialTeam } from "./march";
@@ -77,6 +77,8 @@ export function perkAction(
     return true;
   }
   if (evolve(f, name, i, path)) {
+    if (["levelHero", "ascend", "trainAll"].includes(name))
+      markOrder(f, now, 2);
     f.history.push([name, i, path, now].join(":"));
     return true;
   }
@@ -369,6 +371,10 @@ export function perkAction(
       patrolAt: f.patrolAt,
       sweepDay: f.sweepDay,
       warPaid: f.warPaid,
+      ordersDay: f.ordersDay,
+      ordersMask: f.ordersMask,
+      orderClaims: f.orderClaims,
+      dailyCasts: f.dailyCasts,
       missionDay: f.missionDay,
       dailyPaid: f.dailyPaid,
       sorties: f.sorties,
@@ -420,6 +426,8 @@ export function perkAction(
     const pools = recruitment(f.expanded);
     invite(f, pools[2][(f.seed + i) % pools[2].length], path);
   } else return false;
+  if (["learn", "gear", "ascend", "train", "level"].includes(name))
+    markOrder(f, now, 2);
   f.history.push([name === "march" ? "sortie" : name, i, path, now].join(":"));
   return true;
 }
@@ -514,6 +522,7 @@ export function restoreFort(input: Fort, now: number) {
         "collect",
         "return",
         "mission",
+        "orderBox",
         "formation",
         "deploy",
       ].includes(name)

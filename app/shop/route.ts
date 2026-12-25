@@ -28,7 +28,10 @@ function merchant() {
   };
 }
 export function GET() {
-  return reply({ mode: merchant()?.mode ?? "off" });
+  return reply({
+    mode: merchant()?.mode ?? "off",
+    playVerification: !!process.env.PLAY_SERVICE_ACCOUNT,
+  });
 }
 export async function POST(req: Request) {
   if (
